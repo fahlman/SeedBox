@@ -102,7 +102,7 @@ use user-selected file access instead.
 
 Runtime:
 
-- macOS 15.6 or newer
+- macOS Sequoia 15.8.3 or newer
 - Stardew Valley for macOS
 
 Development:
