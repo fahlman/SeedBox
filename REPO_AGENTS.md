@@ -40,14 +40,29 @@ Read the shared `AGENTS.md` first, then `README.md` and `CONTRIBUTING.md`.
 
 ## Toolchain and platforms
 
-Settings inspected on 2026-09-25 in `SeedBox.xcodeproj/project.pbxproj`.
+Settings inspected on 2026-12-07 in `SeedBox.xcodeproj/project.pbxproj`.
 
-- Selected local tools: Xcode 27.0 (`27A266a`), Apple Swift 6.4
-  (`swiftlang-6.4.0.34.1`). These exact versions are not pinned by the project.
+- Selected local tools: Xcode 27.2 (`27B52`), Apple Swift 6.4.2
+  (`swiftlang-6.4.2.1.9`). These exact versions are not pinned by the project.
 - Swift language mode: 6.0 (`SWIFT_VERSION`) for all Swift targets.
-- SDK: `SDKROOT = macosx`, with no SDK version pin; the selected macOS SDK is 27.0.
-- Deployment targets: macOS 15.6 for the app and tests, including Steam configurations.
+- SDK: `SDKROOT = macosx`, with no SDK version pin; the selected macOS SDK is 27.2.
+- Deployment targets: macOS 15.8.3 for the app and tests, including Steam configurations.
+- Architectures: release builds are universal (`arm64` and `x86_64`).
 
-The selected local tools are a dated snapshot. Existing project settings describe
-current configuration; they do not override the shared latest-stable policy.
-Handle upgrades as separate tasks.
+### Minimum macOS exception
+
+Seed Box supports macOS Sequoia 15.8.3 and later. On 2026-12-07, Ryan chose
+this minimum instead of the newest macOS release that the shared rules require.
+Stardew Valley and SMAPI don't need a recent macOS, so a newer major version
+would lock out players whose game and mods already work. Sequoia users are
+expected to keep their Macs updated, so the minimum is Sequoia's latest update
+as of that date (released 2026-11-09). Change the minimum only with Ryan's
+decision.
+
+Sequoia still runs on Intel Macs, so release builds keep the `x86_64` slice.
+Development machines run the newest macOS on Apple silicon, so automated tests
+cover neither Sequoia nor Intel. Before each release, check the release build
+on macOS Sequoia 15.8.3, on an Intel Mac where possible.
+
+The selected local tools are a dated snapshot. The other toolchain settings
+follow the shared latest-stable policy. Handle upgrades as separate tasks.
