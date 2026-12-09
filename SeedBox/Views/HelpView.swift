@@ -55,10 +55,20 @@ struct HelpView: View {
             HelpTopic(
                 id: "privacy",
                 title: AppStrings.Help.privacyTitle,
-                body: AppStrings.Help.privacyBody,
+                body: privacyText,
                 systemImage: "hand.raised"
             )
         ]
+    }
+
+    /// Only the GitHub download checks GitHub for app updates, so only that
+    /// build says so.
+    private static var privacyText: String {
+        #if SEEDBOX_DIRECT
+        AppStrings.Help.privacyBody + "\n\n" + AppStrings.Help.appUpdatesPrivacy
+        #else
+        AppStrings.Help.privacyBody
+        #endif
     }
 
     var body: some View {

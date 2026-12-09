@@ -31,8 +31,15 @@ Read the shared `AGENTS.md` first, then `README.md` and `CONTRIBUTING.md`.
 - Squash-merge completed work into `main`; there is no permanent develop branch.
 - Read `Docs/Release.md` and `Docs/StoreFeatureMatrix.md` for distribution work.
   `Seed Box` is the sandboxed App Store candidate; `Seed Box Steam` uses the same
-  code with Steam-compatible signing. Keep the full product in both unless a
-  confirmed blocker warrants an authorized difference.
+  code with Steam-compatible signing; `Seed Box Direct` is the sandboxed GitHub
+  download, a separate target that shares every source file. Keep the full
+  product in all three unless a confirmed blocker warrants an authorized
+  difference.
+- Only `Seed Box Direct` links Sparkle and updates itself. Its updater code is
+  compiled under `SEEDBOX_DIRECT`. The App Store and Steam builds must never
+  contain Sparkle; the release script checks this. `DirectDownload.entitlements`
+  must match `Sandbox.entitlements` except for Sparkle's documented installer
+  mach-lookup exception.
 - Keep release versions and build numbers coordinated across channels, preserve
   signing and entitlement boundaries, and verify the exported artifact using
   the release procedure. Release scripts can upload for notarization; invoking

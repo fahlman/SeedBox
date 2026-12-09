@@ -8,6 +8,8 @@
 
 /* Begin PBXBuildFile section */
 		946852BF2FCE991A00E94F9B /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = 946852BE2FCE991A00E94F9B /* ZIPFoundation */; };
+		B00300000000000000000001 /* ZIPFoundation in Frameworks */ = {isa = PBXBuildFile; productRef = R00300000000000000000003 /* ZIPFoundation */; };
+		B00300000000000000000002 /* Sparkle in Frameworks */ = {isa = PBXBuildFile; productRef = R00300000000000000000002 /* Sparkle */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -30,6 +32,7 @@
 		94174B032FD6000000CC009E /* release-zip.zsh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "release-zip.zsh"; sourceTree = "<group>"; };
 		F00300000000000000000001 /* Seed Box Mod Manager.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Seed Box Mod Manager.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		F00300000000000000000002 /* SeedBoxTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SeedBoxTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		F00300000000000000000003 /* Seed Box Mod Manager.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Seed Box Mod Manager.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
@@ -40,6 +43,13 @@
 			);
 			target = T00100000000000000000001 /* Seed Box */;
 		};
+		E00200000000000000000001 /* Exceptions for "SeedBox" folder in "Seed Box Direct" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = T00300000000000000000001 /* Seed Box Direct */;
+		};
 /* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
@@ -47,6 +57,7 @@
 			isa = PBXFileSystemSynchronizedRootGroup;
 			exceptions = (
 				E00100000000000000000001 /* Exceptions for "SeedBox" folder in "Seed Box" target */,
+				E00200000000000000000001 /* Exceptions for "SeedBox" folder in "Seed Box Direct" target */,
 			);
 			path = SeedBox;
 			sourceTree = "<group>";
@@ -68,6 +79,13 @@
 		P00200000000000000000003 /* Frameworks */ = {
 			isa = PBXFrameworksBuildPhase;
 			files = (
+			);
+		};
+		P00300000000000000000003 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			files = (
+				B00300000000000000000001 /* ZIPFoundation in Frameworks */,
+				B00300000000000000000002 /* Sparkle in Frameworks */,
 			);
 		};
 /* End PBXFrameworksBuildPhase section */
@@ -110,6 +128,7 @@
 			children = (
 				F00300000000000000000001 /* Seed Box Mod Manager.app */,
 				F00300000000000000000002 /* SeedBoxTests.xctest */,
+				F00300000000000000000003 /* Seed Box Mod Manager.app */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -159,6 +178,28 @@
 			productReference = F00300000000000000000002 /* SeedBoxTests.xctest */;
 			productType = "com.apple.product-type.bundle.unit-test";
 		};
+		T00300000000000000000001 /* Seed Box Direct */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = C00300000000000000000003 /* Build configuration list for PBXNativeTarget "Seed Box Direct" */;
+			buildPhases = (
+				P00300000000000000000001 /* Sources */,
+				P00300000000000000000002 /* Resources */,
+				P00300000000000000000003 /* Frameworks */,
+			);
+			buildRules = (
+			);
+			fileSystemSynchronizedGroups = (
+				G00100000000000000000001 /* SeedBox */,
+			);
+			name = "Seed Box Direct";
+			packageProductDependencies = (
+				R00300000000000000000003 /* ZIPFoundation */,
+				R00300000000000000000002 /* Sparkle */,
+			);
+			productName = "Seed Box";
+			productReference = F00300000000000000000003 /* Seed Box Mod Manager.app */;
+			productType = "com.apple.product-type.application";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -175,6 +216,9 @@
 					T00200000000000000000001 = {
 						CreatedOnToolsVersion = 26.5;
 					};
+					T00300000000000000000001 = {
+						CreatedOnToolsVersion = 27.2;
+					};
 				};
 			};
 			buildConfigurationList = C00000000000000000000003 /* Build configuration list for PBXProject "SeedBox" */;
@@ -187,6 +231,7 @@
 			mainGroup = G00000000000000000000001;
 			packageReferences = (
 				946852BD2FCE991A00E94F9B /* XCRemoteSwiftPackageReference "ZIPFoundation" */,
+				R00300000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */,
 			);
 			preferredProjectObjectVersion = 100;
 			productRefGroup = G00300000000000000000001 /* Products */;
@@ -195,6 +240,7 @@
 			targets = (
 				T00100000000000000000001 /* Seed Box */,
 				T00200000000000000000001 /* SeedBoxTests */,
+				T00300000000000000000001 /* Seed Box Direct */,
 			);
 		};
 /* End PBXProject section */
@@ -210,6 +256,11 @@
 			files = (
 			);
 		};
+		P00300000000000000000002 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			files = (
+			);
+		};
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXSourcesBuildPhase section */
@@ -219,6 +270,11 @@
 			);
 		};
 		P00200000000000000000001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			files = (
+			);
+		};
+		P00300000000000000000001 /* Sources */ = {
 			isa = PBXSourcesBuildPhase;
 			files = (
 			);
@@ -679,6 +735,91 @@
 			};
 			name = "Release Steam";
 		};
+		C00300000000000000000001 /* Debug configuration for PBXNativeTarget "Seed Box Direct" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = SeedBox/DirectDownload.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = PUT2KYMV2W;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = NO;
+				ENABLE_RESOURCE_ACCESS_BLUETOOTH = NO;
+				ENABLE_RESOURCE_ACCESS_CALENDARS = NO;
+				ENABLE_RESOURCE_ACCESS_CAMERA = NO;
+				ENABLE_RESOURCE_ACCESS_CONTACTS = NO;
+				ENABLE_RESOURCE_ACCESS_LOCATION = NO;
+				ENABLE_RESOURCE_ACCESS_PRINTING = NO;
+				ENABLE_RESOURCE_ACCESS_USB = NO;
+				EXECUTABLE_NAME = SeedBox;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SeedBox/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBox;
+				PRODUCT_NAME = "Seed Box Mod Manager";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SEEDBOX_SPARKLE_FEED_URL = "https://github.com/fahlman/SeedBox/releases/latest/download/appcast.xml";
+				SEEDBOX_SPARKLE_INSTALLER_SERVICE = YES;
+				SEEDBOX_SPARKLE_PUBLIC_ED_KEY = "";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SEEDBOX_DIRECT";
+				SWIFT_MODULE_NAME = SeedBox;
+			};
+			name = Debug;
+		};
+		C00300000000000000000002 /* Release configuration for PBXNativeTarget "Seed Box Direct" */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_ENTITLEMENTS = SeedBox/DirectDownload.entitlements;
+				CODE_SIGN_IDENTITY = "Apple Development";
+				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
+				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEAD_CODE_STRIPPING = YES;
+				DEVELOPMENT_TEAM = PUT2KYMV2W;
+				ENABLE_APP_SANDBOX = YES;
+				ENABLE_HARDENED_RUNTIME = YES;
+				ENABLE_INCOMING_NETWORK_CONNECTIONS = NO;
+				ENABLE_OUTGOING_NETWORK_CONNECTIONS = YES;
+				ENABLE_RESOURCE_ACCESS_AUDIO_INPUT = NO;
+				ENABLE_RESOURCE_ACCESS_BLUETOOTH = NO;
+				ENABLE_RESOURCE_ACCESS_CALENDARS = NO;
+				ENABLE_RESOURCE_ACCESS_CAMERA = NO;
+				ENABLE_RESOURCE_ACCESS_CONTACTS = NO;
+				ENABLE_RESOURCE_ACCESS_LOCATION = NO;
+				ENABLE_RESOURCE_ACCESS_PRINTING = NO;
+				ENABLE_RESOURCE_ACCESS_USB = NO;
+				EXECUTABLE_NAME = SeedBox;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SeedBox/Info.plist;
+				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/../Frameworks",
+				);
+				MARKETING_VERSION = 0.1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBox;
+				PRODUCT_NAME = "Seed Box Mod Manager";
+				PROVISIONING_PROFILE_SPECIFIER = "";
+				SEEDBOX_SPARKLE_FEED_URL = "https://github.com/fahlman/SeedBox/releases/latest/download/appcast.xml";
+				SEEDBOX_SPARKLE_INSTALLER_SERVICE = YES;
+				SEEDBOX_SPARKLE_PUBLIC_ED_KEY = "";
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = "$(inherited) SEEDBOX_DIRECT";
+				SWIFT_MODULE_NAME = SeedBox;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -712,6 +853,14 @@
 			);
 			defaultConfigurationName = Release;
 		};
+		C00300000000000000000003 /* Build configuration list for PBXNativeTarget "Seed Box Direct" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				C00300000000000000000001 /* Debug configuration for PBXNativeTarget "Seed Box Direct" */,
+				C00300000000000000000002 /* Release configuration for PBXNativeTarget "Seed Box Direct" */,
+			);
+			defaultConfigurationName = Release;
+		};
 /* End XCConfigurationList section */
 
 /* Begin XCRemoteSwiftPackageReference section */
@@ -723,10 +872,28 @@
 				minimumVersion = 0.9.20;
 			};
 		};
+		R00300000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */ = {
+			isa = XCRemoteSwiftPackageReference;
+			repositoryURL = "https://github.com/sparkle-project/Sparkle";
+			requirement = {
+				kind = upToNextMajorVersion;
+				minimumVersion = 2.10.1;
+			};
+		};
 /* End XCRemoteSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
 		946852BE2FCE991A00E94F9B /* ZIPFoundation */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = 946852BD2FCE991A00E94F9B /* XCRemoteSwiftPackageReference "ZIPFoundation" */;
+			productName = ZIPFoundation;
+		};
+		R00300000000000000000002 /* Sparkle */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = R00300000000000000000001 /* XCRemoteSwiftPackageReference "Sparkle" */;
+			productName = Sparkle;
+		};
+		R00300000000000000000003 /* ZIPFoundation */ = {
 			isa = XCSwiftPackageProductDependency;
 			package = 946852BD2FCE991A00E94F9B /* XCRemoteSwiftPackageReference "ZIPFoundation" */;
 			productName = ZIPFoundation;
