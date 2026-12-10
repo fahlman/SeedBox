@@ -99,25 +99,38 @@ the repository.
 ### Sparkle Signing Key
 
 Sparkle accepts a GitHub update only if it is signed with the private key that
-matches the public key built into the installed app. Create the key once on the
-release Mac. Sparkle's tools come with the Swift package, so build the
-`Seed Box Direct` scheme once first, then run:
+matches the public key built into the installed app. Seed Box has its own key,
+kept in the login Keychain under the Sparkle account `seedbox`. Ryan decided on
+2026-12-09 that it does not share the key his other apps use. Every Sparkle
+command below passes `--account seedbox`. Without it, the tools use the default
+`ed25519` account, which holds that shared key.
+
+Create the key once on the release Mac. Sparkle's tools come with the Swift
+package, so build the `Seed Box Direct` scheme once first, then run:
 
 ```sh
-SPARKLE_BIN="$(find ~/Library/Developer/Xcode/DerivedData -path '*/artifacts/sparkle/Sparkle/bin' -type d | head -1)"
-"$SPARKLE_BIN/generate_keys"
+SPARKLE_BIN="$(find ~/Library/Developer/Xcode/DerivedData -path '*/SeedBox-*/SourcePackages/artifacts/sparkle/Sparkle/bin' -type d | head -1)"
+"$SPARKLE_BIN/generate_keys" --account seedbox
 ```
 
+The `SeedBox-*` pattern skips other apps' copies of Sparkle's tools.
 `generate_keys` stores the private key in the login Keychain and prints the
-public key. Put the public key in the `SEEDBOX_SPARKLE_PUBLIC_ED_KEY` build
-setting of both `Seed Box Direct` configurations. The public key is safe to
-commit; the private key is not.
-
-Back up the private key immediately and keep the backup outside the repository,
-for example in a password manager:
+public key. If the `seedbox` account already holds a key, it prints that key's
+public key and makes no new one. Put the public key in the
+`SEEDBOX_SPARKLE_PUBLIC_ED_KEY` build setting of both `Seed Box Direct`
+configurations. The public key is safe to commit; the private key is not. To
+print the public key again later:
 
 ```sh
-"$SPARKLE_BIN/generate_keys" -x seedbox-sparkle-private-key
+"$SPARKLE_BIN/generate_keys" --account seedbox -p
+```
+
+Back up the private key immediately. Export it to a file outside the repository
+and outside synced folders such as an iCloud Desktop, save its contents in a
+password manager, then delete the file:
+
+```sh
+"$SPARKLE_BIN/generate_keys" --account seedbox -x ~/seedbox-sparkle-private-key
 ```
 
 Without the private key, existing installs cannot accept new updates until the
@@ -253,10 +266,14 @@ pre-release or draft, so **every GitHub release must attach an up-to-date
    and adds the new version, keeping the earlier entries and their download
    addresses.
 3. Optionally add release notes as `SeedBox-<version>.md` next to the ZIP.
-4. Generate and sign the appcast with the private key from the Keychain:
+4. Generate and sign the appcast with Seed Box's private key from the Keychain.
+   If the output warns that `SUPublicEDKey` in the app does not match the key
+   in the Keychain, stop: the update would be signed with a key the app
+   rejects.
 
    ```sh
    "$SPARKLE_BIN/generate_appcast" \
+     --account seedbox \
      --download-url-prefix "https://github.com/fahlman/SeedBox/releases/download/v<version>/" \
      --link "https://github.com/fahlman/SeedBox" \
      <folder>

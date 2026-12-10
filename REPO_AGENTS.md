@@ -40,6 +40,10 @@ Read the shared `AGENTS.md` first, then `README.md` and `CONTRIBUTING.md`.
   contain Sparkle; the release script checks this. `DirectDownload.entitlements`
   must match `Sandbox.entitlements` except for Sparkle's documented installer
   mach-lookup exception.
+- Sign Seed Box updates only with its own Sparkle key, Keychain account
+  `seedbox`; pass `--account seedbox` to every Sparkle key tool. Never use the
+  default `ed25519` account, which holds a key shared with other apps. Only Ryan
+  creates or exports the private key.
 - Keep release versions and build numbers coordinated across channels, preserve
   signing and entitlement boundaries, and verify the exported artifact using
   the release procedure. Release scripts can upload for notarization; invoking
