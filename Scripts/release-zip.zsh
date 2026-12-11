@@ -106,6 +106,21 @@ apply_release_channel_defaults() {
     esac
 }
 
+# The Direct target has only its own two configurations. Given any other
+# name, such as the App Store build's Release, Xcode mixes the target's
+# settings with that configuration's build folder and the archive fails
+# without naming the cause.
+require_direct_configuration() {
+    if [[ "$SCHEME" != "Seed Box Direct" ]]; then
+        return
+    fi
+    if [[ "$CONFIGURATION" != "Release Direct" && "$CONFIGURATION" != "Debug Direct" ]]; then
+        echo "ERROR: The Seed Box Direct scheme builds only with the Release Direct or Debug Direct configuration, not $CONFIGURATION."
+        echo "Unset SEEDBOX_RELEASE_CONFIGURATION to use Release Direct, or set it to one of those names."
+        exit 64
+    fi
+}
+
 require_safe_file_component() {
     local label="$1"
     local value="$2"
@@ -242,7 +257,15 @@ codesign_entitlements() {
     local target_path="$1"
     local output_path="$2"
 
-    /usr/bin/codesign -d --entitlements - "$target_path" > "$output_path" 2>/dev/null
+    # Without --xml, codesign prints a bracketed text form PlistBuddy can't
+    # read, and every "must not have" check below would pass unread.
+    /usr/bin/codesign -d --entitlements - --xml "$target_path" > "$output_path" 2>/dev/null
+    # An app signed without entitlements writes nothing, which reads as none.
+    if [[ -s "$output_path" ]] && ! /usr/bin/plutil -lint -s "$output_path"; then
+        echo "ERROR: Could not read the app's entitlements as a property list."
+        echo "$output_path"
+        exit 1
+    fi
 }
 
 assert_entitlement_present() {
@@ -280,14 +303,26 @@ assert_mach_lookup_exceptions() {
     local entitlements_path="$1"
     shift
     local key="com.apple.security.temporary-exception.mach-lookup.global-name"
+    local value_xml
+    local value_element
     local -a listed_names
     local listed_name
     local expected_name
     local index=0
     local matches
 
-    if ! /usr/libexec/PlistBuddy -c "Print :$key" "$entitlements_path" >/dev/null 2>&1; then
+    if ! value_xml="$(/usr/libexec/PlistBuddy -x -c "Print :$key" "$entitlements_path" 2>/dev/null)"; then
         echo "ERROR: Missing expected entitlement: $key"
+        echo "$entitlements_path"
+        exit 1
+    fi
+    # macOS reads this entitlement only as an array. PlistBuddy's numbered
+    # reads below would also accept a dictionary keyed "0" and "1", so check
+    # the value's own element, the first one inside <plist>. Plist XML escapes
+    # "<" inside strings, so a string can't pose as that element.
+    value_element="$(/usr/bin/awk 'inside { print; exit } /^<plist version="1\.0">$/ { inside = 1 }' <<< "$value_xml")"
+    if [[ "$value_element" != "<array>" && "$value_element" != "<array/>" ]]; then
+        echo "ERROR: $key must be an array of Sparkle's $# installer services."
         echo "$entitlements_path"
         exit 1
     fi
@@ -525,6 +560,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 apply_release_channel_defaults
+require_direct_configuration
 require_value "TEAM_ID" "$TEAM_ID"
 require_safe_file_component "Release name" "$RELEASE_NAME"
 if [[ ! "$TEAM_ID" =~ "^[A-Z0-9]{10}$" ]]; then

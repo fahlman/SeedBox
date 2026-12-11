@@ -128,13 +128,30 @@ print the public key again later:
 "$SPARKLE_BIN/generate_keys" --account seedbox -p
 ```
 
-Back up the private key immediately. Export it to a file outside the repository
-and outside synced folders such as an iCloud Desktop, save its contents in a
-password manager, then delete the file:
+Back up the private key immediately. In the same Terminal window, export it into
+a new folder inside your own temporary folder. Only you can open that folder,
+and iCloud and Time Machine skip it. `umask 077` makes the exported file
+readable by you alone:
 
 ```sh
-"$SPARKLE_BIN/generate_keys" --account seedbox -x ~/seedbox-sparkle-private-key
+SEEDBOX_KEY_BACKUP="$(mktemp -d -t seedbox-key)"
+(umask 077 && "$SPARKLE_BIN/generate_keys" --account seedbox -x "$SEEDBOX_KEY_BACKUP/seedbox-sparkle-private-key")
+stat -f '%Sp %N' "$SEEDBOX_KEY_BACKUP/seedbox-sparkle-private-key"
 ```
+
+The last command prints the file's permissions and location. The permissions
+must be `-rw-------`. If they are, save the file's contents in a password
+manager. Either way, then delete the file and its folder from the same Terminal
+window:
+
+```sh
+rm -- "$SEEDBOX_KEY_BACKUP/seedbox-sparkle-private-key"
+rmdir -- "$SEEDBOX_KEY_BACKUP"
+unset SEEDBOX_KEY_BACKUP
+```
+
+If the permissions were anything else, don't export the key again until the
+cause is found.
 
 Without the private key, existing installs cannot accept new updates until the
 key is rotated, which is a slower, multi-release process.
