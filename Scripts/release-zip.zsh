@@ -84,6 +84,9 @@ apply_release_channel_defaults() {
             if [[ -z "${SEEDBOX_RELEASE_SCHEME:-}" ]]; then
                 SCHEME="Seed Box Direct"
             fi
+            if [[ -z "${SEEDBOX_RELEASE_CONFIGURATION:-}" ]]; then
+                CONFIGURATION="Release Direct"
+            fi
             ;;
         steam)
             if [[ -z "${SEEDBOX_RELEASE_SCHEME:-}" ]]; then
@@ -277,27 +280,41 @@ assert_mach_lookup_exceptions() {
     local entitlements_path="$1"
     shift
     local key="com.apple.security.temporary-exception.mach-lookup.global-name"
-    local listed
+    local -a listed_names
+    local listed_name
     local expected_name
+    local index=0
+    local matches
 
-    if ! listed="$(/usr/libexec/PlistBuddy -c "Print :$key" "$entitlements_path" 2>/dev/null)"; then
+    if ! /usr/libexec/PlistBuddy -c "Print :$key" "$entitlements_path" >/dev/null 2>&1; then
         echo "ERROR: Missing expected entitlement: $key"
         echo "$entitlements_path"
         exit 1
     fi
+    # Read the array one entry at a time so each name is compared whole; a
+    # substring match would accept a name with a typo added at either end.
+    while listed_name="$(/usr/libexec/PlistBuddy -c "Print :$key:$index" "$entitlements_path" 2>/dev/null)"; do
+        listed_names+=("$listed_name")
+        (( index += 1 ))
+    done
+    if (( ${#listed_names} != $# )); then
+        echo "ERROR: $key must list exactly Sparkle's $# installer services; it lists ${#listed_names} names."
+        echo "$entitlements_path"
+        exit 1
+    fi
     for expected_name in "$@"; do
-        if [[ "$listed" != *"$expected_name"* ]]; then
-            echo "ERROR: $key does not list $expected_name"
+        matches=0
+        for listed_name in "${listed_names[@]}"; do
+            if [[ "$listed_name" == "$expected_name" ]]; then
+                (( matches += 1 ))
+            fi
+        done
+        if (( matches != 1 )); then
+            echo "ERROR: $key must list $expected_name exactly once; it lists it $matches times."
             echo "$entitlements_path"
             exit 1
         fi
     done
-    # PlistBuddy prints "Array {", one name per line, then "}".
-    if [[ "$(/usr/bin/sed -e '1d' -e '$d' <<< "$listed" | /usr/bin/grep -c .)" -ne "$#" ]]; then
-        echo "ERROR: $key lists names beyond Sparkle's installer services."
-        echo "$entitlements_path"
-        exit 1
-    fi
 }
 
 # Only the GitHub download may contain Sparkle. The App Store forbids

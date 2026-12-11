@@ -10,7 +10,10 @@ Seed Box uses one codebase with three release builds:
   shares every source file, stays sandboxed, and is the only build that links
   Sparkle so it can update itself from GitHub Releases. The App Store forbids
   self-updating apps, and Steam updates its own installs, so neither of those
-  builds may contain Sparkle.
+  builds may contain Sparkle. It builds with its own `Debug Direct` and
+  `Release Direct` configurations. All three builds produce an app with the
+  same name, so the separate configurations keep the direct download's app,
+  with Sparkle inside, out of the folder the App Store build uses.
 
 Seed Box's release path is built on Apple's native distribution tools:
 
@@ -266,6 +269,8 @@ pre-release or draft, so **every GitHub release must attach an up-to-date
    and adds the new version, keeping the earlier entries and their download
    addresses.
 3. Optionally add release notes as `SeedBox-<version>.md` next to the ZIP.
+   Step 4 copies them into the appcast, so the notes file itself is not
+   uploaded.
 4. Generate and sign the appcast with Seed Box's private key from the Keychain.
    If the output warns that `SUPublicEDKey` in the app does not match the key
    in the Keychain, stop: the update would be signed with a key the app
@@ -274,11 +279,17 @@ pre-release or draft, so **every GitHub release must attach an up-to-date
    ```sh
    "$SPARKLE_BIN/generate_appcast" \
      --account seedbox \
+     --embed-release-notes \
      --download-url-prefix "https://github.com/fahlman/SeedBox/releases/download/v<version>/" \
      --link "https://github.com/fahlman/SeedBox" \
      <folder>
    ```
 
+   Without `--embed-release-notes`, Sparkle links to the Markdown file instead
+   of copying it, and that link would point to a file the release never
+   uploads. If you added release notes, confirm before publishing that the new
+   version's item in `appcast.xml` has a `<description sparkle:format="markdown">`
+   holding their text and no `sparkle:releaseNotesLink`.
 5. Create the GitHub release for tag `v<version>` and attach the ZIP and the
    generated `appcast.xml`. Leave `old_updates/` and any delta files unattached
    unless they are deliberately published.
