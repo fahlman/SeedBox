@@ -16,6 +16,8 @@ WORK_DIR=""
 ARCHIVE_PATH="${SEEDBOX_ARCHIVE_PATH:-}"
 REUSE_ARCHIVE=false
 SKIP_NOTARIZATION=false
+# Every release is universal: Apple silicon and Intel.
+RELEASE_ARCHITECTURES=(arm64 x86_64)
 
 usage() {
     cat <<'USAGE'
@@ -106,14 +108,21 @@ apply_release_channel_defaults() {
     esac
 }
 
-# The Direct target has only its own two configurations. Given any other
-# name, such as the App Store build's Release, Xcode mixes the target's
+# The Direct scheme is the GitHub download, so only the direct channel's
+# checks fit it. Its target has only its own two configurations. Given any
+# other name, such as the App Store build's Release, Xcode mixes the target's
 # settings with that configuration's build folder and the archive fails
 # without naming the cause.
 require_direct_configuration() {
     if [[ "$SCHEME" != "Seed Box Direct" ]]; then
         return
     fi
+    if [[ "$RELEASE_CHANNEL" != "direct" ]]; then
+        echo "ERROR: The Seed Box Direct scheme builds the GitHub download. Use --direct or SEEDBOX_RELEASE_CHANNEL=direct, which also selects its Release Direct configuration."
+        exit 64
+    fi
+    # Here the direct channel's default was Release Direct, so any other
+    # name came from SEEDBOX_RELEASE_CONFIGURATION.
     if [[ "$CONFIGURATION" != "Release Direct" && "$CONFIGURATION" != "Debug Direct" ]]; then
         echo "ERROR: The Seed Box Direct scheme builds only with the Release Direct or Debug Direct configuration, not $CONFIGURATION."
         echo "Unset SEEDBOX_RELEASE_CONFIGURATION to use Release Direct, or set it to one of those names."
@@ -255,14 +264,19 @@ extract_app_from_zip() {
 
 codesign_entitlements() {
     local target_path="$1"
-    local output_path="$2"
+    local architecture="$2"
+    local output_path="$3"
 
     # Without --xml, codesign prints a bracketed text form PlistBuddy can't
     # read, and every "must not have" check below would pass unread.
-    /usr/bin/codesign -d --entitlements - --xml "$target_path" > "$output_path" 2>/dev/null
-    # An app signed without entitlements writes nothing, which reads as none.
+    if ! /usr/bin/codesign -d --architecture "$architecture" --entitlements - --xml "$target_path" > "$output_path" 2>/dev/null; then
+        echo "ERROR: Could not read the $architecture signature."
+        echo "$target_path"
+        exit 1
+    fi
+    # A signature without entitlements writes nothing, which reads as none.
     if [[ -s "$output_path" ]] && ! /usr/bin/plutil -lint -s "$output_path"; then
-        echo "ERROR: Could not read the app's entitlements as a property list."
+        echo "ERROR: Could not read the $architecture entitlements as a property list."
         echo "$output_path"
         exit 1
     fi
@@ -407,7 +421,7 @@ archive_app() {
         -derivedDataPath "$WORK_DIR/DerivedData" \
         DEVELOPMENT_TEAM="$TEAM_ID" \
         CODE_SIGN_STYLE=Automatic \
-        ARCHS="arm64 x86_64" \
+        ARCHS="${RELEASE_ARCHITECTURES[*]}" \
         ONLY_ACTIVE_ARCH=NO
 }
 
@@ -424,35 +438,10 @@ export_archive() {
         -exportOptionsPlist "$export_options_path"
 }
 
-verify_signed_app() {
-    local app_path="$1"
+assert_channel_entitlements() {
+    local entitlements_path="$1"
     local bundle_identifier="$2"
-    local entitlements_path="$3"
-    local signature_path="$4"
 
-    echo ""
-    echo "Verifying app signature and entitlements..."
-    /usr/bin/codesign --verify --deep --strict --verbose=2 "$app_path"
-    /usr/bin/codesign -dv --verbose=4 "$app_path" > "$signature_path" 2>&1
-
-    if ! /usr/bin/grep -q "Authority=Developer ID Application" "$signature_path"; then
-        echo "ERROR: Exported app is not signed with a Developer ID Application certificate."
-        echo "$signature_path"
-        exit 1
-    fi
-
-    if ! /usr/bin/grep -q "TeamIdentifier=$TEAM_ID" "$signature_path"; then
-        echo "ERROR: Exported app is not signed by the expected team: $TEAM_ID"
-        echo "$signature_path"
-        exit 1
-    fi
-    if ! /usr/bin/grep -Eq 'flags=.*\(.*runtime.*\)' "$signature_path"; then
-        echo "ERROR: Exported app does not have the hardened runtime enabled."
-        echo "$signature_path"
-        exit 1
-    fi
-
-    codesign_entitlements "$app_path" "$entitlements_path"
     case "$RELEASE_CHANNEL" in
         app-store-candidate)
             assert_entitlement_present "$entitlements_path" "com.apple.security.app-sandbox"
@@ -478,6 +467,46 @@ verify_signed_app() {
     fi
     assert_entitlement_absent "$entitlements_path" "com.apple.security.get-task-allow"
     assert_entitlement_absent "$entitlements_path" "PRODUCT_BUNDLE_IDENTIFIER"
+}
+
+verify_signed_app() {
+    local app_path="$1"
+    local bundle_identifier="$2"
+    local entitlements_path="$3"
+    local signature_path="$4"
+    local architecture
+    local architecture_entitlements_path
+
+    echo ""
+    echo "Verifying app signature and entitlements..."
+    /usr/bin/codesign --verify --deep --strict --verbose=2 "$app_path"
+    /usr/bin/codesign -dv --verbose=4 "$app_path" > "$signature_path" 2>&1
+
+    if ! /usr/bin/grep -q "Authority=Developer ID Application" "$signature_path"; then
+        echo "ERROR: Exported app is not signed with a Developer ID Application certificate."
+        echo "$signature_path"
+        exit 1
+    fi
+
+    if ! /usr/bin/grep -q "TeamIdentifier=$TEAM_ID" "$signature_path"; then
+        echo "ERROR: Exported app is not signed by the expected team: $TEAM_ID"
+        echo "$signature_path"
+        exit 1
+    fi
+    if ! /usr/bin/grep -Eq 'flags=.*\(.*runtime.*\)' "$signature_path"; then
+        echo "ERROR: Exported app does not have the hardened runtime enabled."
+        echo "$signature_path"
+        exit 1
+    fi
+
+    # Each architecture of a universal app has its own signature, and codesign
+    # shows only one unless told which, so check every architecture shipped.
+    for architecture in "${RELEASE_ARCHITECTURES[@]}"; do
+        echo "Checking the $architecture entitlements..."
+        architecture_entitlements_path="${entitlements_path:r}-$architecture.${entitlements_path:e}"
+        codesign_entitlements "$app_path" "$architecture" "$architecture_entitlements_path"
+        assert_channel_entitlements "$architecture_entitlements_path" "$bundle_identifier"
+    done
 
     if [[ "$bundle_identifier" != "com.fahlsing.SeedBox" ]]; then
         echo "ERROR: Unexpected bundle identifier: $bundle_identifier"
@@ -495,7 +524,7 @@ verify_app_architecture() {
     file_output="$(/usr/bin/file "$executable_path")"
     echo "$file_output"
 
-    for expected_arch in arm64 x86_64; do
+    for expected_arch in "${RELEASE_ARCHITECTURES[@]}"; do
         if [[ "$file_output" != *"$expected_arch"* ]]; then
             echo "ERROR: App executable is missing $expected_arch."
             exit 1
@@ -656,8 +685,9 @@ require_safe_file_component "App version" "$VERSION"
 ZIP_PATH="$OUTPUT_DIR/$RELEASE_NAME-$VERSION.zip"
 MANIFEST_PATH="$OUTPUT_DIR/$RELEASE_NAME-$VERSION-manifest.json"
 
-verify_signed_app "$APP_PATH" "$BUNDLE_IDENTIFIER" "$APP_ENTITLEMENTS_PATH" "$SIGNATURE_PATH"
+# Architecture first, so a missing one is named before its signature is read.
 verify_app_architecture "$APP_PATH"
+verify_signed_app "$APP_PATH" "$BUNDLE_IDENTIFIER" "$APP_ENTITLEMENTS_PATH" "$SIGNATURE_PATH"
 verify_update_mechanism "$APP_PATH"
 
 /bin/rm -f "$ZIP_PATH" "$NOTARY_ZIP_PATH"

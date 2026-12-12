@@ -260,7 +260,8 @@ The full release flow verifies:
 - direct Downloads folder access is absent because imports use user-selected
   file access;
 - debug signing entitlements are absent;
-- the executable is universal (`arm64` and `x86_64`);
+- the executable is universal (`arm64` and `x86_64`), and each architecture's
+  own signature passes the entitlement checks above;
 - notarization succeeds;
 - the notarization ticket staples and validates;
 - Gatekeeper accepts the stapled app;
