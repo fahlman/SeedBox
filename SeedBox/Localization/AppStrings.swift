@@ -97,6 +97,7 @@ enum AppStrings {
     enum Commands {
         static let aboutSeedBox = String(localized: "About Seed Box")
         static let addMods = String(localized: "Add Mods...")
+        static let checkForUpdates = String(localized: "Check for Updates…")
         static let chooseModsFolder = String(localized: "Choose Mods Folder...")
         static let compareModSet = String(localized: "Compare Mod Set")
         static let deleteModSet = String(localized: "Delete Mod Set")
@@ -1077,6 +1078,7 @@ enum AppStrings {
         static let troubleshootingTitle = String(localized: "When Something Breaks")
         static let troubleshootingBody = String(localized: "Open Problems in the toolbar to see errors, warnings, duplicates, SMAPI version issues, and last-session log findings. If the game misbehaves and no mod is named, Find Problem Mod narrows it down automatically and restores your original mod states when the search ends.")
         static let diagnosticsBody = String(localized: "Seed Box keeps Apple MetricKit diagnostics locally for crash-awareness support. Export a diagnostics bundle from Settings only when you choose to share it; Seed Box never sends diagnostics automatically.")
+        static let appUpdatesPrivacy = String(localized: "This download of Seed Box also checks GitHub for new versions of itself. That check is an ordinary download request that includes Seed Box's version number.")
         static let privacyTitle = String(localized: "Privacy")
         static let privacyBody = String(localized: "Seed Box keeps mod management local. When update checks are enabled, it sends each mod's ID, version, and update keys to smapi.io only when a check runs. Seed Box has no accounts, analytics, tracking, or automatic diagnostic uploads.")
         static let supportTitle = String(localized: "Report a Problem")

@@ -16,6 +16,8 @@ WORK_DIR=""
 ARCHIVE_PATH="${SEEDBOX_ARCHIVE_PATH:-}"
 REUSE_ARCHIVE=false
 SKIP_NOTARIZATION=false
+# Every release is universal: Apple silicon and Intel.
+RELEASE_ARCHITECTURES=(arm64 x86_64)
 
 usage() {
     cat <<'USAGE'
@@ -26,6 +28,8 @@ The archive/export steps use Xcode's Developer ID export path so Xcode handles
 the app bundle, Swift runtime, SwiftPM frameworks, signing, and entitlements.
 
 Options:
+  --direct                  Build the GitHub direct-download ZIP, which
+                            updates itself with Sparkle.
   --steam                   Build the Steam-compatible Developer ID ZIP.
   --archive-path PATH       Reuse an existing .xcarchive instead of archiving.
   --skip-notarization       Export and package without submitting to Apple.
@@ -72,6 +76,19 @@ require_value() {
 apply_release_channel_defaults() {
     case "$RELEASE_CHANNEL" in
         app-store-candidate)
+            # The public SeedBox-<version>.zip name belongs to the GitHub
+            # download; this Developer ID ZIP is only a pre-submission check.
+            if [[ -z "${SEEDBOX_RELEASE_NAME:-}" ]]; then
+                RELEASE_NAME="SeedBox-AppStoreCandidate"
+            fi
+            ;;
+        direct)
+            if [[ -z "${SEEDBOX_RELEASE_SCHEME:-}" ]]; then
+                SCHEME="Seed Box Direct"
+            fi
+            if [[ -z "${SEEDBOX_RELEASE_CONFIGURATION:-}" ]]; then
+                CONFIGURATION="Release Direct"
+            fi
             ;;
         steam)
             if [[ -z "${SEEDBOX_RELEASE_SCHEME:-}" ]]; then
@@ -89,6 +106,28 @@ apply_release_channel_defaults() {
             exit 64
             ;;
     esac
+}
+
+# The Direct scheme is the GitHub download, so only the direct channel's
+# checks fit it. Its target has only its own two configurations. Given any
+# other name, such as the App Store build's Release, Xcode mixes the target's
+# settings with that configuration's build folder and the archive fails
+# without naming the cause.
+require_direct_configuration() {
+    if [[ "$SCHEME" != "Seed Box Direct" ]]; then
+        return
+    fi
+    if [[ "$RELEASE_CHANNEL" != "direct" ]]; then
+        echo "ERROR: The Seed Box Direct scheme builds the GitHub download. Use --direct or SEEDBOX_RELEASE_CHANNEL=direct, which also selects its Release Direct configuration."
+        exit 64
+    fi
+    # Here the direct channel's default was Release Direct, so any other
+    # name came from SEEDBOX_RELEASE_CONFIGURATION.
+    if [[ "$CONFIGURATION" != "Release Direct" && "$CONFIGURATION" != "Debug Direct" ]]; then
+        echo "ERROR: The Seed Box Direct scheme builds only with the Release Direct or Debug Direct configuration, not $CONFIGURATION."
+        echo "Unset SEEDBOX_RELEASE_CONFIGURATION to use Release Direct, or set it to one of those names."
+        exit 64
+    fi
 }
 
 require_safe_file_component() {
@@ -225,9 +264,22 @@ extract_app_from_zip() {
 
 codesign_entitlements() {
     local target_path="$1"
-    local output_path="$2"
+    local architecture="$2"
+    local output_path="$3"
 
-    /usr/bin/codesign -d --entitlements - "$target_path" > "$output_path" 2>/dev/null
+    # Without --xml, codesign prints a bracketed text form PlistBuddy can't
+    # read, and every "must not have" check below would pass unread.
+    if ! /usr/bin/codesign -d --architecture "$architecture" --entitlements - --xml "$target_path" > "$output_path" 2>/dev/null; then
+        echo "ERROR: Could not read the $architecture signature."
+        echo "$target_path"
+        exit 1
+    fi
+    # A signature without entitlements writes nothing, which reads as none.
+    if [[ -s "$output_path" ]] && ! /usr/bin/plutil -lint -s "$output_path"; then
+        echo "ERROR: Could not read the $architecture entitlements as a property list."
+        echo "$output_path"
+        exit 1
+    fi
 }
 
 assert_entitlement_present() {
@@ -258,6 +310,105 @@ assert_entitlement_absent() {
     fi
 }
 
+# Sparkle's sandboxed installer needs exactly these two mach-lookup names
+# (https://sparkle-project.org/documentation/sandboxing/); anything else in
+# the exception would widen the sandbox.
+assert_mach_lookup_exceptions() {
+    local entitlements_path="$1"
+    shift
+    local key="com.apple.security.temporary-exception.mach-lookup.global-name"
+    local value_xml
+    local value_element
+    local -a listed_names
+    local listed_name
+    local expected_name
+    local index=0
+    local matches
+
+    if ! value_xml="$(/usr/libexec/PlistBuddy -x -c "Print :$key" "$entitlements_path" 2>/dev/null)"; then
+        echo "ERROR: Missing expected entitlement: $key"
+        echo "$entitlements_path"
+        exit 1
+    fi
+    # macOS reads this entitlement only as an array. PlistBuddy's numbered
+    # reads below would also accept a dictionary keyed "0" and "1", so check
+    # the value's own element, the first one inside <plist>. Plist XML escapes
+    # "<" inside strings, so a string can't pose as that element.
+    value_element="$(/usr/bin/awk 'inside { print; exit } /^<plist version="1\.0">$/ { inside = 1 }' <<< "$value_xml")"
+    if [[ "$value_element" != "<array>" && "$value_element" != "<array/>" ]]; then
+        echo "ERROR: $key must be an array of Sparkle's $# installer services."
+        echo "$entitlements_path"
+        exit 1
+    fi
+    # Read the array one entry at a time so each name is compared whole; a
+    # substring match would accept a name with a typo added at either end.
+    while listed_name="$(/usr/libexec/PlistBuddy -c "Print :$key:$index" "$entitlements_path" 2>/dev/null)"; do
+        listed_names+=("$listed_name")
+        (( index += 1 ))
+    done
+    if (( ${#listed_names} != $# )); then
+        echo "ERROR: $key must list exactly Sparkle's $# installer services; it lists ${#listed_names} names."
+        echo "$entitlements_path"
+        exit 1
+    fi
+    for expected_name in "$@"; do
+        matches=0
+        for listed_name in "${listed_names[@]}"; do
+            if [[ "$listed_name" == "$expected_name" ]]; then
+                (( matches += 1 ))
+            fi
+        done
+        if (( matches != 1 )); then
+            echo "ERROR: $key must list $expected_name exactly once; it lists it $matches times."
+            echo "$entitlements_path"
+            exit 1
+        fi
+    done
+}
+
+# Only the GitHub download may contain Sparkle. The App Store forbids
+# self-updating apps, and Steam delivers its own updates.
+verify_update_mechanism() {
+    local app_path="$1"
+    local info_plist="$app_path/Contents/Info.plist"
+    local sparkle_path="$app_path/Contents/Frameworks/Sparkle.framework"
+    local feed_url
+    local public_key
+    local installer_service
+
+    echo ""
+    echo "Verifying update mechanism..."
+    if [[ "$RELEASE_CHANNEL" != "direct" ]]; then
+        if [[ -e "$sparkle_path" ]]; then
+            echo "ERROR: $RELEASE_CHANNEL build must not contain Sparkle.framework."
+            exit 1
+        fi
+        echo "No Sparkle framework: OK"
+        return 0
+    fi
+
+    if [[ ! -d "$sparkle_path" ]]; then
+        echo "ERROR: Direct-download build is missing Sparkle.framework."
+        exit 1
+    fi
+    feed_url="$(/usr/libexec/PlistBuddy -c 'Print :SUFeedURL' "$info_plist" 2>/dev/null || true)"
+    public_key="$(/usr/libexec/PlistBuddy -c 'Print :SUPublicEDKey' "$info_plist" 2>/dev/null || true)"
+    installer_service="$(/usr/libexec/PlistBuddy -c 'Print :SUEnableInstallerLauncherService' "$info_plist" 2>/dev/null || true)"
+    if [[ "$feed_url" != "https://github.com/fahlman/SeedBox/releases/latest/download/appcast.xml" ]]; then
+        echo "ERROR: Unexpected SUFeedURL: $feed_url"
+        exit 1
+    fi
+    if [[ -z "$public_key" ]]; then
+        echo "ERROR: SUPublicEDKey is empty. Set SEEDBOX_SPARKLE_PUBLIC_ED_KEY for the Seed Box Direct target."
+        exit 1
+    fi
+    if [[ "$installer_service" != "YES" ]]; then
+        echo "ERROR: SUEnableInstallerLauncherService must be YES for the sandboxed direct build."
+        exit 1
+    fi
+    echo "Sparkle framework, feed, public key, and installer service: OK"
+}
+
 archive_app() {
     echo ""
     echo "Archiving with Xcode..."
@@ -270,7 +421,7 @@ archive_app() {
         -derivedDataPath "$WORK_DIR/DerivedData" \
         DEVELOPMENT_TEAM="$TEAM_ID" \
         CODE_SIGN_STYLE=Automatic \
-        ARCHS="arm64 x86_64" \
+        ARCHS="${RELEASE_ARCHITECTURES[*]}" \
         ONLY_ACTIVE_ARCH=NO
 }
 
@@ -287,11 +438,44 @@ export_archive() {
         -exportOptionsPlist "$export_options_path"
 }
 
+assert_channel_entitlements() {
+    local entitlements_path="$1"
+    local bundle_identifier="$2"
+
+    case "$RELEASE_CHANNEL" in
+        app-store-candidate)
+            assert_entitlement_present "$entitlements_path" "com.apple.security.app-sandbox"
+            assert_entitlement_present "$entitlements_path" "com.apple.security.files.bookmarks.app-scope"
+            assert_entitlement_present "$entitlements_path" "com.apple.security.files.user-selected.read-write"
+            assert_entitlement_present "$entitlements_path" "com.apple.security.network.client"
+            ;;
+        direct)
+            assert_entitlement_present "$entitlements_path" "com.apple.security.app-sandbox"
+            assert_entitlement_present "$entitlements_path" "com.apple.security.files.bookmarks.app-scope"
+            assert_entitlement_present "$entitlements_path" "com.apple.security.files.user-selected.read-write"
+            assert_entitlement_present "$entitlements_path" "com.apple.security.network.client"
+            assert_mach_lookup_exceptions "$entitlements_path" "$bundle_identifier-spks" "$bundle_identifier-spki"
+            ;;
+        steam)
+            assert_entitlement_absent "$entitlements_path" "com.apple.security.app-sandbox"
+            assert_entitlement_absent "$entitlements_path" "com.apple.security.cs.allow-dyld-environment-variables"
+            assert_entitlement_absent "$entitlements_path" "com.apple.security.cs.disable-library-validation"
+            ;;
+    esac
+    if [[ "$RELEASE_CHANNEL" != "direct" ]]; then
+        assert_entitlement_absent "$entitlements_path" "com.apple.security.temporary-exception.mach-lookup.global-name"
+    fi
+    assert_entitlement_absent "$entitlements_path" "com.apple.security.get-task-allow"
+    assert_entitlement_absent "$entitlements_path" "PRODUCT_BUNDLE_IDENTIFIER"
+}
+
 verify_signed_app() {
     local app_path="$1"
     local bundle_identifier="$2"
     local entitlements_path="$3"
     local signature_path="$4"
+    local architecture
+    local architecture_entitlements_path
 
     echo ""
     echo "Verifying app signature and entitlements..."
@@ -315,22 +499,14 @@ verify_signed_app() {
         exit 1
     fi
 
-    codesign_entitlements "$app_path" "$entitlements_path"
-    case "$RELEASE_CHANNEL" in
-        app-store-candidate)
-            assert_entitlement_present "$entitlements_path" "com.apple.security.app-sandbox"
-            assert_entitlement_present "$entitlements_path" "com.apple.security.files.bookmarks.app-scope"
-            assert_entitlement_present "$entitlements_path" "com.apple.security.files.user-selected.read-write"
-            assert_entitlement_present "$entitlements_path" "com.apple.security.network.client"
-            ;;
-        steam)
-            assert_entitlement_absent "$entitlements_path" "com.apple.security.app-sandbox"
-            assert_entitlement_absent "$entitlements_path" "com.apple.security.cs.allow-dyld-environment-variables"
-            assert_entitlement_absent "$entitlements_path" "com.apple.security.cs.disable-library-validation"
-            ;;
-    esac
-    assert_entitlement_absent "$entitlements_path" "com.apple.security.get-task-allow"
-    assert_entitlement_absent "$entitlements_path" "PRODUCT_BUNDLE_IDENTIFIER"
+    # Each architecture of a universal app has its own signature, and codesign
+    # shows only one unless told which, so check every architecture shipped.
+    for architecture in "${RELEASE_ARCHITECTURES[@]}"; do
+        echo "Checking the $architecture entitlements..."
+        architecture_entitlements_path="${entitlements_path:r}-$architecture.${entitlements_path:e}"
+        codesign_entitlements "$app_path" "$architecture" "$architecture_entitlements_path"
+        assert_channel_entitlements "$architecture_entitlements_path" "$bundle_identifier"
+    done
 
     if [[ "$bundle_identifier" != "com.fahlsing.SeedBox" ]]; then
         echo "ERROR: Unexpected bundle identifier: $bundle_identifier"
@@ -348,7 +524,7 @@ verify_app_architecture() {
     file_output="$(/usr/bin/file "$executable_path")"
     echo "$file_output"
 
-    for expected_arch in arm64 x86_64; do
+    for expected_arch in "${RELEASE_ARCHITECTURES[@]}"; do
         if [[ "$file_output" != *"$expected_arch"* ]]; then
             echo "ERROR: App executable is missing $expected_arch."
             exit 1
@@ -370,6 +546,10 @@ run_gatekeeper_zip_check() {
 
 while [[ $# -gt 0 ]]; do
     case "$1" in
+        --direct)
+            RELEASE_CHANNEL=direct
+            shift
+            ;;
         --steam)
             RELEASE_CHANNEL=steam
             shift
@@ -409,6 +589,7 @@ while [[ $# -gt 0 ]]; do
 done
 
 apply_release_channel_defaults
+require_direct_configuration
 require_value "TEAM_ID" "$TEAM_ID"
 require_safe_file_component "Release name" "$RELEASE_NAME"
 if [[ ! "$TEAM_ID" =~ "^[A-Z0-9]{10}$" ]]; then
@@ -504,8 +685,10 @@ require_safe_file_component "App version" "$VERSION"
 ZIP_PATH="$OUTPUT_DIR/$RELEASE_NAME-$VERSION.zip"
 MANIFEST_PATH="$OUTPUT_DIR/$RELEASE_NAME-$VERSION-manifest.json"
 
-verify_signed_app "$APP_PATH" "$BUNDLE_IDENTIFIER" "$APP_ENTITLEMENTS_PATH" "$SIGNATURE_PATH"
+# Architecture first, so a missing one is named before its signature is read.
 verify_app_architecture "$APP_PATH"
+verify_signed_app "$APP_PATH" "$BUNDLE_IDENTIFIER" "$APP_ENTITLEMENTS_PATH" "$SIGNATURE_PATH"
+verify_update_mechanism "$APP_PATH"
 
 /bin/rm -f "$ZIP_PATH" "$NOTARY_ZIP_PATH"
 

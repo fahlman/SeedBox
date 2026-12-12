@@ -1,10 +1,21 @@
 import AppKit
+#if SEEDBOX_DIRECT
+import Sparkle
+#endif
 import SwiftUI
 
 @main
 struct SeedBoxApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var menuBarCompanion = MenuBarCompanionState()
+    #if SEEDBOX_DIRECT
+    // One updater for the app's lifetime; it schedules Sparkle's update checks.
+    private let updaterController = SPUStandardUpdaterController(
+        startingUpdater: true,
+        updaterDelegate: nil,
+        userDriverDelegate: nil
+    )
+    #endif
 
     var body: some Scene {
         Window(AppStrings.App.name, id: "mod-manager") {
@@ -18,6 +29,11 @@ struct SeedBoxApp: App {
         .commandsRemoved()
         .commands {
             SeedBoxCommands()
+            #if SEEDBOX_DIRECT
+            CommandGroup(after: .appInfo) {
+                CheckForUpdatesButton(updater: updaterController.updater)
+            }
+            #endif
         }
 
         Window(AppStrings.Help.windowTitle, id: "help") {

@@ -29,6 +29,17 @@
   <string>Copyright © 2026 Ryan Fahlsing</string>
   <key>NSPrincipalClass</key>
   <string>NSApplication</string>
+  <!--
+    Sparkle updater settings. Only the "Seed Box Direct" target defines these
+    build settings and links Sparkle; in the App Store and Steam builds they
+    resolve to empty values that nothing reads.
+  -->
+  <key>SUEnableInstallerLauncherService</key>
+  <string>$(SEEDBOX_SPARKLE_INSTALLER_SERVICE)</string>
+  <key>SUFeedURL</key>
+  <string>$(SEEDBOX_SPARKLE_FEED_URL)</string>
+  <key>SUPublicEDKey</key>
+  <string>$(SEEDBOX_SPARKLE_PUBLIC_ED_KEY)</string>
   <key>UTExportedTypeDeclarations</key>
   <array>
     <dict>

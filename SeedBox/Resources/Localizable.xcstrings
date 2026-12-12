@@ -5598,6 +5598,71 @@
         }
       }
     },
+    "Check for Updates…" : {
+      "comment" : "App menu item in the GitHub download version that checks for a newer version of Seed Box itself.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Nach Updates suchen …"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Check for Updates…"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Buscar actualizaciones…"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Rechercher des mises à jour…"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controlla aggiornamenti…"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "アップデートを確認…"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "업데이트 확인…"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Controleer op updates…"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Verificar Atualizações…"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "检查更新…"
+          }
+        }
+      }
+    },
     "Check Now" : {
       "comment" : "Button in Settings that runs a mod update check immediately.",
       "localizations" : {
@@ -29952,6 +30017,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "此存档副本与已安装版本一致。"
+          }
+        }
+      }
+    },
+    "This download of Seed Box also checks GitHub for new versions of itself. That check is an ordinary download request that includes Seed Box's version number." : {
+      "comment" : "Privacy text shown in Help only in the GitHub download version, which updates itself. GitHub is a service name; keep it as is.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Diese Download-Version von Seed Box sucht außerdem auf GitHub nach neuen Versionen von sich selbst. Diese Prüfung ist eine gewöhnliche Download-Anfrage, die die Versionsnummer von Seed Box enthält."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This download of Seed Box also checks GitHub for new versions of itself. That check is an ordinary download request that includes Seed Box's version number."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta descarga de Seed Box también busca en GitHub nuevas versiones de sí misma. Esa comprobación es una solicitud de descarga normal que incluye el número de versión de Seed Box."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cette version téléchargée de Seed Box vérifie aussi sur GitHub si de nouvelles versions sont disponibles. Cette vérification est une simple requête de téléchargement qui inclut le numéro de version de Seed Box."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa versione scaricata di Seed Box controlla anche su GitHub se sono disponibili nuove versioni. Il controllo è una normale richiesta di download che include il numero di versione di Seed Box."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このダウンロード版Seed Boxは、GitHubで新しいバージョンも確認します。この確認は、Seed Boxのバージョン番号を含む通常のダウンロード要求です。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "이 다운로드 버전의 Seed Box는 GitHub에서 새 버전도 확인합니다. 이 확인은 Seed Box의 버전 번호가 포함된 일반적인 다운로드 요청입니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze downloadversie van Seed Box controleert ook op GitHub of er nieuwe versies zijn. Die controle is een gewoon downloadverzoek met het versienummer van Seed Box."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta versão baixada do Seed Box também verifica no GitHub se há novas versões. Essa verificação é uma solicitação de download comum que inclui o número da versão do Seed Box."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此下载版 Seed Box 还会在 GitHub 上检查自身的新版本。该检查是一个普通的下载请求，其中包含 Seed Box 的版本号。"
           }
         }
       }
