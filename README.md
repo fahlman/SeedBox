@@ -18,8 +18,10 @@ with [SMAPI](https://smapi.io) installed; mods need SMAPI to load, and Seed Box
 doesn't install it.
 
 The download updates itself from GitHub. The second time you open it, Seed Box
-asks whether to check for new versions automatically, and it installs a new
-version only when you agree. To check at any time, choose
+asks whether to check for new versions automatically. A separate choice in the
+same window, off unless you turn it on, downloads and installs new versions
+automatically when you quit. Otherwise Seed Box shows what's new and installs a
+new version only when you agree. To check at any time, choose
 **Check for Updates…** in the Seed Box Mod Manager menu.
 
 Release notes for each version are in [Docs/ReleaseNotes](Docs/ReleaseNotes).
@@ -29,7 +31,9 @@ Release notes for each version are in [Docs/ReleaseNotes](Docs/ReleaseNotes).
 - Detects the usual Steam and GOG Stardew Valley `Mods` locations.
 - Uses a user-selected `Mods` folder with a security-scoped bookmark for
   sandbox-safe access.
-- Scans installed mods from the folder that contains each `manifest.json`.
+- Lists each top-level folder in `Mods` as one mod, using the first
+  `manifest.json` found inside it. Mods grouped inside one folder appear as a
+  single entry.
 - Lists mods in a sortable table with state, mod name/version, author, type,
   description, and dependency information.
 - Supports search filters such as column-style queries.
@@ -47,8 +51,9 @@ Release notes for each version are in [Docs/ReleaseNotes](Docs/ReleaseNotes).
   update checks in Settings.
 - In the GitHub download only, updates itself with
   [Sparkle](https://sparkle-project.org): it checks GitHub for new versions,
-  automatically only with the user's permission, and installs one only when the
-  user agrees.
+  automatically only with the user's permission. It installs a new version when
+  the user agrees, or on quit if the user has opted in to automatic installs
+  (off by default).
 - Can read SMAPI's latest log, surface last-session mod problems, and start
   problem-mod bisection.
 - Stores local-only MetricKit diagnostic payloads, surfaces recent diagnostics
