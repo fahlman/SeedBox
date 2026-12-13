@@ -4,12 +4,36 @@ Seed Box is a native SwiftUI macOS app for managing Stardew Valley mods and
 mod sets. It manages the selected Stardew Valley `Mods` folder; it does not
 launch the game.
 
+## Download and Install
+
+1. Download the Seed Box ZIP from the
+   [latest release](https://github.com/fahlman/SeedBox/releases/latest).
+2. Open the ZIP to unpack **Seed Box Mod Manager**, then drag it to your
+   Applications folder.
+3. Open Seed Box Mod Manager.
+4. When Seed Box asks, choose your Stardew Valley `Mods` folder.
+
+You need macOS Sequoia 15.8.3 or newer. You also need Stardew Valley for Mac
+with [SMAPI](https://smapi.io) installed; mods need SMAPI to load, and Seed Box
+doesn't install it.
+
+The download updates itself from GitHub. The second time you open it, Seed Box
+asks whether to check for new versions automatically. A separate choice in the
+same window, off unless you turn it on, lets Seed Box download new versions in
+the background and install them when you quit. Otherwise Seed Box shows what's new and installs a
+new version only when you agree. To check at any time, choose
+**Check for Updates…** in the Seed Box Mod Manager menu.
+
+Release notes for each version are in [Docs/ReleaseNotes](Docs/ReleaseNotes).
+
 ## Current App
 
 - Detects the usual Steam and GOG Stardew Valley `Mods` locations.
 - Uses a user-selected `Mods` folder with a security-scoped bookmark for
   sandbox-safe access.
-- Scans installed mods from the folder that contains each `manifest.json`.
+- Lists each recognized top-level mod folder as one entry, using the first
+  `manifest.json` found inside it. Mods grouped inside one folder appear as a
+  single entry.
 - Lists mods in a sortable table with state, mod name/version, author, type,
   description, and dependency information.
 - Supports search filters such as column-style queries.
@@ -25,6 +49,11 @@ launch the game.
 - Records an audit trail for mod and mod-set actions.
 - Checks for SMAPI mod updates through `smapi.io`; users can disable network
   update checks in Settings.
+- In the GitHub download only, updates itself with
+  [Sparkle](https://sparkle-project.org): it checks GitHub for new versions,
+  automatically only with the user's permission. It installs a new version when
+  the user agrees. If the user has opted in to automatic installs (off by
+  default), it can also download one in the background and install it on quit.
 - Can read SMAPI's latest log, surface last-session mod problems, and start
   problem-mod bisection.
 - Stores local-only MetricKit diagnostic payloads, surfaces recent diagnostics
@@ -76,11 +105,15 @@ active mods.
 
 ## Sandbox
 
-The app target is sandboxed and uses:
+The App Store candidate and the GitHub download are sandboxed and use:
 
 - app-scoped security bookmarks
 - user-selected read/write file access
-- network client access for optional SMAPI update checks
+- network client access for optional SMAPI update checks and, in the GitHub
+  download, checks for new versions of Seed Box itself
+
+The GitHub download also has a temporary exception that lets it reach only
+Sparkle's two installer services, which install its updates.
 
 The user must choose the Stardew Valley `Mods` folder before Seed Box can manage
 mods there. Seed Box does not request direct Downloads folder access; imports
@@ -103,18 +136,18 @@ use user-selected file access instead.
 Runtime:
 
 - macOS Sequoia 15.8.3 or newer
-- Stardew Valley for macOS
+- Stardew Valley for macOS with [SMAPI](https://smapi.io) installed
 
 Development:
 
-- Xcode 26 or newer
+- Xcode 27.2 or newer
 - Swift 6
 
 ## Build And Test
 
 Open `SeedBox.xcodeproj` in Xcode and run the **Seed Box** scheme for the
-sandboxed App Store candidate, or **Seed Box Steam** for the Steam-compatible
-build.
+sandboxed App Store candidate, **Seed Box Direct** for the GitHub download, or
+**Seed Box Steam** for the Steam-compatible build.
 
 Command-line verification:
 
@@ -123,7 +156,8 @@ xcodebuild test -project SeedBox.xcodeproj -scheme "Seed Box" -destination "plat
 ```
 
 Local builds use the project signing settings. Public distribution is planned
-around one codebase with separate App Store-candidate and Steam release builds.
+around one codebase with separate GitHub-download, App Store-candidate and Steam
+release builds.
 The App Store candidate should stay the full product unless a confirmed review
 or policy blocker requires a channel-specific decision.
 
@@ -137,8 +171,9 @@ See [CONTRIBUTING.md](CONTRIBUTING.md).
 
 ## Release
 
-Seed Box keeps one codebase and two release builds: a sandboxed Mac App Store
-candidate and a non-sandboxed Steam-compatible Developer ID build.
+Seed Box keeps one codebase and three release builds: the sandboxed,
+self-updating GitHub download (**Seed Box Direct**), a sandboxed Mac App Store
+candidate, and a non-sandboxed Steam-compatible Developer ID build.
 
 See [Docs/Release.md](Docs/Release.md).
 

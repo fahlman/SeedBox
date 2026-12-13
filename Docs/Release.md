@@ -286,9 +286,16 @@ pre-release or draft, so **every GitHub release must attach an up-to-date
    `appcast.xml` into it. `generate_appcast` reuses an appcast it finds there
    and adds the new version, keeping the earlier entries and their download
    addresses.
-3. Optionally add release notes as `SeedBox-<version>.md` next to the ZIP.
-   Step 4 copies them into the appcast, so the notes file itself is not
-   uploaded.
+3. Copy the version's release notes next to the ZIP. Their source is
+   `Docs/ReleaseNotes/<version>.md` at the commit being released. The copy
+   must be named `SeedBox-<version>.md`, because `generate_appcast` finds an
+   archive's notes by the archive's file name. Step 4 copies them into the
+   appcast, so the notes file itself is not uploaded. From the repository root:
+
+   ```sh
+   cp Docs/ReleaseNotes/<version>.md <folder>/SeedBox-<version>.md
+   ```
+
 4. Generate and sign the appcast with Seed Box's private key from the Keychain.
    If the output warns that `SUPublicEDKey` in the app does not match the key
    in the Keychain, stop: the update would be signed with a key the app
@@ -305,9 +312,9 @@ pre-release or draft, so **every GitHub release must attach an up-to-date
 
    Without `--embed-release-notes`, Sparkle links to the Markdown file instead
    of copying it, and that link would point to a file the release never
-   uploads. If you added release notes, confirm before publishing that the new
-   version's item in `appcast.xml` has a `<description sparkle:format="markdown">`
-   holding their text and no `sparkle:releaseNotesLink`.
+   uploads. Before publishing, confirm that the new version's item in
+   `appcast.xml` has a `<description sparkle:format="markdown">` holding the
+   notes' text and no `sparkle:releaseNotesLink`.
 5. Create the GitHub release for tag `v<version>` and attach the ZIP and the
    generated `appcast.xml`. Leave `old_updates/` and any delta files unattached
    unless they are deliberately published.
