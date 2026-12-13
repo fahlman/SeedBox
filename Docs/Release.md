@@ -257,8 +257,8 @@ The full release flow verifies:
   mach-lookup exception;
 - the Steam build omits the App Sandbox entitlement and unnecessary hardened
   runtime exception entitlements;
-- direct Downloads folder access is absent because imports use user-selected
-  file access;
+- no build has a Downloads folder entitlement, because imports use
+  user-selected file access;
 - debug signing entitlements are absent;
 - the executable is universal (`arm64` and `x86_64`), and each architecture's
   own signature passes the entitlement checks above;

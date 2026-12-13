@@ -465,6 +465,10 @@ assert_channel_entitlements() {
     if [[ "$RELEASE_CHANNEL" != "direct" ]]; then
         assert_entitlement_absent "$entitlements_path" "com.apple.security.temporary-exception.mach-lookup.global-name"
     fi
+    # Imports go through user-selected file access, so no build may also
+    # reach the Downloads folder directly.
+    assert_entitlement_absent "$entitlements_path" "com.apple.security.files.downloads.read-only"
+    assert_entitlement_absent "$entitlements_path" "com.apple.security.files.downloads.read-write"
     assert_entitlement_absent "$entitlements_path" "com.apple.security.get-task-allow"
     assert_entitlement_absent "$entitlements_path" "PRODUCT_BUNDLE_IDENTIFIER"
 }
