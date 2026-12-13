@@ -19,8 +19,8 @@ doesn't install it.
 
 The download updates itself from GitHub. The second time you open it, Seed Box
 asks whether to check for new versions automatically. A separate choice in the
-same window, off unless you turn it on, downloads and installs new versions
-automatically when you quit. Otherwise Seed Box shows what's new and installs a
+same window, off unless you turn it on, lets Seed Box download new versions in
+the background and install them when you quit. Otherwise Seed Box shows what's new and installs a
 new version only when you agree. To check at any time, choose
 **Check for Updates…** in the Seed Box Mod Manager menu.
 
@@ -31,7 +31,7 @@ Release notes for each version are in [Docs/ReleaseNotes](Docs/ReleaseNotes).
 - Detects the usual Steam and GOG Stardew Valley `Mods` locations.
 - Uses a user-selected `Mods` folder with a security-scoped bookmark for
   sandbox-safe access.
-- Lists each top-level folder in `Mods` as one mod, using the first
+- Lists each recognized top-level mod folder as one entry, using the first
   `manifest.json` found inside it. Mods grouped inside one folder appear as a
   single entry.
 - Lists mods in a sortable table with state, mod name/version, author, type,
@@ -52,8 +52,8 @@ Release notes for each version are in [Docs/ReleaseNotes](Docs/ReleaseNotes).
 - In the GitHub download only, updates itself with
   [Sparkle](https://sparkle-project.org): it checks GitHub for new versions,
   automatically only with the user's permission. It installs a new version when
-  the user agrees, or on quit if the user has opted in to automatic installs
-  (off by default).
+  the user agrees. If the user has opted in to automatic installs (off by
+  default), it can also download one in the background and install it on quit.
 - Can read SMAPI's latest log, surface last-session mod problems, and start
   problem-mod bisection.
 - Stores local-only MetricKit diagnostic payloads, surfaces recent diagnostics
