@@ -19,10 +19,102 @@ Read the shared `AGENTS.md` first, then `README.md` and `CONTRIBUTING.md`.
 - Network update checks are optional; diagnostics remain local unless the user
   exports them. Tests should use fixture folders, not a real game installation.
 
+## Choosing checks
+
+Match the checks to what the change could break, as the shared `AGENTS.md` §4
+requires. Before any build or test, pick the smallest check below that runs the
+changed code, setting, package or entitlement in the target and configuration
+that use it. Reuse earlier results only as §4 allows. Say in the PR what ran, or
+that no test ran and why.
+
+**Fast checks: no build, no app launch, no Mac slot.** These are for changes
+that touch no app code, nothing users see or do, and no setting that changes
+how the app builds or runs:
+
+- Every change: `git fetch origin`, then `git diff --check origin/main...HEAD`,
+  with the PR's base branch in place of `main` if it differs. A bare
+  `git diff --check` sees only uncommitted edits, so it misses whitespace
+  errors in commits.
+- Documentation (`README.md`, `CONTRIBUTING.md`, `REPO_AGENTS.md`, `Docs/`,
+  release notes): check each fact it states against its source, such as the
+  code, the project file, or, for toolchain records, `xcodebuild -version`,
+  `swift --version` and `xcrun --sdk macosx --show-sdk-version`. No build or
+  test.
+- Version and build numbers (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`):
+  `plutil -lint SeedBox.xcodeproj/project.pbxproj`, and confirm with `grep`
+  that every target configuration has the new value. About shows these
+  numbers, but changing only the numbers needs no screen check. A change to
+  how About shows them does.
+- `Scripts/release-zip.zsh`: `zsh -n Scripts/release-zip.zsh`, which checks
+  syntax only. Running the script is a build; see Release script runs below.
+
+**Full test: the documented `xcodebuild test` below.** It builds the `Seed Box`
+target in `Debug`, which uses `Sandbox.entitlements` and doesn't link Sparkle,
+and runs `SeedBoxTests` inside that app. Run it for:
+
+- Swift code that the `Seed Box` target compiles in `Debug`, which leaves out
+  code inside `#if SEEDBOX_DIRECT`, and all Swift code in the `SeedBoxTests`
+  target (`SeedBoxTests/`);
+- resources the app loads, such as the string catalog, `Info.plist` and assets;
+- `Sandbox.entitlements`;
+- settings that change how the `Debug` build is made or runs, such as the
+  deployment target, the Swift language mode, compiler flags and compilation
+  conditions.
+
+**Builds of other configurations.** The full test builds only `Debug`. It
+doesn't reach the `Seed Box` target's other configurations, such as `Release`
+and the Steam configurations, or the `Seed Box Direct` target's code, settings,
+entitlements or packages. For a change that reaches only those, build each
+affected configuration with its scheme, in place of the full test. A setting
+only `Release` uses, such as its `CODE_SIGN_ENTITLEMENTS` path, needs a
+`Release` build of the `Seed Box` scheme. When a change also reaches `Debug`,
+run the full test too. A shared change the full test already covers needs no
+extra builds.
+
+For example, code inside `#if SEEDBOX_DIRECT` (such as
+`CheckForUpdatesButton.swift`), `DirectDownload.entitlements`, the Sparkle
+package and the `Debug Direct` settings need this `Debug Direct` build:
+
+```sh
+xcodebuild build -project SeedBox.xcodeproj -scheme "Seed Box Direct" -configuration "Debug Direct" -destination "platform=macOS"
+```
+
+Build another configuration the same way, with its scheme and `-configuration`.
+These builds compile, link and sign but run no tests. The release script's
+checks of each exported app, listed in `Docs/Release.md` › Verification, stay
+separate.
+
+**Release script runs.** Only running `Scripts/release-zip.zsh` exercises a
+change to what it builds or checks. Its `--skip-notarization` run, plus
+`--direct` or `--steam` for those channels, archives, signs and exports a
+release build and checks its signature, entitlements and update settings. It
+stops before notarization, stapling and both Gatekeeper checks, so only the
+release run reaches those. A change confined to the final
+ZIP's Gatekeeper check, for example, is covered only by the release. Say in the
+PR which run covers the change. Record any changed path that no run has reached
+as pending until an authorized run reaches it.
+
+**When builds and tests run.** Builds, tests and release-script runs use the
+Mac, so they wait for a scheduled time and never disturb an ACTIVE booking on
+fahlman/AgentGuidelines#22. Checks that launch the app need more. The tests run
+inside Seed Box itself (`TEST_HOST` is the app), so `xcodebuild test` opens the
+app. So does running a scheme in Xcode or opening a built app. Run these only
+in a slot assigned to that check and booked ACTIVE for it on #22, with no other
+ACTIVE booking it would disturb. The Mac must be unlocked, it must not be
+overnight, and no pause may apply to the work. An empty booking list doesn't
+grant a slot by itself.
+
+**Screen checks.** Seed Box has no UI tests. When a change alters what users see
+or do, someone tries it in the running app, which launches it (see above). The
+PR says what to try and includes screenshots of visible changes. Run UI checks,
+app launches, repeat runs or fault-injection runs only when the change touches
+that behavior.
+
 ## Verification and releases
 
 - Use `SeedBox.xcodeproj`, scheme `Seed Box`, and the existing `SeedBoxTests`.
-  The documented Swift check is:
+  The documented Swift check, the full test, is below. Run it when
+  [Choosing checks](#choosing-checks) calls for it, not on every commit:
 
   ```sh
   xcodebuild test -project SeedBox.xcodeproj -scheme "Seed Box" -destination "platform=macOS"

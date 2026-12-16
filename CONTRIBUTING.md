@@ -37,7 +37,8 @@ xcodebuild test -project SeedBox.xcodeproj -scheme "Seed Box" -destination "plat
 ```
 
 For release or packaging changes, also use the checks documented in
-`Docs/Release.md`.
+`Docs/Release.md`. `REPO_AGENTS.md` › Choosing checks lists which checks each
+kind of change needs. A documentation-only change needs no build or test.
 
 ## Merging
 

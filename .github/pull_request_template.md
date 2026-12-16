@@ -4,11 +4,15 @@
 
 ## Related Issue
 
-Closes #
+Refs #
+
+<!-- Link issues with "Refs". A closing word such as "Closes" or "Fixes" before
+an issue number closes that issue at merge, and closing an issue needs its own
+approval. -->
 
 ## Verification
 
-- [ ] Ran `xcodebuild test -project SeedBox.xcodeproj -scheme "Seed Box" -destination "platform=macOS"`
+- [ ] Ran the checks `REPO_AGENTS.md` › Choosing checks lists for this change, named below
 - [ ] Manually verified the changed workflow, if applicable
 - [ ] Added or updated tests, if practical
 
