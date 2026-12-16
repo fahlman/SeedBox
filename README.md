@@ -140,7 +140,7 @@ Runtime:
 
 Development:
 
-- Xcode 27.2 or newer
+- Xcode 27.3 or newer
 - Swift 6
 
 ## Build And Test
