@@ -52,30 +52,37 @@ how the app builds or runs:
 target in `Debug`, which uses `Sandbox.entitlements` and doesn't link Sparkle,
 and runs `SeedBoxTests` inside that app. Run it for:
 
-- Swift code in `SeedBox/` or `SeedBoxTests/` that the `Seed Box` target
-  compiles, which leaves out code inside `#if SEEDBOX_DIRECT`;
+- Swift code that the `Seed Box` target compiles in `Debug`, which leaves out
+  code inside `#if SEEDBOX_DIRECT`, and all Swift code in the `SeedBoxTests`
+  target (`SeedBoxTests/`);
 - resources the app loads, such as the string catalog, `Info.plist` and assets;
 - `Sandbox.entitlements`;
 - settings that change how the `Debug` build is made or runs, such as the
   deployment target, the Swift language mode, compiler flags and compilation
   conditions.
 
-**Channel builds.** The full test doesn't reach the other channels' code,
-settings, entitlements or packages. For a change that reaches only them, build
-that channel's scheme in each configuration the change touches, in place of the
-full test. When a change also reaches the `Seed Box` target's `Debug` build, run
-the full test too. For the GitHub download's code
-inside `#if SEEDBOX_DIRECT` (such as `CheckForUpdatesButton.swift`),
-`DirectDownload.entitlements`, the Sparkle package and the `Debug Direct`
-settings, that build is:
+**Builds of other configurations.** The full test builds only `Debug`. It
+doesn't reach the `Seed Box` target's other configurations, such as `Release`
+and the Steam configurations, or the `Seed Box Direct` target's code, settings,
+entitlements or packages. For a change that reaches only those, build each
+affected configuration with its scheme, in place of the full test. A setting
+only `Release` uses, such as its `CODE_SIGN_ENTITLEMENTS` path, needs a
+`Release` build of the `Seed Box` scheme. When a change also reaches `Debug`,
+run the full test too. A shared change the full test already covers needs no
+extra builds.
+
+For example, code inside `#if SEEDBOX_DIRECT` (such as
+`CheckForUpdatesButton.swift`), `DirectDownload.entitlements`, the Sparkle
+package and the `Debug Direct` settings need this `Debug Direct` build:
 
 ```sh
 xcodebuild build -project SeedBox.xcodeproj -scheme "Seed Box Direct" -configuration "Debug Direct" -destination "platform=macOS"
 ```
 
-A channel build compiles, links and signs that channel but runs no tests. The
-release script's checks of each exported app, listed in `Docs/Release.md` ›
-Verification, stay separate.
+Build another configuration the same way, with its scheme and `-configuration`.
+These builds compile, link and sign but run no tests. The release script's
+checks of each exported app, listed in `Docs/Release.md` › Verification, stay
+separate.
 
 **Release script runs.** Only running `Scripts/release-zip.zsh` exercises a
 change to what it builds or checks. Its `--skip-notarization` run, plus
