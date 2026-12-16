@@ -19,10 +19,70 @@ Read the shared `AGENTS.md` first, then `README.md` and `CONTRIBUTING.md`.
 - Network update checks are optional; diagnostics remain local unless the user
   exports them. Tests should use fixture folders, not a real game installation.
 
+## Choosing checks
+
+Match the checks to what the change could break, as the shared `AGENTS.md` §4
+requires. Before any build or test, pick the smallest check below that would
+catch a mistake in this change. Reuse a passing result for the same commit and
+settings, and don't rerun a passing check. Say in the PR what ran, or that no
+test ran and why.
+
+**Fast checks: no build, no app launch, no Mac booking.** These are for changes
+that touch no app code, nothing users see or do, and no setting that changes
+how the app builds or runs:
+
+- Every change: `git diff --check`.
+- Documentation (`README.md`, `CONTRIBUTING.md`, `REPO_AGENTS.md`, `Docs/`,
+  release notes): check each fact it states against its source, such as the
+  code, the project file, or, for toolchain records, `xcodebuild -version`,
+  `swift --version` and `xcrun --sdk macosx --show-sdk-version`. No build or
+  test.
+- Version and build numbers (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`):
+  `plutil -lint SeedBox.xcodeproj/project.pbxproj`, and confirm with `grep`
+  that every target configuration has the new value.
+- `Scripts/release-zip.zsh`: `zsh -n Scripts/release-zip.zsh`, which checks
+  syntax only. Nothing faster checks the script's logic. A change to what the
+  script builds or checks is exercised only by running it:
+  `Scripts/release-zip.zsh --skip-notarization`, plus `--direct` or `--steam`
+  for those channels, or the release itself. Either one archives and signs a
+  release build without launching the app. Say in the PR which run covers the
+  change.
+
+**Full test: the documented `xcodebuild test` below.** Run it for:
+
+- Swift code in `SeedBox/` or `SeedBoxTests/`;
+- resources the app loads, such as the string catalog, `Info.plist` and assets;
+- entitlements;
+- project or scheme settings that change how the app builds or runs, such as
+  the deployment target, the Swift language mode, compiler flags, compilation
+  conditions, and Swift packages or their versions.
+
+The `Seed Box` scheme doesn't compile code inside `#if SEEDBOX_DIRECT`. When a
+change touches that code, also build the GitHub download in its own
+configuration:
+
+```sh
+xcodebuild build -project SeedBox.xcodeproj -scheme "Seed Box Direct" -configuration "Debug Direct" -destination "platform=macOS"
+```
+
+**Checks that launch the app.** The tests run inside Seed Box itself
+(`TEST_HOST` is the app), so `xcodebuild test` opens the app. So does running a
+scheme in Xcode or opening a built app. Run these only while the Mac is
+unlocked, not overnight, and with nothing ACTIVE on fahlman/AgentGuidelines#22.
+`xcodebuild build` and the release script don't launch the app. They still
+follow the shared-Mac rules for builds.
+
+**Screen checks.** Seed Box has no UI tests. When a change alters what users see
+or do, someone tries it in the running app, which launches it (see above). The
+PR says what to try and includes screenshots of visible changes. Run UI checks,
+app launches, repeat runs or fault-injection runs only when the change touches
+that behavior.
+
 ## Verification and releases
 
 - Use `SeedBox.xcodeproj`, scheme `Seed Box`, and the existing `SeedBoxTests`.
-  The documented Swift check is:
+  The documented Swift check, the full test, is below. Run it when
+  [Choosing checks](#choosing-checks) calls for it, not on every commit:
 
   ```sh
   xcodebuild test -project SeedBox.xcodeproj -scheme "Seed Box" -destination "platform=macOS"
