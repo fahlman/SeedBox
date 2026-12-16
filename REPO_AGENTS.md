@@ -53,12 +53,12 @@ Read the shared `AGENTS.md` first, then `README.md` and `CONTRIBUTING.md`.
 
 ## Toolchain and platforms
 
-Settings inspected on 2026-12-07 in `SeedBox.xcodeproj/project.pbxproj`.
+Settings inspected on 2026-12-15 in `SeedBox.xcodeproj/project.pbxproj`.
 
-- Selected local tools: Xcode 27.2 (`27B52`), Apple Swift 6.4.2
-  (`swiftlang-6.4.2.1.9`). These exact versions are not pinned by the project.
+- Selected local tools: Xcode 27.3 (`27C47`), Apple Swift 6.4.4
+  (`swiftlang-6.4.4.3.6`). These exact versions are not pinned by the project.
 - Swift language mode: 6.0 (`SWIFT_VERSION`) for all Swift targets.
-- SDK: `SDKROOT = macosx`, with no SDK version pin; the selected macOS SDK is 27.2.
+- SDK: `SDKROOT = macosx`, with no SDK version pin; the selected macOS SDK is 27.3.
 - Deployment targets: macOS 15.8.3 for the app and tests, including Steam and
   Direct configurations.
 - Architectures: release builds are universal (`arm64` and `x86_64`).
