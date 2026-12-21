@@ -143,6 +143,47 @@ that behavior.
   the release procedure. Release scripts can upload for notarization; invoking
   them is distinct from running ordinary tests.
 
+## Releases
+
+Every release is made by hand, and none is approved yet. The plan and what it
+waits for are in #113. These are the only paths that can publish Seed Box:
+
+| Path | How it publishes | Switch |
+| --- | --- | --- |
+| GitHub download (`Seed Box Direct`) | Someone creates the GitHub release and attaches the ZIP and `appcast.xml`, as `Docs/Release.md` › Publishing a GitHub Release says. Installed copies then offer the update. | None yet. Nothing runs unless someone does it. |
+| Mac App Store (`Seed Box`) | Someone uploads the archive from Xcode's Organizer and submits it in App Store Connect. The app record doesn't exist yet (#2). | None yet. Nothing runs unless someone does it. |
+| Steam (`Seed Box Steam`) | No upload is set up yet (#94). | None yet. |
+
+- No scheduled or automatic job builds or publishes Seed Box, and merging to
+  `main` or pushing a tag publishes nothing. Checked on 2026-12-21: the
+  repository has no workflows, workflow runs or webhooks. Before relying on
+  that during a release hold, check again:
+
+  ```sh
+  gh workflow list --all --repo fahlman/SeedBox
+  gh run list --repo fahlman/SeedBox
+  gh api repos/fahlman/SeedBox/hooks
+  ```
+
+- `Scripts/release-zip.zsh` publishes nothing. Without `--skip-notarization`, it
+  uploads the app to Apple's notary service.
+- An automatic release path needs Ryan's task and a switch that the job reads
+  before it publishes, as the shared
+  `guides/workflows/dependencies-and-releases.md` says. Add the path and its
+  switch to the table in the same change.
+- Tag each release `v<major>.<minor>.<patch>`, and a release candidate
+  `v<major>.<minor>.<patch>-rc.<number>`. A ruleset stops every pushed tag from
+  being moved or deleted, so check the commit before pushing one.
+
+A GitHub or Steam release also needs these from the release Mac's Keychain. Only
+Ryan creates, exports or restores them, and #113 says which exist:
+
+| What | Name | If it goes missing |
+| --- | --- | --- |
+| Developer ID certificate | `Developer ID Application`, team `PUT2KYMV2W`. `security find-identity -v -p codesigning` lists it. | Ryan makes a new one in Xcode › Settings › Accounts › Manage Certificates. |
+| Notary profile | `seedbox-notary` | Ryan runs the `store-credentials` command in `Docs/Release.md` › Prerequisites with a new app-specific password. |
+| Sparkle signing key (GitHub only) | Sparkle account `seedbox` | Ryan restores it from the backup in his password manager. Without a backup, the key must be replaced; see `Docs/Release.md` › Sparkle Signing Key. |
+
 ## Toolchain and platforms
 
 Settings inspected on 2026-12-15 in `SeedBox.xcodeproj/project.pbxproj`.
