@@ -6,11 +6,20 @@ import Observation
 final class ModManagerViewModel {
     /// The one production instance, shared by every scene so all windows
     /// observe the same canonical state. Tests construct isolated instances.
-    static let shared = ModManagerViewModel(
-        defaults: .standard,
-        modSetDirectory: StardewInstall.defaultModSetDirectory(),
-        folderChangeNotifier: UserNotificationModFolderChangeNotifier.shared
-    )
+    static let shared: ModManagerViewModel = {
+        #if DEBUG
+        if TestHostApp.isHostingTests {
+            return TestHostApp.makeEmptyViewModel()
+        }
+        #endif
+        return ModManagerViewModel(
+            defaults: .standard,
+            modSetDirectory: StardewInstall.defaultModSetDirectory(),
+            folderChangeNotifier: UserNotificationModFolderChangeNotifier.shared,
+            sourceFileTrash: SystemSourceFileTrash(),
+            updateChecker: SMAPIModUpdateClient()
+        )
+    }()
 
     private(set) var state: ModManagerState
 
@@ -27,7 +36,8 @@ final class ModManagerViewModel {
         selectedModSetID: String = ModSetStore.defaultSetID,
         modsFolderMonitor: ModsFolderMonitoring = ModsFolderMonitor(),
         folderChangeNotifier: ModFolderChangeNotifying,
-        updateChecker: ModUpdateChecking = SMAPIModUpdateClient()
+        sourceFileTrash: SourceFileTrashing,
+        updateChecker: ModUpdateChecking
     ) {
         let folderAccess = SecurityScopedFolderAccess(defaults: defaults)
         let smapiLogFolderAccess = SecurityScopedFolderAccess(
@@ -50,6 +60,7 @@ final class ModManagerViewModel {
             stateStore: stateStore,
             initialState: initialState,
             modSetDirectory: modSetDirectory,
+            sourceFileTrash: sourceFileTrash,
             updateChecker: updateChecker
         )
         workspacePresenter = ModManagerWorkspacePresenter(folderAccess: folderAccess)

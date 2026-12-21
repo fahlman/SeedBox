@@ -158,16 +158,42 @@ class SeedBoxTestCase: XCTestCase {
         return downloadsURL
     }
 
+    /// A view model that touches nothing outside this test: no notifications,
+    /// no network, and its own Trash folder.
+    @MainActor
+    func makeViewModel(
+        for install: StardewInstall,
+        defaults: UserDefaults,
+        selectedModSetID: String = ModSetStore.defaultSetID,
+        modsFolderMonitor: ModsFolderMonitoring = ModsFolderMonitor(),
+        folderChangeNotifier: ModFolderChangeNotifying = SpyModFolderChangeNotifier(),
+        updateChecker: ModUpdateChecking = UnexpectedModUpdateChecker()
+    ) -> ModManagerViewModel {
+        ModManagerViewModel(
+            defaults: defaults,
+            modSetDirectory: install.modSetDirectoryURL,
+            selectedModSetID: selectedModSetID,
+            modsFolderMonitor: modsFolderMonitor,
+            folderChangeNotifier: folderChangeNotifier,
+            sourceFileTrash: makeSourceFileTrash(),
+            updateChecker: updateChecker
+        )
+    }
+
+    var trashDirectory: URL {
+        temporaryDirectory.appendingPathComponent("Trash", isDirectory: true)
+    }
+
+    func makeSourceFileTrash() -> SourceFileTrashing {
+        TemporarySourceFileTrash(directory: trashDirectory)
+    }
+
     @MainActor
     func makeReadyViewModel(
         for install: StardewInstall,
         defaults: UserDefaults
     ) async -> ModManagerViewModel {
-        let viewModel = ModManagerViewModel(
-            defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
-            folderChangeNotifier: SpyModFolderChangeNotifier()
-        )
+        let viewModel = makeViewModel(for: install, defaults: defaults)
         await viewModel.chooseModsFolder(install.modDirectoryURL)
         return viewModel
     }
@@ -239,5 +265,31 @@ final class SpyModFolderChangeNotifier: ModFolderChangeNotifying {
 
     func notifyModsFolderChanged() {
         notificationCount += 1
+    }
+}
+
+/// Stands in for the user's Trash.
+private struct TemporarySourceFileTrash: SourceFileTrashing {
+    let directory: URL
+
+    func moveToTrash(_ url: URL) throws -> URL? {
+        let trashedURL = directory.appendingPathComponent(url.lastPathComponent)
+        try FileManager.default.createDirectory(
+            at: directory,
+            withIntermediateDirectories: true
+        )
+        try FileManager.default.moveItem(at: url, to: trashedURL)
+        return trashedURL
+    }
+}
+
+/// Fails a test that checks for updates without saying what the answer is.
+struct UnexpectedModUpdateChecker: ModUpdateChecking {
+    func checkForUpdates(
+        _ queries: [ModUpdateQuery],
+        apiVersion: String?
+    ) async throws -> [ModUpdateCheckResult] {
+        XCTFail("This test did not expect a check for mod updates.")
+        throw URLError(.notConnectedToInternet)
     }
 }

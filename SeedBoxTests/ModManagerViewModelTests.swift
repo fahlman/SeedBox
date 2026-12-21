@@ -168,11 +168,10 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
             "Console Commands": false
         ])
 
-        let restoredViewModel = ModManagerViewModel(
+        let restoredViewModel = makeViewModel(
+            for: install,
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
-            selectedModSetID: personalSetID,
-            folderChangeNotifier: SpyModFolderChangeNotifier()
+            selectedModSetID: personalSetID
         )
         await restoredViewModel.refresh()
         XCTAssertEqual(restoredViewModel.state.modSetSelection.appliedSetID, personalSetID)
@@ -428,8 +427,11 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         XCTAssertNil(viewModel.state.pendingSourceCleanupOffer)
         XCTAssertFalse(FileManager.default.fileExists(atPath: sourceURL.path))
+        let trashedURL = trashDirectory.appendingPathComponent(sourceURL.lastPathComponent)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: trashedURL.path))
         let trashedEntry = try XCTUnwrap(viewModel.state.auditTrail.recentEntries.last)
         XCTAssertEqual(trashedEntry.action, .sourceFilesMovedToTrash)
+        XCTAssertEqual(trashedEntry.details["trashed_paths"], trashedURL.path)
     }
 
     func testAddingModToAppliedNoneSetInstallsDisabledAndKeepsNoneApplied() async throws {
@@ -807,11 +809,10 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         let disabledNewModURL = try makeInstalledMod(name: "New Mod", in: install, enabled: false)
 
-        let restoredViewModel = ModManagerViewModel(
+        let restoredViewModel = makeViewModel(
+            for: install,
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
-            selectedModSetID: favoritesSetID,
-            folderChangeNotifier: SpyModFolderChangeNotifier()
+            selectedModSetID: favoritesSetID
         )
         await restoredViewModel.refresh()
 
@@ -852,11 +853,10 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         let enabledNewModURL = try makeInstalledMod(name: "New Mod", in: install)
 
-        let restoredViewModel = ModManagerViewModel(
+        let restoredViewModel = makeViewModel(
+            for: install,
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
-            selectedModSetID: ModSetStore.noneSetID,
-            folderChangeNotifier: SpyModFolderChangeNotifier()
+            selectedModSetID: ModSetStore.noneSetID
         )
         await restoredViewModel.refresh()
 
@@ -954,21 +954,16 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         let preferences = ModManagerPreferences(defaults: defaults)
         XCTAssertEqual(preferences.modsDirectoryPath, install.modDirectoryURL.path)
 
-        let restoredViewModel = ModManagerViewModel(
+        let restoredViewModel = makeViewModel(
+            for: install,
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
-            selectedModSetID: selectedSetID,
-            folderChangeNotifier: SpyModFolderChangeNotifier()
+            selectedModSetID: selectedSetID
         )
 
         XCTAssertEqual(restoredViewModel.state.modsDirectoryPath, install.modDirectoryURL.path)
         XCTAssertEqual(restoredViewModel.state.selectedModSetID, selectedSetID)
 
-        let freshViewModel = ModManagerViewModel(
-            defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
-            folderChangeNotifier: SpyModFolderChangeNotifier()
-        )
+        let freshViewModel = makeViewModel(for: install, defaults: defaults)
         XCTAssertEqual(freshViewModel.state.selectedModSetID, ModSetStore.defaultSetID)
     }
 
@@ -1030,11 +1025,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
             .modSetCreated
         ])
 
-        let restoredViewModel = ModManagerViewModel(
-            defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
-            folderChangeNotifier: SpyModFolderChangeNotifier()
-        )
+        let restoredViewModel = makeViewModel(for: install, defaults: defaults)
         await restoredViewModel.refresh()
 
         XCTAssertEqual(restoredViewModel.state.auditTrail.logPath, install.auditLogURL.path)
@@ -1050,9 +1041,9 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         try makeInstalledMod(name: "Console Commands", in: install)
 
-        let viewModel = ModManagerViewModel(
+        let viewModel = makeViewModel(
+            for: install,
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
             modsFolderMonitor: monitor,
             folderChangeNotifier: notifier
         )
@@ -1184,9 +1175,9 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         try makeInstalledMod(name: "Console Commands", in: install)
 
-        let viewModel = ModManagerViewModel(
+        let viewModel = makeViewModel(
+            for: install,
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
             modsFolderMonitor: monitor,
             folderChangeNotifier: notifier
         )
@@ -1222,7 +1213,9 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
             ),
             stateStore: stateStore,
             initialState: initialState,
-            modSetDirectory: install.modSetDirectoryURL
+            modSetDirectory: install.modSetDirectoryURL,
+            sourceFileTrash: makeSourceFileTrash(),
+            updateChecker: UnexpectedModUpdateChecker()
         )
     }
 

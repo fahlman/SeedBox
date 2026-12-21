@@ -5,6 +5,7 @@ actor ModManagerService {
     let auditRecorder: ModManagerAuditRecorder
     let modSetDirectory: URL
     let stateStore: ModManagerStateStore
+    let sourceFileTrash: SourceFileTrashing
     let updateChecker: ModUpdateChecking
     /// Separate read-only grant for SMAPI's log folder, which lives outside
     /// the managed Mods folder.
@@ -24,7 +25,8 @@ actor ModManagerService {
         initialState: ModManagerState,
         modSetDirectory: URL,
         auditLogURL: URL? = nil,
-        updateChecker: ModUpdateChecking = SMAPIModUpdateClient()
+        sourceFileTrash: SourceFileTrashing,
+        updateChecker: ModUpdateChecking
     ) {
         folderAccessCoordinator = ModManagerFolderAccessCoordinator(folderAccess: folderAccess)
         self.smapiLogFolderAccess = smapiLogFolderAccess
@@ -34,6 +36,7 @@ actor ModManagerService {
         self.modSetDirectory = modSetDirectory
         let auditLogURL = auditLogURL ?? StardewInstall.auditLogURL(forModSetDirectory: modSetDirectory)
         auditRecorder = ModManagerAuditRecorder(logURL: auditLogURL)
+        self.sourceFileTrash = sourceFileTrash
         self.updateChecker = updateChecker
     }
 
