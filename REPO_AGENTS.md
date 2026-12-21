@@ -28,14 +28,36 @@ Read the shared `AGENTS.md` first, then `README.md` and `CONTRIBUTING.md`.
   `SEEDBOX_TEST_HOST` compilation condition makes that choice when the app is
   built, and the tests don't compile without it. Don't replace it with a check
   at launch: one that fails would start the real app.
-- Except for that condition, the bundle identifier and the version, `Debug
-  Tests` has the same settings as `Debug`. Change both together.
+- The host has its own permissions and claims no file types.
+  `TestHost.entitlements` leaves out the network and files the user picks, and
+  the host's `Info.plist` is generated, so it never competes with the real app
+  for `.seedboxset` files.
+- When Xcode builds for testing, it adds read-only access to the whole disk and
+  a connection to its test services. So the sandbox stops the host from writing
+  outside its container, but not from reading. Only the code keeps tests from
+  reading the user's files, through the arguments described below.
+- Apart from the compilation condition, bundle identifier, version, display
+  name, entitlements, outgoing network setting and `Info.plist`, `Debug Tests`
+  has the same settings as `Debug`. Change both together.
 - Types that reach outside a test take what they reach as an argument with no
   default, so a test can't fall back to the user's own: the folders Seed Box
   searches and writes in (`AppFolders`), `UserDefaults`, notifications, the
   Trash, the network session and the Spotlight index. Showing files in Finder
   and subscribing to crash reports have no such argument, so tests don't call
   them.
+- After a change to the host's settings, entitlements or `Info.plist`, check the
+  built app before it first runs. Use `xcodebuild build-for-testing`, then
+  `xcodebuild test-without-building` on that same build. Stop unless its bundle
+  identifier is `com.fahlsing.SeedBox.TestHost`, its `Info.plist` has no
+  `CFBundleDocumentTypes` or `UTExportedTypeDeclarations`, and `codesign -d
+  --entitlements - --xml` shows only these `com.apple.security` entitlements:
+  - `app-sandbox`, and `files.bookmarks.app-scope`, which lets tests save
+    bookmarks to their own folders;
+  - `get-task-allow`, which every development build has;
+  - `temporary-exception.files.absolute-path.read-only` for `/`, with which
+    Xcode's test runner reads its configuration and frameworks;
+  - `temporary-exception.mach-lookup.global-name` for `com.apple.testmanagerd`,
+    `com.apple.dt.testmanagerd.runner` and `com.apple.coresymbolicationd`.
 
 ## Choosing checks
 
@@ -68,22 +90,24 @@ how the app builds or runs:
   syntax only. Running the script is a build; see Release script runs below.
 
 **Full test: the documented `xcodebuild test` below.** It builds the `Seed Box`
-target in `Debug Tests`, which uses `Sandbox.entitlements` and doesn't link
-Sparkle, and runs `SeedBoxTests` inside that app. Run it for:
+target in `Debug Tests`, which doesn't link Sparkle, and runs `SeedBoxTests`
+inside that app. Run it for:
 
 - Swift code that the `Seed Box` target compiles in `Debug Tests`, which leaves
   out code inside `#if SEEDBOX_DIRECT` and the few lines that start the real
   app, and all Swift code in the `SeedBoxTests` target (`SeedBoxTests/`);
-- resources the app loads, such as the string catalog, `Info.plist` and assets;
-- `Sandbox.entitlements`;
+- resources the app loads, such as the string catalog and assets;
+- `TestHost.entitlements`;
 - settings that `Debug` and `Debug Tests` share, such as the deployment target,
   the Swift language mode, compiler flags and compilation conditions.
 
 **Builds of other configurations.** The full test builds only `Debug Tests`. It
 doesn't reach the `Seed Box` target's other configurations, such as `Debug`,
 `Release` and the Steam configurations, or the `Seed Box Direct` target's code,
-settings, entitlements or packages. For a change that reaches only those, build
-each affected configuration with its scheme, in place of the full test. A
+settings, entitlements or packages. It doesn't use `Info.plist` or
+`Sandbox.entitlements` either. For a change that reaches only those, build each
+affected configuration with its scheme, in place of the full test, and check a
+changed `Info.plist` or entitlement in the built app. A
 setting only `Release` uses, such as its `CODE_SIGN_ENTITLEMENTS` path, needs a
 `Release` build of the `Seed Box` scheme, and code left out by
 `SEEDBOX_TEST_HOST` needs a `Debug` build. When a change also reaches `Debug

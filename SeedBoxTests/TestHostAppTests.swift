@@ -1,3 +1,4 @@
+import Security
 import XCTest
 @testable import SeedBox
 
@@ -8,6 +9,32 @@ final class TestHostAppTests: SeedBoxTestCase {
     func testTheTestHostIsTheAppThatStarted() {
         XCTAssertTrue(TestHostApp.hasStarted)
         XCTAssertEqual(Bundle.main.bundleIdentifier, "com.fahlsing.SeedBox.TestHost")
+    }
+
+    func testTestHostIsSandboxedWithoutTheNetworkOrTheUsersFiles() throws {
+        let task = try XCTUnwrap(SecTaskCreateFromSelf(nil))
+        func entitlement(_ name: String) -> Any? {
+            SecTaskCopyValueForEntitlement(task, name as CFString, nil)
+        }
+
+        XCTAssertEqual(entitlement("com.apple.security.app-sandbox") as? Bool, true)
+        for name in [
+            "com.apple.security.application-groups",
+            "com.apple.security.files.user-selected.read-only",
+            "com.apple.security.files.user-selected.read-write",
+            "com.apple.security.network.client",
+            "com.apple.security.network.server",
+            "com.apple.security.temporary-exception.files.absolute-path.read-write",
+            "com.apple.security.temporary-exception.files.home-relative-path.read-write"
+        ] {
+            XCTAssertNil(entitlement(name), name)
+        }
+    }
+
+    func testTestHostClaimsNoFileTypes() {
+        for key in ["CFBundleDocumentTypes", "UTExportedTypeDeclarations"] {
+            XCTAssertNil(Bundle.main.object(forInfoDictionaryKey: key), key)
+        }
     }
 
     func testSharedViewModelUsesOnlyTheTestHostsFolders() {
