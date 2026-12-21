@@ -380,6 +380,7 @@ struct SettingsView: View {
             do {
                 let summary = try await Task.detached(priority: .userInitiated) {
                     try CrashDiagnosticsExporter.exportArchive(
+                        from: CrashDiagnosticsCollector.defaultDiagnosticsDirectory(),
                         to: destinationURL,
                         context: context
                     )
@@ -420,7 +421,9 @@ struct SettingsView: View {
     }
 
     private func refreshDiagnosticsSummary() {
-        diagnosticsSummary = CrashDiagnosticsExporter.diagnosticSummary()
+        diagnosticsSummary = CrashDiagnosticsExporter.diagnosticSummary(
+            in: CrashDiagnosticsCollector.defaultDiagnosticsDirectory()
+        )
     }
 
     @MainActor

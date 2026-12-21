@@ -22,7 +22,7 @@ actor ModManagerService {
         smapiLogFolderAccess: SecurityScopedFolderAccess,
         stateStore: ModManagerStateStore,
         initialState: ModManagerState,
-        modSetDirectory: URL = StardewInstall.defaultModSetDirectory(),
+        modSetDirectory: URL,
         auditLogURL: URL? = nil,
         updateChecker: ModUpdateChecking = SMAPIModUpdateClient()
     ) {

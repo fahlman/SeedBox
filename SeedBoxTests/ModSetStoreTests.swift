@@ -334,7 +334,7 @@ final class ModSetStoreTests: SeedBoxTestCase {
 
     func testApplySetTogglesModsFromDisabledFolderList() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let enabledURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
         let disabledURL = install.modDirectoryURL.appendingPathComponent(".SaveBackup")
 

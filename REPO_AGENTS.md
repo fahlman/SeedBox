@@ -20,7 +20,9 @@ Read the shared `AGENTS.md` first, then `README.md` and `CONTRIBUTING.md`.
   exports them. Tests should use fixture folders, not a real game installation.
   The test host shares the installed app's bundle identifier, and so its
   container and settings. While it hosts tests, the app runs as the empty
-  `TestHostApp` so it never loads the user's library. Keep it that way.
+  `TestHostApp` so it never loads the user's library. Types that store data
+  take their folders, `UserDefaults` and notifier as arguments with no default,
+  so a test can't fall back to the user's own. Keep both that way.
 
 ## Choosing checks
 

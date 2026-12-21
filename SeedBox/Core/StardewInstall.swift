@@ -14,7 +14,7 @@ struct StardewInstall: Equatable, Sendable {
 
     init(
         modsDirectory: URL,
-        modSetDirectory: URL = Self.defaultModSetDirectory()
+        modSetDirectory: URL
     ) {
         self.modsDirectory = modsDirectory.standardizedFileURL
         self.modSetDirectory = modSetDirectory.standardizedFileURL

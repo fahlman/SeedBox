@@ -33,7 +33,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testScansEnabledAndDisabledMods() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let enabledURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
         let disabledURL = install.modDirectoryURL.appendingPathComponent(".SaveBackup")
 
@@ -50,7 +50,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testDecodesContentPackAndDependencies() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent("ExamplePack")
 
         try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
@@ -79,7 +79,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testDisplaysUpdateSourcesFromManifestUpdateKeys() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent("FarmTypeManager")
 
         try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
@@ -99,7 +99,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testClassifiesManifestModsAsSMAPI() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent("SaveBackup")
 
         try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
@@ -114,7 +114,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testTreatsDependenciesWithoutIsRequiredAsRequired() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent("PackWithDefaultRequiredDependency")
 
         try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
@@ -141,7 +141,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testFlagsMissingRequiredDependencies() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent("PackA")
 
         try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
@@ -167,7 +167,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testPreflightWarnsWhenEnablingModWithMissingRequiredDependency() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent(".PackA")
 
         try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
@@ -195,7 +195,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testPreflightWarnsWhenDisablingEnabledRequiredDependency() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent("PackA")
         let dependencyURL = install.modDirectoryURL.appendingPathComponent("FrameworkRequired")
 
@@ -232,7 +232,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testPreflightWarnsWhenDisablingContentPackHost() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let contentPatcherURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
         let expandedURL = install.modDirectoryURL.appendingPathComponent("StardewValleyExpanded")
 
@@ -267,7 +267,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testPreflightWarnsWhenApplyingSetWouldDisableRequiredDependency() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent("PackA")
         let dependencyURL = install.modDirectoryURL.appendingPathComponent("FrameworkRequired")
 
@@ -304,7 +304,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testFlagsMissingOptionalDependencies() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent("PackOptional")
 
         try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
@@ -325,7 +325,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testTreatsDisabledRequiredDependencyAsMissing() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent("PackB")
         let disabledDependencyURL = install.modDirectoryURL.appendingPathComponent(".FrameworkRequired")
 
@@ -354,7 +354,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testFlagsDisabledContentPackHostAsMissingRequiredDependency() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let contentPatcherURL = install.modDirectoryURL.appendingPathComponent(".ContentPatcher")
         let expandedURL = install.modDirectoryURL.appendingPathComponent("StardewValleyExpanded")
 
@@ -385,7 +385,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testFlagsOutdatedContentPackHostAsMissingRequiredDependency() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let contentPatcherURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
         let expandedURL = install.modDirectoryURL.appendingPathComponent("StardewValleyExpanded")
 
@@ -421,7 +421,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testClearsMissingRequiredDependenciesWhenEnabledDependencyExists() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent("PackC")
         let dependencyURL = install.modDirectoryURL.appendingPathComponent("FrameworkRequired")
 
@@ -449,7 +449,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testClearsMissingOptionalDependenciesWhenEnabledOptionalExists() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent("PackD")
         let dependencyURL = install.modDirectoryURL.appendingPathComponent("FrameworkOptional")
 
@@ -503,7 +503,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testScanReportsFoldersWithoutManifestAsInvalid() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let validURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
         let invalidURL = install.modDirectoryURL.appendingPathComponent("Read Me")
 
@@ -551,7 +551,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testInstallsSelectedModFolder() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
         let modURL = downloadsURL.appendingPathComponent("ContentPatcher")
 
@@ -573,7 +573,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testInstallsNestedManifestFolderInsteadOfWrapperFolder() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
         let packageURL = downloadsURL.appendingPathComponent("Mod Download")
         let wrapperURL = packageURL.appendingPathComponent("Wrapper Folder")
@@ -612,7 +612,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testInstallsWrappedModFolderFromZipArchive() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
         let packageURL = downloadsURL.appendingPathComponent("Archive Contents")
         let modURL = packageURL
@@ -649,7 +649,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testInstallsMultipleModFoldersFromZipArchive() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
         let packageURL = downloadsURL.appendingPathComponent("Stardew Valley Expanded Package")
         let wrapperURL = packageURL.appendingPathComponent("Stardew Valley Expanded")
@@ -716,7 +716,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testInstallsZipWithManifestAtArchiveRootUsingZipFileName() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
         let packageURL = downloadsURL.appendingPathComponent("Archive Contents")
         let zipURL = downloadsURL.appendingPathComponent("RootPackedMod.zip")
@@ -750,7 +750,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testInstallUpdatesExistingModWhenSelectedVersionIsNewer() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
         let sourceURL = downloadsURL.appendingPathComponent("RenamedContentPatcher")
         let existingURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
@@ -796,7 +796,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testPreviewImportClassifiesInstallUpdateReinstallDowngradeAndDuplicate() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
         let newSourceURL = downloadsURL.appendingPathComponent("NewMod")
         let updateSourceURL = downloadsURL.appendingPathComponent("RenamedContentPatcher")
@@ -851,7 +851,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testInstallPreviewUsesStagedZipContents() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
         let packageURL = downloadsURL.appendingPathComponent("Package")
         let modURL = packageURL.appendingPathComponent("ExampleMod")
@@ -887,7 +887,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testInstallCanReplaceExistingModWhenRequested() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
         let sourceURL = downloadsURL.appendingPathComponent("ContentPatcher")
         let existingURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
@@ -923,7 +923,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testInstallSkipsSelectedFolderThatIsAlreadyInstalled() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let existingURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
 
         try FileManager.default.createDirectory(at: existingURL, withIntermediateDirectories: true)
@@ -951,7 +951,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testInstallSkipsExistingDisabledCopy() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
         let sourceURL = downloadsURL.appendingPathComponent("ContentPatcher")
         let existingDisabledURL = install.modDirectoryURL.appendingPathComponent(".ContentPatcher")
@@ -981,7 +981,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testInstallSkipsDuplicateCopiesInSameBatch() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
         let enabledSourceURL = downloadsURL.appendingPathComponent("ContentPatcher")
         let disabledSourceURL = downloadsURL.appendingPathComponent(".ContentPatcher")
@@ -1015,7 +1015,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testInstallSkipsExistingModAndInstallsOtherSelections() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
         let newModURL = downloadsURL.appendingPathComponent("NewMod")
         let conflictingModURL = downloadsURL.appendingPathComponent("ContentPatcher")
@@ -1308,7 +1308,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testScansManifestWithCommentsTrailingCommasAndByteOrderMark() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent("LenientMod")
         try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
 
@@ -1337,7 +1337,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testPreviewImportRemovesExtractedArchivesWhenASourceFails() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
         let packageURL = downloadsURL.appendingPathComponent("ExampleMod")
         let zipURL = downloadsURL.appendingPathComponent("ExampleMod.zip")
@@ -1361,7 +1361,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testScanFlagsSymlinkedFoldersAsInvalid() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let realModURL = install.modDirectoryURL.appendingPathComponent("RealMod")
         let linkTargetURL = temporaryDirectory.appendingPathComponent("Elsewhere")
         let linkURL = install.modDirectoryURL.appendingPathComponent("LinkedMod")
@@ -1622,7 +1622,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testIgnoresImplausiblyLargeManifest() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent("OversizedManifestMod")
         try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
 
@@ -1685,7 +1685,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testUpdatingModPreservesUserConfig() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let installedURL = install.modDirectoryURL.appendingPathComponent("Alpha")
         try FileManager.default.createDirectory(at: installedURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: installedURL, version: "1.0.0", uniqueID: "Test.Alpha")
@@ -1722,7 +1722,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testUserConfigWinsOverShippedDefaultConfig() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let installedURL = install.modDirectoryURL.appendingPathComponent("Alpha")
         try FileManager.default.createDirectory(at: installedURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: installedURL, version: "1.0.0", uniqueID: "Test.Alpha")
@@ -1753,7 +1753,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testSymlinkedUserConfigIsNotCarriedIntoUpdate() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let installedURL = install.modDirectoryURL.appendingPathComponent("Alpha")
         try FileManager.default.createDirectory(at: installedURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: installedURL, version: "1.0.0", uniqueID: "Test.Alpha")
@@ -1799,7 +1799,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testUpdateWithoutExistingConfigPreservesNothing() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let installedURL = install.modDirectoryURL.appendingPathComponent("Alpha")
         try FileManager.default.createDirectory(at: installedURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: installedURL, version: "1.0.0", uniqueID: "Test.Alpha")
@@ -1820,7 +1820,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testFailedConfigCarryIsReportedNotSilent() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let installedURL = install.modDirectoryURL.appendingPathComponent("Alpha")
         try FileManager.default.createDirectory(at: installedURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: installedURL, version: "1.0.0", uniqueID: "Test.Alpha")
@@ -1849,7 +1849,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testShippedConfigSurvivesFailedCarryForward() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let installedURL = install.modDirectoryURL.appendingPathComponent("Alpha")
         try FileManager.default.createDirectory(at: installedURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: installedURL, version: "1.0.0", uniqueID: "Test.Alpha")
@@ -1965,7 +1965,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testPreviewRejectsConflictingFileAtDestinationLikeInstallDoes() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let sourceURL = temporaryDirectory.appendingPathComponent("ConflictMod")
         try FileManager.default.createDirectory(at: sourceURL, withIntermediateDirectories: true)
         try writeManifest(name: "Conflict Mod", to: sourceURL)
@@ -1987,7 +1987,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testPreviewAndInstallAgreeOnDuplicateOfSkippedInstalledMod() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let installedURL = install.modDirectoryURL.appendingPathComponent("Alpha")
         try FileManager.default.createDirectory(at: installedURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: installedURL, version: "2.0.0", uniqueID: "Test.Alpha")

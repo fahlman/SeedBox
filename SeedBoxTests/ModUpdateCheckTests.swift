@@ -100,6 +100,7 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         let viewModel = ModManagerViewModel(
             defaults: defaults,
             modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier(),
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -147,6 +148,7 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         let viewModel = ModManagerViewModel(
             defaults: defaults,
             modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier(),
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -178,6 +180,7 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         let viewModel = ModManagerViewModel(
             defaults: defaults,
             modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier(),
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -200,6 +203,7 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         let viewModel = ModManagerViewModel(
             defaults: defaults,
             modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier(),
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -224,6 +228,7 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         let viewModel = ModManagerViewModel(
             defaults: defaults,
             modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier(),
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -247,6 +252,7 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         let viewModel = ModManagerViewModel(
             defaults: defaults,
             modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier(),
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -283,6 +289,7 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         let viewModel = ModManagerViewModel(
             defaults: defaults,
             modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier(),
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -345,6 +352,7 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         let viewModel = ModManagerViewModel(
             defaults: defaults,
             modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier(),
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -382,6 +390,7 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         let viewModel = ModManagerViewModel(
             defaults: defaults,
             modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier(),
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -420,6 +429,7 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         let viewModel = ModManagerViewModel(
             defaults: defaults,
             modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier(),
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -455,6 +465,7 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         let viewModel = ModManagerViewModel(
             defaults: defaults,
             modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier(),
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)

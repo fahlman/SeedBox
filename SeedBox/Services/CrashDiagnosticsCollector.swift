@@ -8,7 +8,9 @@ import MetricKit
 // All stored state is immutable after init; MetricKit delivers payloads on
 // its own queue and file writes go through thread-safe FileManager.
 final class CrashDiagnosticsCollector: NSObject, MXMetricManagerSubscriber, @unchecked Sendable {
-    static let shared = CrashDiagnosticsCollector()
+    static let shared = CrashDiagnosticsCollector(
+        diagnosticsDirectory: defaultDiagnosticsDirectory()
+    )
     static let didStorePayloadNotification = Notification.Name("SeedBoxCrashDiagnosticsCollectorDidStorePayload")
     static let didDeletePayloadsNotification = Notification.Name("SeedBoxCrashDiagnosticsCollectorDidDeletePayloads")
     static let defaultRetentionInterval: TimeInterval = 90 * 24 * 60 * 60
@@ -27,7 +29,7 @@ final class CrashDiagnosticsCollector: NSObject, MXMetricManagerSubscriber, @unc
     private let maximumByteCount: Int
 
     init(
-        diagnosticsDirectory: URL = CrashDiagnosticsCollector.defaultDiagnosticsDirectory(),
+        diagnosticsDirectory: URL,
         retentionInterval: TimeInterval = CrashDiagnosticsCollector.defaultRetentionInterval,
         maximumPayloadCount: Int = CrashDiagnosticsCollector.defaultMaximumPayloadCount,
         maximumByteCount: Int = CrashDiagnosticsCollector.defaultMaximumByteCount

@@ -20,7 +20,7 @@ enum SeedBoxMain {
 
 struct SeedBoxApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
-    @State private var menuBarCompanion = MenuBarCompanionState()
+    @State private var menuBarCompanion = MenuBarCompanionState(defaults: .standard)
     #if SEEDBOX_DIRECT
     // One updater for the app's lifetime; it schedules Sparkle's update checks.
     private let updaterController = SPUStandardUpdaterController(

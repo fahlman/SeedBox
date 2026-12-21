@@ -180,14 +180,14 @@ final class StardewInstallTests: SeedBoxTestCase {
 
     func testInstallStatusCanManageModsWhenModsFolderExists() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
 
         XCTAssertTrue(install.status().canManageMods)
     }
 
     func testInstallUsesProvidedModsFolder() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
 
         XCTAssertEqual(install.modDirectoryURL.lastPathComponent, "Mods")
         XCTAssertEqual(install.modDirectoryURL.standardizedFileURL.path, modsDirectory.standardizedFileURL.path)

@@ -20,7 +20,12 @@ class SeedBoxTestCase: XCTestCase {
     }
 
     func makeInstall() throws -> StardewInstall {
-        let modsDirectory = try makeModsDirectory()
+        try makeInstall(modsDirectory: makeModsDirectory())
+    }
+
+    /// An install whose archives, sets, and journals all stay in this test's
+    /// temporary directory.
+    func makeInstall(modsDirectory: URL) -> StardewInstall {
         let modSetDirectory = temporaryDirectory
             .appendingPathComponent("Application Support", isDirectory: true)
             .appendingPathComponent("Seed Box", isDirectory: true)
@@ -160,7 +165,8 @@ class SeedBoxTestCase: XCTestCase {
     ) async -> ModManagerViewModel {
         let viewModel = ModManagerViewModel(
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
+            modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier()
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
         return viewModel
@@ -224,5 +230,14 @@ class SeedBoxTestCase: XCTestCase {
             options: [.prettyPrinted, .sortedKeys]
         )
         try data.write(to: directoryURL.appendingPathComponent("manifest.json"))
+    }
+}
+
+/// Counts the notifications a view model asks for instead of posting them.
+final class SpyModFolderChangeNotifier: ModFolderChangeNotifying {
+    private(set) var notificationCount = 0
+
+    func notifyModsFolderChanged() {
+        notificationCount += 1
     }
 }

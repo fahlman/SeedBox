@@ -119,7 +119,8 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
 
         let viewModel = ModManagerViewModel(
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
+            modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier()
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
         XCTAssertFalse(viewModel.state.hasSMAPILogFolderAccess)
@@ -165,7 +166,8 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         // First app session grants both folders.
         let setupViewModel = ModManagerViewModel(
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
+            modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier()
         )
         await setupViewModel.chooseModsFolder(install.modDirectoryURL)
         await setupViewModel.chooseSMAPILogFolder(logFolderURL)
@@ -173,7 +175,8 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         // A fresh launch announces the problematic session.
         let firstLaunch = ModManagerViewModel(
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
+            modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier()
         )
         await firstLaunch.refresh()
 
@@ -187,7 +190,8 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         // The same session is never announced again on later launches.
         let secondLaunch = ModManagerViewModel(
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
+            modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier()
         )
         await secondLaunch.refresh()
         XCTAssertNil(secondLaunch.state.pendingLastSessionNotice)
@@ -200,7 +204,8 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
 
         let thirdLaunch = ModManagerViewModel(
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
+            modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier()
         )
         await thirdLaunch.refresh()
         let newNotice = try XCTUnwrap(thirdLaunch.state.pendingLastSessionNotice)
@@ -224,7 +229,8 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         // Seed Box launches and stays open; the clean log announces nothing.
         let viewModel = ModManagerViewModel(
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
+            modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier()
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
         await viewModel.chooseSMAPILogFolder(logFolderURL)
@@ -285,14 +291,16 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
 
         let setupViewModel = ModManagerViewModel(
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
+            modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier()
         )
         await setupViewModel.chooseModsFolder(install.modDirectoryURL)
         await setupViewModel.chooseSMAPILogFolder(logFolderURL)
 
         let launch = ModManagerViewModel(
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
+            modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier()
         )
         await launch.refresh()
 
@@ -307,7 +315,8 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
 
         let viewModel = ModManagerViewModel(
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
+            modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier()
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
 

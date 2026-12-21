@@ -136,7 +136,8 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
 
         let viewModel = ModManagerViewModel(
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
+            modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier()
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
 
@@ -187,7 +188,8 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
 
         let viewModel = ModManagerViewModel(
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
+            modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier()
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
 
@@ -211,7 +213,8 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
 
         let viewModel = ModManagerViewModel(
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
+            modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier()
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
         let charlie = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "Charlie" })
@@ -239,7 +242,8 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
 
         let viewModel = ModManagerViewModel(
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
+            modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier()
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
         await viewModel.startBisection()
@@ -247,7 +251,8 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
 
         let relaunchedViewModel = ModManagerViewModel(
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
+            modSetDirectory: install.modSetDirectoryURL,
+            folderChangeNotifier: SpyModFolderChangeNotifier()
         )
         await relaunchedViewModel.refresh()
 
