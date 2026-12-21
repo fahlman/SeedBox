@@ -145,45 +145,56 @@ that behavior.
 
 ## Releases
 
-Every release is made by hand, and none is approved yet. The plan and what it
-waits for are in #113. These are the only paths that can publish Seed Box:
+Every release is started by hand, and none is approved yet. The plan and what it
+waits for are in #113. Seed Box has one path that can publish it today and two
+that are planned:
 
 | Path | How it publishes | Switch |
 | --- | --- | --- |
-| GitHub download (`Seed Box Direct`) | Someone creates the GitHub release and attaches the ZIP and `appcast.xml`, as `Docs/Release.md` › Publishing a GitHub Release says. Installed copies then offer the update. | None yet. Nothing runs unless someone does it. |
-| Mac App Store (`Seed Box`) | Someone uploads the archive from Xcode's Organizer and submits it in App Store Connect. The app record doesn't exist yet (#2). | None yet. Nothing runs unless someone does it. |
-| Steam (`Seed Box Steam`) | No upload is set up yet (#94). | None yet. |
+| GitHub download (`Seed Box Direct`) | Someone creates the GitHub release and attaches the ZIP and `appcast.xml`, as `Docs/Release.md` › Publishing a GitHub Release says. Earlier Direct builds use the latest stable release's feed for update checks. | None. Nothing is published unless someone does it. |
+| Mac App Store (`Seed Box`), planned | Someone will upload the archive from Xcode's Organizer and submit it for review. Once Apple approves it, App Store Connect releases it by hand, automatically or on a set date, as the version's release option says. The app record doesn't exist yet (#2, #10). | Not set up yet: the version's release option. |
+| Steam (`Seed Box Steam`), planned | No upload is set up yet (#92, #94). | Not set up yet. |
 
-- No scheduled or automatic job builds or publishes Seed Box, and merging to
-  `main` or pushing a tag publishes nothing. Checked on 2026-12-21: the
-  repository has no workflows, workflow runs or webhooks. Before relying on
-  that during a release hold, check again:
+- On 2026-12-21, GitHub listed no workflows, workflow runs or repository
+  webhooks for Seed Box, so no job there built or published it, and merging to
+  `main` or pushing a tag started nothing. Before relying on that during a
+  release hold, check again. These count every page of results:
 
   ```sh
-  gh workflow list --all --repo fahlman/SeedBox
-  gh run list --repo fahlman/SeedBox
-  gh api repos/fahlman/SeedBox/hooks
+  gh api repos/fahlman/SeedBox/actions/workflows --jq .total_count
+  gh api repos/fahlman/SeedBox/actions/runs --jq .total_count
+  gh api --paginate repos/fahlman/SeedBox/hooks --jq length
   ```
 
+  Only three zeros mean that still holds. If a command fails or prints anything
+  else, look at every workflow, webhook and unfinished run, on every page,
+  before relying on a switch. A switch doesn't stop a run that is already past
+  it. The counts leave out GitHub Apps, which the repository's Settings page
+  lists.
+- Once the App Store record exists, also check the version's release option and
+  any submission waiting for review or release before relying on a hold. An
+  approved version can go on sale with no further step.
 - `Scripts/release-zip.zsh` publishes nothing. Without `--skip-notarization`, it
   uploads the app to Apple's notary service.
 - An automatic release path needs Ryan's task and a switch that the job reads
   before it publishes, as the shared
   `guides/workflows/dependencies-and-releases.md` says. Add the path and its
   switch to the table in the same change.
-- Tag each release `v<major>.<minor>.<patch>`, and a release candidate
-  `v<major>.<minor>.<patch>-rc.<number>`. A ruleset stops every pushed tag from
-  being moved or deleted, so check the commit before pushing one.
+- Tag each release `v<major>.<minor>.<patch>` on the released `main` commit. If
+  tagging a release candidate, use `v<major>.<minor>.<patch>-rc.<number>`. A
+  ruleset stops every pushed tag from being moved or deleted, so check the
+  commit before pushing one.
 
-A GitHub or Steam release also needs these from the release Mac's Keychain.
-[Keys and signing](#keys-and-signing) says who may create and use them, and #113
-says which exist:
+A GitHub or Steam release also needs these from the release Mac's Keychain. #113
+says which exist, and lists Ryan's steps for this release. As the shared release
+rules say, creating, replacing or restoring any of them needs Ryan's explicit
+approval. [Keys and signing](#keys-and-signing) records what Ryan has approved:
 
 | What | Name | If it goes missing |
 | --- | --- | --- |
-| Developer ID certificate | `Developer ID Application`, team `PUT2KYMV2W`. `security find-identity -v -p codesigning` lists it. | Ryan makes a new one in Xcode › Settings › Accounts › Manage Certificates. |
-| Notary profile | `seedbox-notary` | Ryan runs the `store-credentials` command in `Docs/Release.md` › Prerequisites with a new app-specific password. |
-| Sparkle signing key (GitHub only) | Sparkle account `seedbox` | Ryan restores it from the backup in his password manager. Without a backup, the key must be replaced; see `Docs/Release.md` › Sparkle Signing Key. |
+| Developer ID certificate | `Developer ID Application`, team `PUT2KYMV2W`. `security find-identity -v -p codesigning` lists it. | Make a new one in Xcode › Settings › Accounts › Manage Certificates. |
+| Notary profile | `seedbox-notary` | Run the `store-credentials` command in `Docs/Release.md` › Prerequisites with a new app-specific password. |
+| Sparkle signing key (GitHub only) | Sparkle account `seedbox` | Restore it from the backup in Ryan's password manager. Without a backup, the key must be replaced; see `Docs/Release.md` › Sparkle Signing Key. |
 
 ### Keys and signing
 
