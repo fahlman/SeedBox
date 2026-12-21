@@ -5,6 +5,19 @@ import Sparkle
 import SwiftUI
 
 @main
+@MainActor
+enum SeedBoxMain {
+    static func main() {
+        #if DEBUG
+        if TestHostApp.isHostingTests {
+            TestHostApp.main()
+            return
+        }
+        #endif
+        SeedBoxApp.main()
+    }
+}
+
 struct SeedBoxApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var menuBarCompanion = MenuBarCompanionState()

@@ -18,6 +18,9 @@ Read the shared `AGENTS.md` first, then `README.md` and `CONTRIBUTING.md`.
   deleted. Active user-created sets track user changes.
 - Network update checks are optional; diagnostics remain local unless the user
   exports them. Tests should use fixture folders, not a real game installation.
+  The test host shares the installed app's bundle identifier, and so its
+  container and settings. While it hosts tests, the app runs as the empty
+  `TestHostApp` so it never loads the user's library. Keep it that way.
 
 ## Choosing checks
 
