@@ -194,7 +194,7 @@ final class UserSmartModSetStoreTests: SeedBoxTestCase {
 
         let stateStore = ModManagerStateStore(
             folderAccess: SecurityScopedFolderAccess(defaults: defaults),
-            modSetDirectory: install.modSetDirectoryURL,
+            folders: makeFolders(for: install),
             preferences: ModManagerPreferences(defaults: defaults)
         )
 
@@ -211,7 +211,7 @@ final class UserSmartModSetStoreTests: SeedBoxTestCase {
         )
         let stateStore = ModManagerStateStore(
             folderAccess: SecurityScopedFolderAccess(defaults: defaults),
-            modSetDirectory: install.modSetDirectoryURL,
+            folders: makeFolders(for: install),
             preferences: ModManagerPreferences(defaults: defaults)
         )
         var state = stateStore.initialState(selectedModSetID: ModSetStore.defaultSetID)
@@ -306,7 +306,7 @@ final class UserSmartModSetStoreTests: SeedBoxTestCase {
 
         let stateStore = ModManagerStateStore(
             folderAccess: SecurityScopedFolderAccess(defaults: defaults),
-            modSetDirectory: install.modSetDirectoryURL,
+            folders: makeFolders(for: install),
             preferences: ModManagerPreferences(defaults: defaults)
         )
         var state = stateStore.initialState(selectedModSetID: ModSetStore.defaultSetID)

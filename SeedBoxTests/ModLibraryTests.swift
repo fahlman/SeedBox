@@ -1400,7 +1400,11 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
 
         XCTAssertThrowsError(
-            try ModInstallSourceResolver.resolve(from: zipURL, limits: limits)
+            try ModInstallSourceResolver.resolve(
+                from: zipURL,
+                temporaryDirectory: temporaryDirectory,
+                limits: limits
+            )
         ) { error in
             XCTAssertEqual(
                 error as? ModArchiveExtractionError,
@@ -1428,7 +1432,11 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
 
         XCTAssertThrowsError(
-            try ModInstallSourceResolver.resolve(from: zipURL, limits: limits)
+            try ModInstallSourceResolver.resolve(
+                from: zipURL,
+                temporaryDirectory: temporaryDirectory,
+                limits: limits
+            )
         ) { error in
             XCTAssertEqual(
                 error as? ModArchiveExtractionError,
@@ -1456,7 +1464,10 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
 
         XCTAssertThrowsError(
-            try ModInstallSourceResolver.resolve(from: packageURL)
+            try ModInstallSourceResolver.resolve(
+                from: packageURL,
+                temporaryDirectory: temporaryDirectory
+            )
         ) { error in
             guard case .symbolicLinkNotAllowed(let rejectedURL) =
                     error as? ModArchiveExtractionError
@@ -1485,7 +1496,10 @@ final class ModLibraryTests: SeedBoxTestCase {
         let extractionDirectoriesBefore = extractedArchiveDirectoryNames()
 
         XCTAssertThrowsError(
-            try ModInstallSourceResolver.resolve(from: zipURL)
+            try ModInstallSourceResolver.resolve(
+                from: zipURL,
+                temporaryDirectory: temporaryDirectory
+            )
         ) { error in
             guard case .symbolicLinkNotAllowed(let rejectedURL) =
                     error as? ModArchiveExtractionError
@@ -1512,7 +1526,11 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
 
         XCTAssertThrowsError(
-            try ModInstallSourceResolver.resolve(from: packageURL, limits: limits)
+            try ModInstallSourceResolver.resolve(
+                from: packageURL,
+                temporaryDirectory: temporaryDirectory,
+                limits: limits
+            )
         ) { error in
             XCTAssertEqual(
                 error as? ModArchiveExtractionError,
@@ -1551,6 +1569,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         XCTAssertThrowsError(
             try ModInstallSourceResolver.resolveAll(
                 from: [firstZipURL, secondZipURL],
+                temporaryDirectory: temporaryDirectory,
                 selectionLimits: selectionLimits
             )
         ) { error in
@@ -1563,22 +1582,16 @@ final class ModLibraryTests: SeedBoxTestCase {
     }
 
     func testAbandonedExtractionCleanupRequiresSeedBoxMarker() throws {
-        let temporaryRoot = FileManager.default.temporaryDirectory
-        let suffix = UUID().uuidString
-        let markedURL = temporaryRoot.appendingPathComponent(
-            "\(ModImportSecurity.extractionDirectoryPrefix)\(suffix)-marked",
+        let markedURL = temporaryDirectory.appendingPathComponent(
+            "\(ModImportSecurity.extractionDirectoryPrefix)marked",
             isDirectory: true
         )
-        let unmarkedURL = temporaryRoot.appendingPathComponent(
-            "\(ModImportSecurity.extractionDirectoryPrefix)\(suffix)-unmarked",
+        let unmarkedURL = temporaryDirectory.appendingPathComponent(
+            "\(ModImportSecurity.extractionDirectoryPrefix)unmarked",
             isDirectory: true
         )
         try FileManager.default.createDirectory(at: markedURL, withIntermediateDirectories: false)
         try FileManager.default.createDirectory(at: unmarkedURL, withIntermediateDirectories: false)
-        defer {
-            try? FileManager.default.removeItem(at: markedURL)
-            try? FileManager.default.removeItem(at: unmarkedURL)
-        }
         try Data().write(
             to: markedURL.appendingPathComponent(
                 ModImportSecurity.extractionMarkerFileName
@@ -1596,10 +1609,47 @@ final class ModLibraryTests: SeedBoxTestCase {
             ofItemAtPath: unmarkedURL.path
         )
 
-        ModImportSecurity.removeAbandonedExtractionDirectories()
+        ModImportSecurity.removeAbandonedExtractionDirectories(in: temporaryDirectory)
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: markedURL.path))
         XCTAssertTrue(FileManager.default.directoryExists(at: unmarkedURL))
+    }
+
+    func testImportsUnpackAndCleanUpOnlyInTheirOwnTemporaryDirectory() throws {
+        let packageURL = try makeModPackage(name: "Example Mod", in: makeDownloadsDirectory())
+        let zipURL = temporaryDirectory.appendingPathComponent("ExampleMod.zip")
+        try makeZip(from: packageURL, to: zipURL)
+        let imports: [(String, (StardewInstall) throws -> Void)] = [
+            ("preview", { install in
+                let preview = try ModLibrary.previewImport(from: [zipURL], into: install)
+                let extractions = preview.temporaryExtractionDirectories
+                XCTAssertEqual(extractions.count, 1)
+                for extraction in extractions {
+                    self.assertIsInside(extraction, install.temporaryDirectory)
+                }
+                ModLibrary.discardImportPreview(preview)
+            }),
+            ("install", { install in
+                let result = try ModLibrary.installMods(from: [zipURL], into: install)
+                XCTAssertEqual(result.installed.map(\.displayName), ["Example Mod"])
+            })
+        ]
+
+        for (name, runImport) in imports {
+            let own = try makeAbandonedExtraction(inRootNamed: "Own \(name)")
+            let other = try makeAbandonedExtraction(inRootNamed: "Other \(name)")
+            var install = try makeInstall()
+            install.temporaryDirectory = own.root
+
+            try runImport(install)
+
+            XCTAssertEqual(
+                try FileManager.default.contentsOfDirectory(atPath: own.root.path),
+                [],
+                name
+            )
+            XCTAssertTrue(FileManager.default.directoryExists(at: other.abandoned), name)
+        }
     }
 
     func testManifestCacheReflectsOnDiskChanges() throws {
@@ -1931,7 +1981,8 @@ final class ModLibraryTests: SeedBoxTestCase {
         let archiveDirectory = temporaryDirectory.appendingPathComponent("Archived Mods")
         let install = StardewInstall(
             modsDirectory: modsDirectory,
-            modSetDirectory: temporaryDirectory.appendingPathComponent("Mod Sets", isDirectory: true)
+            modSetDirectory: temporaryDirectory.appendingPathComponent("Mod Sets", isDirectory: true),
+            temporaryDirectory: temporaryDirectory
         )
 
         let firstModURL = modsDirectory.appendingPathComponent("FirstMod")
@@ -2023,7 +2074,8 @@ final class ModLibraryTests: SeedBoxTestCase {
         let archiveDirectory = temporaryDirectory.appendingPathComponent("Archived Mods")
         let install = StardewInstall(
             modsDirectory: modsDirectory,
-            modSetDirectory: temporaryDirectory.appendingPathComponent("Mod Sets", isDirectory: true)
+            modSetDirectory: temporaryDirectory.appendingPathComponent("Mod Sets", isDirectory: true),
+            temporaryDirectory: temporaryDirectory
         )
         let modURL = modsDirectory.appendingPathComponent("ArchivedMod")
         try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
@@ -2185,12 +2237,23 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     private func extractedArchiveDirectoryNames() -> Set<String> {
         let children = (try? FileManager.default.contentsOfDirectory(
-            atPath: FileManager.default.temporaryDirectory.path
+            atPath: temporaryDirectory.path
         )) ?? []
         return Set(
             children.filter {
                 $0.hasPrefix(ModImportSecurity.extractionDirectoryPrefix)
             }
+        )
+    }
+
+    private func makeAbandonedExtraction(
+        inRootNamed name: String
+    ) throws -> (root: URL, abandoned: URL) {
+        try makeTemporaryRoot(
+            named: name,
+            abandonedPrefix: ModImportSecurity.extractionDirectoryPrefix,
+            markerFileName: ModImportSecurity.extractionMarkerFileName,
+            age: ModImportSecurity.abandonedExtractionAge + 60
         )
     }
 

@@ -3,11 +3,17 @@ import XCTest
 
 final class StardewInstallTests: SeedBoxTestCase {
     func testDefaultSteamPathUsesModsDirectoryInsideStardewBundle() {
-        let home = URL(fileURLWithPath: "/Users/example", isDirectory: true)
+        let home = temporaryDirectory.appendingPathComponent("Home", isDirectory: true)
 
         XCTAssertEqual(
-            StardewInstall.defaultModsDirectory(homeDirectory: home).path,
-            "/Users/example/Library/Application Support/Steam/steamapps/common/Stardew Valley/Contents/MacOS/Mods"
+            StardewInstall.defaultModsDirectory(
+                homeDirectory: home,
+                applicationsDirectory: temporaryDirectory
+                    .appendingPathComponent("Applications", isDirectory: true)
+            )
+            .path,
+            home.path
+                + "/Library/Application Support/Steam/steamapps/common/Stardew Valley/Contents/MacOS/Mods"
         )
     }
 

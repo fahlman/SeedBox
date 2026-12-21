@@ -252,6 +252,7 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
         let summary = try CrashDiagnosticsExporter.exportArchive(
             from: diagnosticsDirectory,
             to: archiveURL,
+            temporaryDirectory: temporaryDirectory,
             generatedAt: Date(timeIntervalSince1970: 1_750_000_000),
             fileManager: .default
         )
@@ -263,6 +264,29 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
         XCTAssertTrue(archiveData.starts(with: Data([0x50, 0x4B])))
     }
 
+    func testExportStagesAndCleansUpOnlyInItsOwnTemporaryDirectory() throws {
+        func makeRoot(named name: String) throws -> (root: URL, abandoned: URL) {
+            try makeTemporaryRoot(
+                named: name,
+                abandonedPrefix: CrashDiagnosticsExporter.stagingDirectoryPrefix,
+                markerFileName: CrashDiagnosticsExporter.stagingMarkerFileName,
+                age: CrashDiagnosticsExporter.abandonedStagingAge + 60
+            )
+        }
+        let own = try makeRoot(named: "Own")
+        let other = try makeRoot(named: "Other")
+
+        try CrashDiagnosticsExporter.exportArchive(
+            from: temporaryDirectory.appendingPathComponent("Diagnostics", isDirectory: true),
+            to: temporaryDirectory.appendingPathComponent("Seed Box Diagnostics.zip"),
+            temporaryDirectory: own.root,
+            context: CrashDiagnosticsExportContext(appVersion: "1.2.3", buildVersion: "4", state: nil)
+        )
+
+        XCTAssertEqual(try FileManager.default.contentsOfDirectory(atPath: own.root.path), [])
+        XCTAssertTrue(FileManager.default.directoryExists(at: other.abandoned))
+    }
+
     func testExportsSupportBundleWithoutDiagnosticPayloads() throws {
         let diagnosticsDirectory = temporaryDirectory.appendingPathComponent("Empty Diagnostics", isDirectory: true)
         let archiveURL = temporaryDirectory.appendingPathComponent("Seed Box Diagnostics.zip")
@@ -271,6 +295,7 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
         let summary = try CrashDiagnosticsExporter.exportArchive(
             from: diagnosticsDirectory,
             to: archiveURL,
+            temporaryDirectory: temporaryDirectory,
             context: CrashDiagnosticsExportContext(appVersion: "1.2.3", buildVersion: "4", state: nil),
             generatedAt: Date(timeIntervalSince1970: 1_750_000_000),
             fileManager: .default

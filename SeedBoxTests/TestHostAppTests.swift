@@ -1,22 +1,70 @@
 import XCTest
 @testable import SeedBox
 
-/// Guards the user's data. If one of these fails, the tests may have opened the
-/// user's library: stop running them until it is fixed.
+/// Guards the user's data. If one of these fails, stop running the tests until
+/// it is fixed: they may be reaching the user's own files.
 @MainActor
-final class TestHostAppTests: XCTestCase {
-    func testTestsRunInTheEmptyHostApp() {
-        XCTAssertTrue(TestHostApp.isHostingTests)
+final class TestHostAppTests: SeedBoxTestCase {
+    func testTheTestHostIsTheAppThatStarted() {
+        XCTAssertTrue(TestHostApp.hasStarted)
+        XCTAssertEqual(Bundle.main.bundleIdentifier, "com.fahlsing.SeedBox.TestHost")
     }
 
-    func testSharedViewModelHasNoAccessToTheUsersLibrary() {
+    func testSharedViewModelUsesOnlyTheTestHostsFolders() {
+        guard TestHostApp.hasStarted else {
+            return XCTFail("Another app is hosting the tests, so its shared view model isn't safe to use.")
+        }
+
         let viewModel = ModManagerViewModel.shared
+        let install = viewModel.install
 
         XCTAssertFalse(viewModel.state.hasSavedFolderAccess)
-        XCTAssertTrue(
-            viewModel.install.modSetDirectoryURL.path.hasPrefix(
-                FileManager.default.temporaryDirectory.standardizedFileURL.path
-            )
+        assertSameFileURL(install.temporaryDirectory, TestHostApp.directory)
+        for url in [
+            install.modDirectoryURL,
+            install.modSetDirectoryURL,
+            install.archivedModsDirectoryURL,
+            install.fileTransactionDirectoryURL,
+            install.auditLogURL
+        ] {
+            assertIsInside(url, TestHostApp.directory)
+        }
+    }
+
+    func testTestHostRefusesTheTrashTheNetworkAndNotifications() async throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Content Patcher", in: install)
+        let sourceURL = try makeModPackage(name: "New Mod", in: makeDownloadsDirectory())
+        let monitor = SpyModsFolderMonitor()
+        let services = RefusingServices()
+        let viewModel = TestHostApp.makeViewModel(
+            in: temporaryDirectory,
+            defaults: try makeIsolatedUserDefaults(),
+            modsFolderMonitor: monitor,
+            services: services
         )
+
+        // The Trash needs no saved Mods folder, so check it before choosing one.
+        let candidate = SourceCleanupCandidate(
+            url: sourceURL,
+            identity: try XCTUnwrap(SourceFileIdentity(url: sourceURL))
+        )
+        await viewModel.moveSourceFilesToTrash(
+            for: SourceCleanupOffer(candidates: [candidate], importSummary: "")
+        )
+        XCTAssertEqual(services.refusedRequests, [.moveToTrash(sourceURL)])
+        XCTAssertTrue(FileManager.default.directoryExists(at: sourceURL))
+
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        await viewModel.setChecksForModUpdates(true)
+        await viewModel.checkForModUpdates()
+        XCTAssertEqual(services.refusedRequests.last, .checkForUpdates)
+
+        try makeInstalledMod(name: "Save Backup", in: install)
+        monitor.simulateChange()
+        try await waitUntil {
+            services.refusedRequests.last == .notifyModsFolderChanged
+        }
+        XCTAssertEqual(services.refusedRequests.count, 3)
     }
 }

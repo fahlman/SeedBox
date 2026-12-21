@@ -155,19 +155,17 @@ enum CrashDiagnosticsExporter {
     static func exportArchive(
         from diagnosticsDirectory: URL,
         to destinationURL: URL,
+        temporaryDirectory: URL,
         context: CrashDiagnosticsExportContext = .current(),
         generatedAt date: Date = Date(),
         fileManager: FileManager = .default,
-        limits: CrashDiagnosticsExportLimits = .standard,
-        temporaryDirectoryURL: URL? = nil
+        limits: CrashDiagnosticsExportLimits = .standard
     ) throws -> CrashDiagnosticsExportSummary {
         let payloadURLs = try diagnosticPayloadURLs(
             in: diagnosticsDirectory,
             fileManager: fileManager
         )
 
-        let temporaryDirectory = temporaryDirectoryURL
-            ?? fileManager.temporaryDirectory
         removeAbandonedStagingDirectories(
             in: temporaryDirectory,
             fileManager: fileManager

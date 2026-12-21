@@ -1,36 +1,67 @@
-#if DEBUG
+#if SEEDBOX_TEST_HOST
 import SwiftUI
+import Synchronization
 
-/// The app that runs in place of ``SeedBoxApp`` while it hosts the unit tests.
+/// The app that hosts the unit tests, in place of ``SeedBoxApp``.
 ///
-/// The test host has the same bundle identifier as the user's own copy, so it
-/// shares that copy's container and settings. Starting the real app there would
-/// refresh the user's real library, which can archive, prune, enable, and
-/// disable mods. This app has no window, and ``ModManagerViewModel/shared``
-/// starts from nothing in case the system asks the host for Shortcuts entities.
+/// Starting the real app would refresh the user's library, which can archive,
+/// prune, enable, and disable mods. Only the `Debug Tests` configuration
+/// compiles this app, and it's the only app that configuration can start. The
+/// configuration also has its own bundle identifier, so the host never shares
+/// the installed app's container or settings.
+@main
 struct TestHostApp: App {
-    /// XCTest sets its own environment variables before it starts the host.
-    static let isHostingTests = ProcessInfo.processInfo.environment.keys
-        .contains { $0.hasPrefix("XCTest") }
+    /// Whether this app is what started, set only by starting it.
+    private(set) static var hasStarted = false
 
-    /// A view model with no saved Mods folder, whose files go to a temporary
-    /// directory.
-    @MainActor
-    static func makeEmptyViewModel() -> ModManagerViewModel {
-        let directory = FileManager.default.temporaryDirectory
-            .appendingPathComponent("TestHost-\(UUID().uuidString)", isDirectory: true)
+    /// Holds everything ``ModManagerViewModel/shared`` uses in this app.
+    static let directory = FileManager.default.temporaryDirectory
+        .appendingPathComponent("TestHost-\(UUID().uuidString)", isDirectory: true)
+
+    init() {
+        Self.hasStarted = true
+    }
+
+    /// The view model for ``ModManagerViewModel/shared``, in case the system
+    /// asks the host for Shortcuts entities. It has no saved Mods folder.
+    static func makeSharedViewModel() -> ModManagerViewModel {
         guard let defaults = UserDefaults(suiteName: directory.lastPathComponent) else {
             preconditionFailure("A new UUID can't name an existing defaults domain.")
         }
-        return ModManagerViewModel(
+        return makeViewModel(
+            in: directory,
             defaults: defaults,
-            modSetDirectory: directory.appendingPathComponent(
-                StardewInstall.modSetFolderName,
-                isDirectory: true
+            modsFolderMonitor: ModsFolderMonitor(),
+            services: RefusingServices()
+        )
+    }
+
+    /// A view model whose folders are all inside `directory`, and that can't
+    /// reach anything else.
+    static func makeViewModel(
+        in directory: URL,
+        defaults: UserDefaults,
+        modsFolderMonitor: ModsFolderMonitoring,
+        services: RefusingServices
+    ) -> ModManagerViewModel {
+        ModManagerViewModel(
+            defaults: defaults,
+            folders: AppFolders(
+                homeDirectory: directory.appendingPathComponent("Home", isDirectory: true),
+                applicationsDirectory: directory
+                    .appendingPathComponent("Applications", isDirectory: true),
+                modSetDirectory: directory
+                    .appendingPathComponent(
+                        StardewInstall.applicationSupportFolderName,
+                        isDirectory: true
+                    )
+                    .appendingPathComponent(StardewInstall.modSetFolderName, isDirectory: true),
+                temporaryDirectory: directory
             ),
-            folderChangeNotifier: UserNotificationModFolderChangeNotifier.shared,
-            sourceFileTrash: SystemSourceFileTrash(),
-            updateChecker: SMAPIModUpdateClient()
+            modsFolderMonitor: modsFolderMonitor,
+            folderChangeNotifier: services,
+            sourceFileTrash: services,
+            updateChecker: services
         )
     }
 
@@ -38,6 +69,43 @@ struct TestHostApp: App {
         Settings {
             EmptyView()
         }
+    }
+}
+
+/// Refuses to notify the user, use the Trash, or use the network, and records
+/// each request.
+final class RefusingServices: ModFolderChangeNotifying, SourceFileTrashing, ModUpdateChecking {
+    enum Request: Equatable {
+        case notifyModsFolderChanged
+        case moveToTrash(URL)
+        case checkForUpdates
+    }
+
+    private let requests = Mutex<[Request]>([])
+
+    var refusedRequests: [Request] {
+        requests.withLock { $0 }
+    }
+
+    func notifyModsFolderChanged() {
+        refuse(.notifyModsFolderChanged)
+    }
+
+    func moveToTrash(_ url: URL) throws -> URL? {
+        refuse(.moveToTrash(url))
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func checkForUpdates(
+        _ queries: [ModUpdateQuery],
+        apiVersion: String?
+    ) async throws -> [ModUpdateCheckResult] {
+        refuse(.checkForUpdates)
+        throw CocoaError(.featureUnsupported)
+    }
+
+    private func refuse(_ request: Request) {
+        requests.withLock { $0.append(request) }
     }
 }
 #endif

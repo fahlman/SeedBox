@@ -11,13 +11,16 @@ struct StardewInstall: Equatable, Sendable {
 
     var modsDirectory: URL
     var modSetDirectory: URL
+    var temporaryDirectory: URL
 
     init(
         modsDirectory: URL,
-        modSetDirectory: URL
+        modSetDirectory: URL,
+        temporaryDirectory: URL
     ) {
         self.modsDirectory = modsDirectory.standardizedFileURL
         self.modSetDirectory = modSetDirectory.standardizedFileURL
+        self.temporaryDirectory = temporaryDirectory.standardizedFileURL
     }
 
     static func defaultModSetDirectory(
@@ -74,8 +77,8 @@ struct StardewInstall: Equatable, Sendable {
     }
 
     static func knownDefaultModsDirectories(
-        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
-        applicationsDirectory: URL = URL(fileURLWithPath: "/Applications", isDirectory: true)
+        homeDirectory: URL,
+        applicationsDirectory: URL
     ) -> [URL] {
         let steamModsDirectory = homeDirectory
             .appendingPathComponent("Library")
@@ -98,8 +101,8 @@ struct StardewInstall: Equatable, Sendable {
     }
 
     static func hasAnyKnownDefaultModsDirectory(
-        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
-        applicationsDirectory: URL = URL(fileURLWithPath: "/Applications", isDirectory: true),
+        homeDirectory: URL,
+        applicationsDirectory: URL,
         fileManager: FileManager = .default
     ) -> Bool {
         knownDefaultModsDirectories(
@@ -111,8 +114,8 @@ struct StardewInstall: Equatable, Sendable {
     }
 
     static func defaultModsDirectory(
-        homeDirectory: URL = FileManager.default.homeDirectoryForCurrentUser,
-        applicationsDirectory: URL = URL(fileURLWithPath: "/Applications", isDirectory: true),
+        homeDirectory: URL,
+        applicationsDirectory: URL,
         fileManager: FileManager = .default
     ) -> URL {
         let candidates = knownDefaultModsDirectories(

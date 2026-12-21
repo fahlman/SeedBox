@@ -375,6 +375,7 @@ struct SettingsView: View {
         }
 
         let context = CrashDiagnosticsExportContext.current(state: viewModel.state)
+        let temporaryDirectory = viewModel.install.temporaryDirectory
         isExportingDiagnostics = true
         Task {
             do {
@@ -382,6 +383,7 @@ struct SettingsView: View {
                     try CrashDiagnosticsExporter.exportArchive(
                         from: CrashDiagnosticsCollector.defaultDiagnosticsDirectory(),
                         to: destinationURL,
+                        temporaryDirectory: temporaryDirectory,
                         context: context
                     )
                 }.value

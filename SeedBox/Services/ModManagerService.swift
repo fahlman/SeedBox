@@ -3,7 +3,7 @@ import Foundation
 actor ModManagerService {
     let folderAccessCoordinator: ModManagerFolderAccessCoordinator
     let auditRecorder: ModManagerAuditRecorder
-    let modSetDirectory: URL
+    let folders: AppFolders
     let stateStore: ModManagerStateStore
     let sourceFileTrash: SourceFileTrashing
     let updateChecker: ModUpdateChecking
@@ -23,7 +23,7 @@ actor ModManagerService {
         smapiLogFolderAccess: SecurityScopedFolderAccess,
         stateStore: ModManagerStateStore,
         initialState: ModManagerState,
-        modSetDirectory: URL,
+        folders: AppFolders,
         auditLogURL: URL? = nil,
         sourceFileTrash: SourceFileTrashing,
         updateChecker: ModUpdateChecking
@@ -33,8 +33,9 @@ actor ModManagerService {
         self.stateStore = stateStore
         state = initialState
         nextRevision = initialState.revision
-        self.modSetDirectory = modSetDirectory
-        let auditLogURL = auditLogURL ?? StardewInstall.auditLogURL(forModSetDirectory: modSetDirectory)
+        self.folders = folders
+        let auditLogURL = auditLogURL
+            ?? StardewInstall.auditLogURL(forModSetDirectory: folders.modSetDirectory)
         auditRecorder = ModManagerAuditRecorder(logURL: auditLogURL)
         self.sourceFileTrash = sourceFileTrash
         self.updateChecker = updateChecker

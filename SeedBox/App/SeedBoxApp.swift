@@ -4,20 +4,10 @@ import Sparkle
 #endif
 import SwiftUI
 
+// The `Debug Tests` configuration starts `TestHostApp` instead.
+#if !SEEDBOX_TEST_HOST
 @main
-@MainActor
-enum SeedBoxMain {
-    static func main() {
-        #if DEBUG
-        if TestHostApp.isHostingTests {
-            TestHostApp.main()
-            return
-        }
-        #endif
-        SeedBoxApp.main()
-    }
-}
-
+#endif
 struct SeedBoxApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var menuBarCompanion = MenuBarCompanionState(defaults: .standard)
