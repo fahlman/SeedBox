@@ -136,8 +136,8 @@ that behavior.
   mach-lookup exception.
 - Sign Seed Box updates only with its own Sparkle key, Keychain account
   `seedbox`; pass `--account seedbox` to every Sparkle key tool. Never use the
-  default `ed25519` account, which holds a key shared with other apps. Only Ryan
-  creates or exports the private key.
+  default `ed25519` account, which holds a key shared with other apps. See
+  [Keys and signing](#keys-and-signing) for who may create it.
 - Keep release versions and build numbers coordinated across channels, preserve
   signing and entitlement boundaries, and verify the exported artifact using
   the release procedure. Release scripts can upload for notarization; invoking
@@ -175,14 +175,51 @@ waits for are in #113. These are the only paths that can publish Seed Box:
   `v<major>.<minor>.<patch>-rc.<number>`. A ruleset stops every pushed tag from
   being moved or deleted, so check the commit before pushing one.
 
-A GitHub or Steam release also needs these from the release Mac's Keychain. Only
-Ryan creates, exports or restores them, and #113 says which exist:
+A GitHub or Steam release also needs these from the release Mac's Keychain.
+[Keys and signing](#keys-and-signing) says who may create and use them, and #113
+says which exist:
 
 | What | Name | If it goes missing |
 | --- | --- | --- |
 | Developer ID certificate | `Developer ID Application`, team `PUT2KYMV2W`. `security find-identity -v -p codesigning` lists it. | Ryan makes a new one in Xcode › Settings › Accounts › Manage Certificates. |
 | Notary profile | `seedbox-notary` | Ryan runs the `store-credentials` command in `Docs/Release.md` › Prerequisites with a new app-specific password. |
 | Sparkle signing key (GitHub only) | Sparkle account `seedbox` | Ryan restores it from the backup in his password manager. Without a backup, the key must be replaced; see `Docs/Release.md` › Sparkle Signing Key. |
+
+### Keys and signing
+
+Ryan approved both of these for every app on 2026-12-21. The exact words are in
+the private record of the Claude cross-project manager, at 23:22:55 and 23:26:10
+UTC.
+
+**Creating the Sparkle key.** An agent may create Seed Box's Sparkle key without
+asking again, once, when the update feature is ready for its first release:
+
+1. Check that the account has no key. This reads no secret:
+
+   ```sh
+   security find-generic-password -s https://sparkle-project.org -a seedbox
+   ```
+
+   Go on only if it answers that the item could not be found. If a key exists,
+   or the answer is anything else, stop and tell Ryan.
+2. Run `generate_keys --account seedbox` as `Docs/Release.md` › Sparkle Signing
+   Key says, with no other option. It prints only the public key. Without
+   `--account`, it uses the default account and the key shared with other apps.
+3. Tell Ryan at once that the key needs a backup. Sign no update with it until
+   Ryan confirms the backup.
+
+Never print, export (`-x`), import (`-f`), copy, log or commit the private key,
+and never replace, delete or reuse one. Only Ryan exports, backs up or restores
+it.
+
+**Signing and notarizing.** An agent may sign Seed Box with the Developer ID
+certificate and send it to Apple's notary service without asking, using only the
+certificate and notary profile already in the Keychain. Every other release step
+and the shared Mac's booking rules still apply.
+
+Neither approval covers publishing, tagging or releasing, signing a Sparkle
+update, creating a certificate or notary profile, or a new or changed
+entitlement. Only Ryan types a password or answers a Keychain prompt.
 
 ## Toolchain and platforms
 

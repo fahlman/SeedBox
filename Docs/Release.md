@@ -108,8 +108,10 @@ kept in the login Keychain under the Sparkle account `seedbox`. Ryan decided on
 command below passes `--account seedbox`. Without it, the tools use the default
 `ed25519` account, which holds that shared key.
 
-Create the key once on the release Mac. Sparkle's tools come with the Swift
-package, so build the `Seed Box Direct` scheme once first, then run:
+Create the key once on the release Mac. An agent may do this step, but only as
+`REPO_AGENTS.md` › Keys and signing says; the backup below is always Ryan's.
+Sparkle's tools come with the Swift package, so build the `Seed Box Direct`
+scheme once first, then run:
 
 ```sh
 SPARKLE_BIN="$(find ~/Library/Developer/Xcode/DerivedData -path '*/SeedBox-*/SourcePackages/artifacts/sparkle/Sparkle/bin' -type d | head -1)"
