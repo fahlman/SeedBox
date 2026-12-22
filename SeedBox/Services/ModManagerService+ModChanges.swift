@@ -204,6 +204,11 @@ extension ModManagerService {
 
         let modsToArchive = group.mods.filter { $0.id != keptMod.id }
         return changeMods(in: nextState) { install in
+            // The newest copy can be one that was added beside the others and has
+            // never been used. The settings are then in the copy that was.
+            let carriedPlayerFiles = modsToArchive.copyInUse.map {
+                ModLibrary.carryPlayerFiles(from: $0, to: keptMod)
+            } ?? true
             let archivedURLs = try ModLibrary.archiveCopies(modsToArchive, into: install)
             // The newest copy can be the one that is off. If another copy was
             // on, the mod was in use, so it stays on.
@@ -215,6 +220,9 @@ extension ModManagerService {
                     keptName: keptMod.displayName,
                     count: modsToArchive.count
                 ),
+                problem: carriedPlayerFiles
+                    ? nil
+                    : AppStrings.Status.couldNotPreserveConfigs(keptMod.displayName),
                 action: .duplicatesResolved,
                 subjects: modsToArchive.map { auditSubjectForMod($0) },
                 details: [

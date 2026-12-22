@@ -62,7 +62,7 @@ extension ModManagerService {
             in: &state
         )
         // An offer about the original files already shows this message.
-        if installResult.updated.contains(where: \.configPreservationFailed),
+        if installResult.updated.contains(where: \.settingsPreservationFailed),
            state.pendingSourceCleanupOffer == nil {
             recordFailure(importSummary, in: &state)
         }
@@ -141,7 +141,7 @@ extension ModManagerService {
 
     func installSummary(for installResult: ModInstallResult) -> String {
         let failedConfigNames = installResult.updated
-            .filter(\.configPreservationFailed)
+            .filter(\.settingsPreservationFailed)
             .map(\.displayName)
         guard !failedConfigNames.isEmpty else {
             return installCountSummary(for: installResult)
@@ -268,7 +268,7 @@ extension ModManagerService {
             .map(\.displayName)
             .joined(separator: "\n")
         details["config_failures"] = installResult.updated
-            .filter(\.configPreservationFailed)
+            .filter(\.settingsPreservationFailed)
             .map(\.displayName)
             .joined(separator: "\n")
         return details

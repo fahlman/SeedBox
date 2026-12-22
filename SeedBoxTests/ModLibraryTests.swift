@@ -2080,7 +2080,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
         let updated = try XCTUnwrap(result.updated.first)
         XCTAssertFalse(updated.preservedConfig)
-        XCTAssertTrue(updated.configPreservationFailed)
+        XCTAssertTrue(updated.settingsPreservationFailed)
         XCTAssertEqual(
             try String(contentsOf: installedURL.appendingPathComponent("config.json"), encoding: .utf8),
             shippedConfig
@@ -2136,7 +2136,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
         let updated = try XCTUnwrap(result.updated.first)
         XCTAssertFalse(updated.preservedConfig)
-        XCTAssertTrue(updated.configPreservationFailed)
+        XCTAssertTrue(updated.settingsPreservationFailed)
         try? FileManager.default.setAttributes(
             [.posixPermissions: 0o644],
             ofItemAtPath: updated.archivedURL.appendingPathComponent("config.json").path
@@ -2165,7 +2165,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         let result = try addMods(from: [newVersionURL], into: install)
 
         let updated = try XCTUnwrap(result.updated.first)
-        XCTAssertTrue(updated.configPreservationFailed)
+        XCTAssertTrue(updated.settingsPreservationFailed)
         XCTAssertEqual(
             try String(contentsOf: installedURL.appendingPathComponent("config.json"), encoding: .utf8),
             shippedConfig,
