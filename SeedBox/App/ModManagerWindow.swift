@@ -39,15 +39,13 @@ struct ModManagerWindow: View {
         }
         .onChange(of: viewModel.state.selectedModSetID) { _, selectedModSetID in
             selectedLibraryItemID = ModLibrarySelection.modSetID(selectedModSetID)
+            selectedModIDs = []
         }
         .onChange(of: viewModel.state.modSets) {
             synchronizeLibrarySelectionWithAvailableItems()
         }
         .onChange(of: viewModel.state.userSmartModSets) {
             synchronizeLibrarySelectionWithAvailableItems()
-        }
-        .onChange(of: selectedLibraryItemID) {
-            selectedModIDs = []
         }
         .onOpenURL { url in
             openSeedBoxSetFile(url)

@@ -64,6 +64,7 @@ extension ModManagerView {
             route,
             presentation: &presentation,
             selectedLibraryItemID: &selectedLibraryItemID,
+            searchText: &searchText,
             selectedModIDs: &selectedModIDs
         )
         if case .opensSettings(let section) = result {

@@ -25,12 +25,14 @@ final class SeedBoxRouteTests: XCTestCase {
         ] {
             var presentation = ModManagerViewPresentation()
             var selectedLibraryItemID = ModLibrarySelection.initialID
+            var searchText = ""
             var selectedModIDs: Set<String> = ["selected-mod"]
 
             let result = makeDispatcher().dispatch(
                 route,
                 presentation: &presentation,
                 selectedLibraryItemID: &selectedLibraryItemID,
+                searchText: &searchText,
                 selectedModIDs: &selectedModIDs
             )
 
@@ -44,12 +46,14 @@ final class SeedBoxRouteTests: XCTestCase {
     func testDiagnosticsRouteOpensSettingsAndLeavesTheWindowAlone() {
         var presentation = ModManagerViewPresentation()
         var selectedLibraryItemID = ModLibrarySelection.initialID
+        var searchText = ""
         var selectedModIDs: Set<String> = ["selected-mod"]
 
         let result = makeDispatcher().dispatch(
             .diagnostics,
             presentation: &presentation,
             selectedLibraryItemID: &selectedLibraryItemID,
+            searchText: &searchText,
             selectedModIDs: &selectedModIDs
         )
 
@@ -62,12 +66,14 @@ final class SeedBoxRouteTests: XCTestCase {
     func testDispatchesLibraryRoute() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
         var selectedLibraryItemID = "missing-mod-set-id"
+        var searchText = ""
         var selectedModIDs: Set<String> = ["selected-mod"]
 
         let result = makeDispatcher().dispatch(
             .library,
             presentation: &presentation,
             selectedLibraryItemID: &selectedLibraryItemID,
+            searchText: &searchText,
             selectedModIDs: &selectedModIDs
         )
 
@@ -89,12 +95,14 @@ final class SeedBoxRouteTests: XCTestCase {
     func testDispatchesUserSmartModSetRoute() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
         var selectedLibraryItemID = ModLibrarySelection.initialID
+        var searchText = ""
         var selectedModIDs: Set<String> = ["selected-mod"]
 
         let result = makeDispatcher().dispatch(
             .userSmartModSet(id: "visible"),
             presentation: &presentation,
             selectedLibraryItemID: &selectedLibraryItemID,
+            searchText: &searchText,
             selectedModIDs: &selectedModIDs
         )
 
@@ -107,12 +115,14 @@ final class SeedBoxRouteTests: XCTestCase {
     func testMissingUserSmartModSetRouteIsUnavailable() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
         var selectedLibraryItemID = ModLibrarySelection.initialID
+        var searchText = ""
         var selectedModIDs: Set<String> = ["selected-mod"]
 
         let result = makeDispatcher().dispatch(
             .userSmartModSet(id: "missing"),
             presentation: &presentation,
             selectedLibraryItemID: &selectedLibraryItemID,
+            searchText: &searchText,
             selectedModIDs: &selectedModIDs
         )
 
@@ -125,12 +135,14 @@ final class SeedBoxRouteTests: XCTestCase {
     func testModSetRouteOpensTheSetInUse() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
         var selectedLibraryItemID = ModLibrarySelection.smartID(.allMods)
+        var searchText = ""
         var selectedModIDs: Set<String> = ["selected-mod"]
 
         let result = makeDispatcher(modSetInUse: "favorites").dispatch(
             .modSet(id: "favorites"),
             presentation: &presentation,
             selectedLibraryItemID: &selectedLibraryItemID,
+            searchText: &searchText,
             selectedModIDs: &selectedModIDs
         )
 
@@ -144,12 +156,14 @@ final class SeedBoxRouteTests: XCTestCase {
     func testModSetRouteAsksBeforeSwitchingToAnotherSet() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
         var selectedLibraryItemID = ModLibrarySelection.initialID
+        var searchText = ""
         var selectedModIDs: Set<String> = ["selected-mod"]
 
         let result = makeDispatcher().dispatch(
             .modSet(id: "favorites"),
             presentation: &presentation,
             selectedLibraryItemID: &selectedLibraryItemID,
+            searchText: &searchText,
             selectedModIDs: &selectedModIDs
         )
 
@@ -169,12 +183,14 @@ final class SeedBoxRouteTests: XCTestCase {
         state.appliedModSetID = nil
         var presentation = ModManagerViewPresentation()
         var selectedLibraryItemID = ModLibrarySelection.modSetID("favorites")
+        var searchText = ""
         var selectedModIDs: Set<String> = []
 
         SeedBoxRouteDispatcher(state: state).dispatch(
             .modSet(id: "favorites"),
             presentation: &presentation,
             selectedLibraryItemID: &selectedLibraryItemID,
+            searchText: &searchText,
             selectedModIDs: &selectedModIDs
         )
 
@@ -200,12 +216,14 @@ final class SeedBoxRouteTests: XCTestCase {
         )
         var presentation = ModManagerViewPresentation()
         var selectedLibraryItemID = ModLibrarySelection.initialID
+        var searchText = ""
         var selectedModIDs: Set<String> = []
 
         SeedBoxRouteDispatcher(state: state).dispatch(
             .modSet(id: "favorites"),
             presentation: &presentation,
             selectedLibraryItemID: &selectedLibraryItemID,
+            searchText: &searchText,
             selectedModIDs: &selectedModIDs
         )
 
@@ -225,12 +243,14 @@ final class SeedBoxRouteTests: XCTestCase {
         )
         var presentation = ModManagerViewPresentation(sheet: .bisection)
         var selectedLibraryItemID = ModLibrarySelection.initialID
+        var searchText = ""
         var selectedModIDs: Set<String> = []
 
         let result = SeedBoxRouteDispatcher(state: state).dispatch(
             .modSet(id: "favorites"),
             presentation: &presentation,
             selectedLibraryItemID: &selectedLibraryItemID,
+            searchText: &searchText,
             selectedModIDs: &selectedModIDs
         )
 
@@ -243,12 +263,14 @@ final class SeedBoxRouteTests: XCTestCase {
     func testMissingModSetRouteIsUnavailable() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
         var selectedLibraryItemID = ModLibrarySelection.initialID
+        var searchText = ""
         var selectedModIDs: Set<String> = ["selected-mod"]
 
         let result = makeDispatcher().dispatch(
             .modSet(id: "missing"),
             presentation: &presentation,
             selectedLibraryItemID: &selectedLibraryItemID,
+            searchText: &searchText,
             selectedModIDs: &selectedModIDs
         )
 
@@ -261,12 +283,14 @@ final class SeedBoxRouteTests: XCTestCase {
     func testDispatchesModRouteWithoutChangingCompatibleLibrarySelection() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
         var selectedLibraryItemID = ModLibrarySelection.smartID(.allMods)
+        var searchText = ""
         var selectedModIDs: Set<String> = []
 
         let result = makeDispatcher().dispatch(
             .mod(id: visibleMod.id),
             presentation: &presentation,
             selectedLibraryItemID: &selectedLibraryItemID,
+            searchText: &searchText,
             selectedModIDs: &selectedModIDs
         )
 
@@ -279,12 +303,14 @@ final class SeedBoxRouteTests: XCTestCase {
     func testDispatchesModRouteByFallingBackToAllModsWhenCurrentFilterExcludesIt() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
         var selectedLibraryItemID = ModLibrarySelection.smartID(.warnings)
+        var searchText = ""
         var selectedModIDs: Set<String> = []
 
         let result = makeDispatcher().dispatch(
             .mod(id: hiddenFromWarningsMod.id),
             presentation: &presentation,
             selectedLibraryItemID: &selectedLibraryItemID,
+            searchText: &searchText,
             selectedModIDs: &selectedModIDs
         )
 
@@ -294,15 +320,37 @@ final class SeedBoxRouteTests: XCTestCase {
         XCTAssertEqual(selectedModIDs, [hiddenFromWarningsMod.id])
     }
 
+    func testModRouteClearsOnlyASearchThatHidesTheMod() {
+        for (search, expected) in [("visible", ""), ("hidden", "hidden")] {
+            var presentation = ModManagerViewPresentation()
+            var selectedLibraryItemID = ModLibrarySelection.smartID(.allMods)
+            var searchText = search
+            var selectedModIDs: Set<String> = []
+
+            makeDispatcher().dispatch(
+                .mod(id: hiddenFromWarningsMod.id),
+                presentation: &presentation,
+                selectedLibraryItemID: &selectedLibraryItemID,
+                searchText: &searchText,
+                selectedModIDs: &selectedModIDs
+            )
+
+            XCTAssertEqual(searchText, expected)
+            XCTAssertEqual(selectedModIDs, [hiddenFromWarningsMod.id])
+        }
+    }
+
     func testMissingModRouteIsUnavailable() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
         var selectedLibraryItemID = ModLibrarySelection.smartID(.allMods)
+        var searchText = ""
         var selectedModIDs: Set<String> = []
 
         let result = makeDispatcher().dispatch(
             .mod(id: "missing-mod"),
             presentation: &presentation,
             selectedLibraryItemID: &selectedLibraryItemID,
+            searchText: &searchText,
             selectedModIDs: &selectedModIDs
         )
 
@@ -320,12 +368,14 @@ final class SeedBoxRouteTests: XCTestCase {
     ) {
         var presentation = ModManagerViewPresentation(sheet: .activity)
         var selectedLibraryItemID = ModLibrarySelection.initialID
+        var searchText = ""
         var selectedModIDs: Set<String> = ["selected-mod"]
 
         let result = makeDispatcher().dispatch(
             route,
             presentation: &presentation,
             selectedLibraryItemID: &selectedLibraryItemID,
+            searchText: &searchText,
             selectedModIDs: &selectedModIDs
         )
 

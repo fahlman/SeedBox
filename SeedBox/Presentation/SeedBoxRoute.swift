@@ -22,6 +22,7 @@ struct SeedBoxRouteDispatcher {
         _ route: SeedBoxRoute,
         presentation: inout ModManagerViewPresentation,
         selectedLibraryItemID: inout String,
+        searchText: inout String,
         selectedModIDs: inout Set<String>
     ) -> SeedBoxRouteDispatchResult {
         switch route {
@@ -38,6 +39,7 @@ struct SeedBoxRouteDispatcher {
                 .smartModSet(.warnings),
                 presentation: &presentation,
                 selectedLibraryItemID: &selectedLibraryItemID,
+                searchText: &searchText,
                 selectedModIDs: &selectedModIDs
             )
         case .errors:
@@ -45,6 +47,7 @@ struct SeedBoxRouteDispatcher {
                 .smartModSet(.errors),
                 presentation: &presentation,
                 selectedLibraryItemID: &selectedLibraryItemID,
+                searchText: &searchText,
                 selectedModIDs: &selectedModIDs
             )
         case .activity:
@@ -93,6 +96,15 @@ struct SeedBoxRouteDispatcher {
             )
             if !currentSelection.includes(mod, context: context) {
                 selectedLibraryItemID = ModLibrarySelection.smartID(.allMods)
+            }
+            // Text left in the search field would hide the mod as well.
+            let foundMods = ModFilterEngine.filteredMods(
+                context: context,
+                librarySelection: .builtInSmart(.allMods),
+                searchText: searchText
+            )
+            if !foundMods.contains(where: { $0.id == mod.id }) {
+                searchText = ""
             }
 
             selectedModIDs = [mod.id]
