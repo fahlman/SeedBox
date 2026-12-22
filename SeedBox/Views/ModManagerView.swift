@@ -148,14 +148,17 @@ struct ModManagerView: View {
                     presentationState: presentationState
                 )
             }
-            .onChange(of: presentationState.pendingSourceCleanupOffer?.id) {
-                syncSourceCleanupOffer()
+            .onChange(of: presentation.sheet?.id) {
+                updateSheet()
+            }
+            .onChange(of: presentationState.state.pendingSourceCleanupOffer?.id) {
+                updateSheet()
             }
             .onChange(of: presentationState.state.bisectionSession) {
-                syncBisectionSheet()
+                updateSheet()
             }
             .onChange(of: presentationState.canManageMods) {
-                syncBisectionSheet()
+                updateSheet()
             }
             .onChange(of: presentationState.state.pendingLastSessionNotice?.id) {
                 syncLastSessionNotice()
@@ -197,8 +200,7 @@ struct ModManagerView: View {
             }
             .onAppear {
                 syncLibrarySelection(presentationState)
-                syncSourceCleanupOffer()
-                syncBisectionSheet()
+                updateSheet()
                 syncLastSessionNotice()
                 syncActionNotice()
                 syncModSetImport()
