@@ -329,11 +329,8 @@ enum AppStrings {
             ListFormatter.localizedString(byJoining: values)
         }
 
-        static func enableWarning(modName: String, dependencySummary: String, dependencyCount: Int) -> String {
-            if dependencyCount == 1 {
-                return String(localized: "\(modName) requires \(dependencySummary), which is not ready. Would you like to enable \(modName) anyway?")
-            }
-            return String(localized: "\(modName) requires \(dependencySummary), which are not ready. Would you like to enable \(modName) anyway?")
+        static func enableWarning(modName: String, reasons: String) -> String {
+            String(localized: "\(modName) can't load without the mods it requires. Would you like to enable it anyway?\n\n\(reasons)")
         }
 
         static func disableWarning(modName: String, dependentSummary: String, dependentCount: Int) -> String {

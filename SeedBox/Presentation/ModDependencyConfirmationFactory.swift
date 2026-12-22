@@ -70,8 +70,7 @@ struct ModDependencyConfirmationFactory {
     ) -> String {
         AppStrings.Dependency.enableWarning(
             modName: mod.displayName,
-            dependencySummary: AppStrings.Dependency.formattedList(issues.map(\.summaryText)),
-            dependencyCount: issues.count
+            reasons: issues.map(\.summaryText).joined(separator: "\n")
         )
     }
 

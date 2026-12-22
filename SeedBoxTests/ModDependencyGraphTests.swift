@@ -41,8 +41,18 @@ final class ModDependencyGraphTests: SeedBoxTestCase {
         let graph = ModDependencyGraph(mods: mods)
 
         XCTAssertEqual(graph.requiredIssuesIfEnabled(pack).map(\.problem), [.disabled, .missing])
-        XCTAssertNil(
-            ModDependencyConfirmationFactory.enabling(mod: pack, dependencyGraph: graph)?.repairAction
+        let confirmation = try XCTUnwrap(
+            ModDependencyConfirmationFactory.enabling(mod: pack, dependencyGraph: graph)
+        )
+        XCTAssertNil(confirmation.repairAction)
+        XCTAssertEqual(
+            confirmation.message,
+            """
+            Pack can't load without the mods it requires. Would you like to enable it anyway?
+
+            Library is disabled
+            Test.NotInstalled is not installed
+            """
         )
     }
 

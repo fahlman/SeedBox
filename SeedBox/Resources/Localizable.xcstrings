@@ -1,6 +1,71 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "%@ can't load without the mods it requires. Would you like to enable it anyway?\n\n%@" : {
+      "comment" : "Question shown before a mod is enabled. The first placeholder is the mod's name. The second is a list with one line for each required mod, such as \"SpaceCore is not installed\".",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kann ohne die benötigten Mods nicht geladen werden. Trotzdem aktivieren?\n\n%2$@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ can't load without the mods it requires. Would you like to enable it anyway?\n\n%2$@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ no puede cargarse sin los mods que requiere. ¿Activarlo de todos modos?\n\n%2$@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ne peut pas se charger sans les mods dont il dépend. L’activer quand même ?\n\n%2$@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ non può essere caricata senza le mod richieste. Attivarla comunque?\n\n%2$@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@は、必要なMODがないと読み込まれません。それでも有効にしますか？\n\n%2$@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@은(는) 필요한 모드가 없으면 로드되지 않습니다. 그래도 활성화할까요?\n\n%2$@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ kan niet worden geladen zonder de vereiste mods. Toch inschakelen?\n\n%2$@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ não pode ser carregado sem os mods que exige. Ativar mesmo assim?\n\n%2$@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 缺少所需的模组时无法加载。仍要启用吗？\n\n%2$@"
+          }
+        }
+      }
+    },
     "Adding mods…" : {
       "comment" : "Shown in the toolbar next to a progress indicator while Seed Box copies mods into the Mods folder.",
       "localizations" : {
@@ -1167,136 +1232,6 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ 不再有基础套装。"
-          }
-        }
-      }
-    },
-    "%@ requires %@, which are not ready. Would you like to enable %@ anyway?" : {
-      "comment" : "Dependency warning. %@ placeholders are mod names or localized dependency summaries; keep placeholders intact.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ erfordert %2$@, die nicht bereit sind. Möchtest du %3$@ trotzdem aktivieren?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ requires %2$@, which are not ready. Would you like to enable %3$@ anyway?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ requiere %2$@, que no están listos. ¿Quieres activar %3$@ de todos modos?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ nécessite %2$@, qui n'est pas prêt. Souhaitez-vous quand même activer %3$@ ?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ richiede %2$@, che non è pronto. Desideri attivare comunque %3$@?"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ には %2$@ が必要ですが、これは準備ができていません。とにかく %3$@ を有効にしますか?"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@에는 아직 준비되지 않은 %2$@가 필요합니다. 어쨌든 %3$@를 활성화하시겠습니까?"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ vereist %2$@, die nog niet gereed zijn. Wil je %3$@ toch inschakelen?"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ requer %2$@, que não está pronto. Você gostaria de ativar o %3$@ mesmo assim?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ 需要 %2$@，但 %2$@ 尚未准备好。你仍然想启用 %3$@ 吗？"
-          }
-        }
-      }
-    },
-    "%@ requires %@, which is not ready. Would you like to enable %@ anyway?" : {
-      "comment" : "Dependency warning. %@ placeholders are mod names or localized dependency summaries; keep placeholders intact.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ erfordert %2$@, das nicht bereit ist. Möchtest du %3$@ trotzdem aktivieren?"
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ requires %2$@, which is not ready. Would you like to enable %3$@ anyway?"
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ requiere %2$@, que no está listo. ¿Quieres activar %3$@ de todos modos?"
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ nécessite %2$@, qui n'est pas prêt. Souhaitez-vous quand même activer %3$@ ?"
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ richiede %2$@, che non è pronto. Desideri attivare comunque %3$@?"
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ には %2$@ が必要ですが、%2$@ は準備ができていません。とにかく %3$@ を有効にしますか?"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@에는 아직 준비되지 않은 %2$@가 필요합니다. 어쨌든 %3$@를 활성화하시겠습니까?"
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ vereist %2$@, wat nog niet gereed is. Wil je %3$@ toch inschakelen?"
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ requer %2$@, que não está pronto. Você gostaria de ativar o %3$@ mesmo assim?"
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ 需要 %2$@，但 %2$@ 尚未准备好。你仍然想启用 %3$@ 吗？"
           }
         }
       }
