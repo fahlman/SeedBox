@@ -92,7 +92,6 @@ extension ModManagerService {
         guard addedMods.isEmpty else {
             let reconciled = reconcileAddedMods(
                 addedMods,
-                fallbackURLs: addedMods.map(\.url),
                 source: .watchedFolder,
                 shouldEnable: shouldEnableAddedMods(in: previousState),
                 appliedModSetID: previousState.appliedModSetID,
@@ -141,37 +140,21 @@ extension ModManagerService {
         )
     }
 
-    func setMod(id: ModInfo.ID, enabled: Bool) -> ModManagerState {
-        guard let mod = state.mods.first(where: { $0.id == id }) else {
-            return recordFailure(CocoaError(.fileNoSuchFile).localizedDescription)
-        }
-        return commit(setMod(mod, enabled: enabled, in: state))
-    }
-
     func setModResult(
         id: ModInfo.ID,
         enabled: Bool,
         expectedEnabled: Bool? = nil
     ) -> ModManagerServiceResult<Bool> {
-        guard let before = state.mods.first(where: { $0.id == id }),
-              expectedEnabled == nil || before.isEnabled == expectedEnabled
+        guard let mod = state.mods.first(where: { $0.id == id }),
+              expectedEnabled == nil || mod.isEnabled == expectedEnabled
         else {
             return ModManagerServiceResult(state: state, value: false)
         }
 
-        let nextState = setMod(id: id, enabled: enabled)
-        let didChange = before.isEnabled != enabled
+        let nextState = commit(setMod(mod, enabled: enabled, in: state))
+        let didChange = mod.isEnabled != enabled
             && nextState.mods.first(where: { $0.id == id })?.isEnabled == enabled
         return ModManagerServiceResult(state: nextState, value: didChange)
-    }
-
-    func setMods(ids: [ModInfo.ID], enabled: Bool) -> ModManagerState {
-        let requestedIDs = Set(ids)
-        let mods = state.mods.filter { requestedIDs.contains($0.id) }
-        guard mods.count == requestedIDs.count else {
-            return recordFailure(CocoaError(.fileNoSuchFile).localizedDescription)
-        }
-        return commit(setMods(mods, enabled: enabled, in: state))
     }
 
     func setModsResult(
@@ -180,17 +163,14 @@ extension ModManagerService {
         expectedStates: [ModInfo.ID: Bool]? = nil
     ) -> ModManagerServiceResult<[ModEnabledStateMutation]> {
         let requestedIDs = Set(ids)
-        let before = Dictionary(
-            uniqueKeysWithValues: state.mods
-                .filter { requestedIDs.contains($0.id) }
-                .map { ($0.id, $0.isEnabled) }
-        )
-        guard before.count == requestedIDs.count else {
+        let mods = state.mods.filter { requestedIDs.contains($0.id) }
+        guard mods.count == requestedIDs.count else {
             return ModManagerServiceResult(
                 state: recordFailure(CocoaError(.fileNoSuchFile).localizedDescription),
                 value: []
             )
         }
+        let before = Dictionary(uniqueKeysWithValues: mods.map { ($0.id, $0.isEnabled) })
         if let expectedStates {
             guard expectedStates.count == requestedIDs.count,
                   expectedStates.allSatisfy({ before[$0.key] == $0.value })
@@ -199,7 +179,7 @@ extension ModManagerService {
             }
         }
 
-        let nextState = setMods(ids: ids, enabled: enabled)
+        let nextState = commit(setMods(mods, enabled: enabled, in: state))
         let changes = ids.compactMap { id -> ModEnabledStateMutation? in
             guard let previousEnabled = before[id],
                   previousEnabled != enabled,
@@ -216,23 +196,22 @@ extension ModManagerService {
         return ModManagerServiceResult(state: nextState, value: changes)
     }
 
-    func deleteMod(id: ModInfo.ID) -> ModManagerState {
-        guard let mod = state.mods.first(where: { $0.id == id }) else {
-            return recordFailure(CocoaError(.fileNoSuchFile).localizedDescription)
-        }
-        return commit(deleteMod(mod, in: state))
-    }
-
     func deleteModResult(id: ModInfo.ID) -> ModManagerServiceResult<Bool> {
-        let existed = state.mods.contains { $0.id == id }
-        let nextState = deleteMod(id: id)
+        guard let mod = state.mods.first(where: { $0.id == id }) else {
+            return ModManagerServiceResult(
+                state: recordFailure(CocoaError(.fileNoSuchFile).localizedDescription),
+                value: false
+            )
+        }
+
+        let nextState = commit(deleteMod(mod, in: state))
         return ModManagerServiceResult(
             state: nextState,
-            value: existed && !nextState.mods.contains { $0.id == id }
+            value: !nextState.mods.contains { $0.id == id }
         )
     }
 
-    func restoreArchivedMods(ids: [ArchivedModInfo.ID]) -> ModManagerState {
+    private func restoreArchivedMods(ids: [ArchivedModInfo.ID]) -> ModManagerState {
         let requestedIDs = Set(ids)
         let archivedMods = state.archivedMods.filter { requestedIDs.contains($0.id) }
         guard archivedMods.count == requestedIDs.count else {
@@ -328,27 +307,17 @@ extension ModManagerService {
         commit(pruneExpiredArchives(in: state))
     }
 
-    func createModSet(
-        named name: String,
-        from sourceSet: ModSet? = nil,
-        parentID: String? = nil
-    ) -> ModManagerState {
-        commit(createModSet(named: name, from: sourceSet, parentID: parentID, in: state))
-    }
-
     func createModSetResult(
         named name: String,
         from sourceSet: ModSet? = nil,
         parentID: String? = nil
     ) -> ModManagerServiceResult<ModSet?> {
         let existingIDs = Set(state.modSets.map(\.id))
-        let nextState = createModSet(named: name, from: sourceSet, parentID: parentID)
+        let nextState = commit(
+            createModSet(named: name, from: sourceSet, parentID: parentID, in: state)
+        )
         let createdSet = nextState.modSets.first { !existingIDs.contains($0.id) }
         return ModManagerServiceResult(state: nextState, value: createdSet)
-    }
-
-    func duplicateSelectedModSet(named name: String, parentID: String? = nil) -> ModManagerState {
-        commit(duplicateSelectedModSet(named: name, parentID: parentID, in: state))
     }
 
     func duplicateSelectedModSetResult(
@@ -356,7 +325,9 @@ extension ModManagerService {
         parentID: String? = nil
     ) -> ModManagerServiceResult<ModSet?> {
         let existingIDs = Set(state.modSets.map(\.id))
-        let nextState = duplicateSelectedModSet(named: name, parentID: parentID)
+        let nextState = commit(
+            duplicateSelectedModSet(named: name, parentID: parentID, in: state)
+        )
         let createdSet = nextState.modSets.first { !existingIDs.contains($0.id) }
         return ModManagerServiceResult(state: nextState, value: createdSet)
     }
@@ -378,10 +349,6 @@ extension ModManagerService {
         return ModManagerServiceResult(state: nextState, value: didChange)
     }
 
-    func selectModSet(id: String) -> ModManagerState {
-        commit(selectModSet(id: id, in: state))
-    }
-
     func selectModSetResult(
         id: String,
         expectedSelectedSetID: String? = nil
@@ -391,7 +358,7 @@ extension ModManagerService {
             return ModManagerServiceResult(state: state, value: false)
         }
 
-        let nextState = selectModSet(id: id)
+        let nextState = commit(selectModSet(id: id, in: state))
         return ModManagerServiceResult(
             state: nextState,
             value: beforeID != id && nextState.selectedModSetID == id
@@ -408,24 +375,19 @@ extension ModManagerService {
         return commit(nextState)
     }
 
-    func deleteModSet(id: ModSet.ID) -> ModManagerState {
-        guard let set = state.modSets.first(where: { $0.id == id }) else {
-            return recordFailure(CocoaError(.fileNoSuchFile).localizedDescription)
-        }
-        return commit(deleteModSet(set, in: state))
-    }
-
     func deleteModSetResult(id: ModSet.ID) -> ModManagerServiceResult<Bool> {
-        let existed = state.modSets.contains { $0.id == id }
-        let nextState = deleteModSet(id: id)
+        guard let set = state.modSets.first(where: { $0.id == id }) else {
+            return ModManagerServiceResult(
+                state: recordFailure(CocoaError(.fileNoSuchFile).localizedDescription),
+                value: false
+            )
+        }
+
+        let nextState = commit(deleteModSet(set, in: state))
         return ModManagerServiceResult(
             state: nextState,
-            value: existed && !nextState.modSets.contains { $0.id == id }
+            value: !nextState.modSets.contains { $0.id == id }
         )
-    }
-
-    func restoreModSet(_ set: ModSet, dependents: [ModSet]) -> ModManagerState {
-        commit(restoreModSet(set, dependents: dependents, in: state))
     }
 
     func restoreModSetResult(
@@ -433,7 +395,7 @@ extension ModManagerService {
         dependents: [ModSet]
     ) -> ModManagerServiceResult<Bool> {
         let existed = state.modSets.contains { $0.id == set.id }
-        let nextState = restoreModSet(set, dependents: dependents)
+        let nextState = commit(restoreModSet(set, dependents: dependents, in: state))
         return ModManagerServiceResult(
             state: nextState,
             value: !existed && nextState.modSets.contains { $0.id == set.id }

@@ -506,10 +506,6 @@ enum AppStrings {
             String(localized: "Could not reconcile added mods: \(errorDescription)")
         }
 
-        static func couldNotReconcileInstalledMods(_ errorDescription: String) -> String {
-            String(localized: "Could not reconcile installed mods: \(errorDescription)")
-        }
-
         static func couldNotRestoreArchivedMods(_ errorDescription: String) -> String {
             String(localized: "Could not restore archived mods: \(errorDescription)")
         }
@@ -775,10 +771,6 @@ enum AppStrings {
 
         static func updatedModFolders(count: Int) -> String {
             String(localized: "Updated \(count) mod folders.")
-        }
-
-        static func updatedModSet(_ setName: String) -> String {
-            String(localized: "Updated \(setName).")
         }
 
         static func updatedModSet(after changeMessage: String, setName: String) -> String {

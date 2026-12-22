@@ -1586,6 +1586,31 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         XCTAssertEqual(addedEntry.details["installed_state"], "disabled")
     }
 
+    func testAFailedChangeStillShowsWhatIsInTheModsFolder() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Console Commands", in: install)
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        await viewModel.selectModSet(id: ModSetStore.noneSetID)
+
+        // Seed Box turns new mods off for this set. Fruit can't be, because its
+        // name is taken, but Alpha is turned off before that.
+        try makeInstalledMod(name: "Alpha", in: install)
+        try makeInstalledMod(name: "Fruit", in: install, folderName: "Fruit")
+        try makeInstalledMod(name: "Old Fruit", in: install, folderName: "Fruit", enabled: false)
+
+        let service = makeService(defaults: defaults, install: install, initialState: viewModel.state)
+        let (reconciledState, _) = await service.reconcileObservedModsFolderChange()
+
+        XCTAssertEqual(reconciledState.statusLineSeverity, .error)
+        XCTAssertEqual(modEnabledStates(in: reconciledState.mods), [
+            "Alpha": false,
+            "Console Commands": false,
+            "Fruit": true,
+            "Old Fruit": false
+        ])
+    }
+
     func testAppInitiatedFolderChangeDoesNotShowFolderChangeNotification() async throws {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()

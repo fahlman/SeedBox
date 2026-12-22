@@ -100,7 +100,6 @@ actor ModManagerService {
 
         var reconciledState = reconcileAddedMods(
             addedMods,
-            fallbackURLs: addedMods.map(\.url),
             source: .startupScan,
             shouldEnable: shouldEnableAddedMods(appliedModSetID: appliedModSetID),
             appliedModSetID: appliedModSetID,
@@ -201,336 +200,36 @@ actor ModManagerService {
             ModLibrary.discardImportPreview(preview)
         }
 
-        do {
-            let currentInstall = install(for: nextState)
-            let addedModsShouldBeEnabled = shouldEnableAddedMods(in: nextState)
-            let installResult = try performWithFolderAccess(state: &nextState) {
-                try ModLibrary.installPreview(
-                    preview,
-                    into: currentInstall,
-                    enabled: addedModsShouldBeEnabled,
-                    archiveDirectory: currentInstall.archivedModsDirectoryURL
-                )
-            }
-            return reconcileInstallResult(
-                installResult,
+        let shouldEnable = shouldEnableAddedMods(in: nextState)
+        var installResult: ModInstallResult?
+        nextState = changeMods(in: nextState) { install in
+            let result = try ModLibrary.installPreview(
+                preview,
+                into: install,
+                enabled: shouldEnable,
+                archiveDirectory: install.archivedModsDirectoryURL
+            )
+            installResult = result
+            return modChange(
+                for: result,
                 source: .selectedSources(preview.sourceURLs),
-                shouldEnable: addedModsShouldBeEnabled,
+                shouldEnable: shouldEnable,
+                in: state
+            )
+        } recordingError: { error, state in
+            recordFailure(
+                AppStrings.Status.couldNotAddMods(error.localizedDescription),
+                in: &state
+            )
+        }
+        if let installResult {
+            finishInstall(
+                of: installResult,
                 sourceCleanupSettings: sourceCleanupSettings,
-                in: nextState
-            )
-        } catch is SecurityScopedFolderAccessError {
-            return nextState
-        } catch {
-            recordFailure(AppStrings.Status.couldNotAddMods(error.localizedDescription), in: &nextState)
-            return nextState
-        }
-    }
-
-    func setMod(_ mod: ModInfo, enabled: Bool, in state: ModManagerState) -> ModManagerState {
-        var nextState = state
-        guard guardCanManageMods(in: &nextState) else {
-            return nextState
-        }
-        guard mod.isEnabled != enabled else {
-            return nextState
-        }
-
-        do {
-            let currentInstall = install(for: nextState)
-            let destinationURL = try performWithFolderAccess(state: &nextState) {
-                try ModLibrary.setEnabled(
-                    mod,
-                    enabled: enabled,
-                    install: currentInstall
-                )
-            }
-            let changeMessage = enabled
-                ? AppStrings.Status.enabledMod(mod.displayName)
-                : AppStrings.Status.disabledMod(mod.displayName)
-            record(changeMessage, in: &nextState)
-            nextState = refreshedState(from: nextState)
-            var savedState = saveModChangesToSelectedModSet(
-                since: state,
-                in: nextState,
-                recordingSuccess: AppStrings.Status.updatedModSet(
-                    after: changeMessage,
-                    setName: nextState.modSetSelection.selectedSetName
-                )
-            )
-            audit(
-                enabled ? .modEnabled : .modDisabled,
-                summary: savedState.activityMessage.isEmpty ? changeMessage : savedState.activityMessage,
-                subjects: [auditSubjectForMod(mod, path: destinationURL.path)],
-                in: &savedState
-            )
-            return savedState
-        } catch is SecurityScopedFolderAccessError {
-            return nextState
-        } catch {
-            nextState = refreshedState(from: nextState)
-            recordFailure(AppStrings.Status.couldNotUpdateMod(mod.displayName, errorDescription: error.localizedDescription), in: &nextState)
-            return nextState
-        }
-    }
-
-    func setMods(
-        _ mods: [ModInfo],
-        enabled: Bool,
-        in state: ModManagerState
-    ) -> ModManagerState {
-        guard !mods.isEmpty else {
-            return state
-        }
-
-        guard mods.count > 1 else {
-            return setMod(mods[0], enabled: enabled, in: state)
-        }
-
-        var nextState = state
-        guard guardCanManageMods(in: &nextState) else {
-            return nextState
-        }
-
-        var changedMods: [(mod: ModInfo, destinationURL: URL)] = []
-        var failedMods: [(mod: ModInfo, error: any Error)] = []
-        do {
-            let currentInstall = install(for: nextState)
-            try performWithFolderAccess(state: &nextState) {
-                for mod in mods where mod.isEnabled != enabled {
-                    do {
-                        changedMods.append(
-                            (
-                                mod,
-                                try ModLibrary.setEnabled(
-                                    mod,
-                                    enabled: enabled,
-                                    install: currentInstall
-                                )
-                            )
-                        )
-                    } catch {
-                        failedMods.append((mod, error))
-                    }
-                }
-            }
-        } catch is SecurityScopedFolderAccessError {
-            // The folder-access coordinator already recorded the problem.
-            return nextState
-        } catch {
-            nextState = refreshedState(from: nextState)
-            recordFailure(
-                AppStrings.Status.couldNotUpdateMod(
-                    mods[0].displayName,
-                    errorDescription: error.localizedDescription
-                ),
                 in: &nextState
             )
-            return nextState
         }
-
-        nextState = refreshedState(from: nextState)
-        let failureMessage = failedMods.first.map { failure in
-            AppStrings.Status.couldNotUpdateMod(
-                failure.mod.displayName,
-                errorDescription: failure.error.localizedDescription
-            )
-        }
-        if let failureMessage {
-            recordFailure(failureMessage, in: &nextState)
-        }
-        guard !changedMods.isEmpty else {
-            return nextState
-        }
-
-        var changeMessage = enabled
-            ? AppStrings.Status.enabledMods(count: changedMods.count)
-            : AppStrings.Status.disabledMods(count: changedMods.count)
-        if let failureMessage {
-            changeMessage += " " + failureMessage
-        }
-        record(changeMessage, in: &nextState)
-        var savedState = saveModChangesToSelectedModSet(
-            since: state,
-            in: nextState,
-            recordingSuccess: AppStrings.Status.updatedModSet(
-                after: changeMessage,
-                setName: nextState.modSetSelection.selectedSetName
-            )
-        )
-        audit(
-            enabled ? .modEnabled : .modDisabled,
-            summary: savedState.activityMessage.isEmpty ? changeMessage : savedState.activityMessage,
-            subjects: changedMods.map { auditSubjectForMod($0.mod, path: $0.destinationURL.path) },
-            in: &savedState
-        )
-        return savedState
-    }
-
-    func deleteMod(_ mod: ModInfo, in state: ModManagerState) -> ModManagerState {
-        var nextState = state
-        guard guardCanManageMods(in: &nextState) else {
-            return nextState
-        }
-
-        do {
-            let currentInstall = install(for: nextState)
-            let archivedURL = try performWithFolderAccess(state: &nextState) {
-                try ModLibrary.archive(
-                    mod,
-                    into: currentInstall
-                )
-            }
-            let changeMessage = AppStrings.Status.deletedModArchived(mod.displayName)
-            record(changeMessage, in: &nextState)
-            nextState = refreshedState(from: nextState)
-            var savedState = saveModChangesToSelectedModSet(
-                since: state,
-                in: nextState,
-                recordingSuccess: AppStrings.Status.updatedModSet(
-                    after: changeMessage,
-                    setName: nextState.modSetSelection.selectedSetName
-                )
-            )
-            audit(
-                .modDeleted,
-                summary: savedState.activityMessage.isEmpty ? changeMessage : savedState.activityMessage,
-                subjects: [auditSubjectForMod(mod)],
-                details: [
-                    "archive_path": archivedURL.path,
-                    "version": mod.manifest?.version?.trimmedNonEmpty ?? ""
-                ],
-                in: &savedState
-            )
-            return savedState
-        } catch is SecurityScopedFolderAccessError {
-            return nextState
-        } catch {
-            nextState = refreshedState(from: nextState)
-            recordFailure(AppStrings.Status.couldNotDeleteMod(mod.displayName, errorDescription: error.localizedDescription), in: &nextState)
-            return nextState
-        }
-    }
-
-    func resolveDuplicateGroup(id: String, in state: ModManagerState) -> ModManagerState {
-        var nextState = state
-        guard guardCanManageMods(in: &nextState) else {
-            return nextState
-        }
-
-        guard let group = nextState.duplicateGroups.first(where: { $0.id == id }),
-              group.mods.count > 1,
-              let keptMod = group.preferredCopy
-        else {
-            return nextState
-        }
-
-        let modsToArchive = group.mods.filter { $0.id != keptMod.id }
-        do {
-            let currentInstall = install(for: nextState)
-            let archivedURLs = try performWithFolderAccess(state: &nextState) {
-                let archivedURLs = try ModLibrary.archive(
-                    modsToArchive,
-                    into: currentInstall
-                )
-                // The newest copy can be the one that is off. If another copy
-                // was on, the mod was in use, so it stays on.
-                if modsToArchive.contains(where: \.isEnabled) {
-                    _ = try ModLibrary.setEnabled(
-                        keptMod,
-                        enabled: true,
-                        install: currentInstall
-                    )
-                }
-                return archivedURLs
-            }
-            let changeMessage = AppStrings.Status.keptAndArchivedDuplicates(
-                keptName: keptMod.displayName,
-                count: modsToArchive.count
-            )
-            record(changeMessage, in: &nextState)
-            nextState = refreshedState(from: nextState)
-            var savedState = saveModChangesToSelectedModSet(
-                since: state,
-                in: nextState,
-                recordingSuccess: AppStrings.Status.updatedModSet(
-                    after: changeMessage,
-                    setName: nextState.modSetSelection.selectedSetName
-                )
-            )
-            audit(
-                .duplicatesResolved,
-                summary: savedState.activityMessage.isEmpty ? changeMessage : savedState.activityMessage,
-                subjects: modsToArchive.map { auditSubjectForMod($0) },
-                details: [
-                    "kept_folder": keptMod.folderName,
-                    "kept_version": keptMod.manifest?.version?.trimmedNonEmpty ?? "",
-                    "archive_paths": archivedURLs.map(\.path).joined(separator: "\n")
-                ],
-                in: &savedState
-            )
-            return savedState
-        } catch is SecurityScopedFolderAccessError {
-            return nextState
-        } catch {
-            nextState = refreshedState(from: nextState)
-            recordFailure(
-                AppStrings.Status.couldNotResolveDuplicates(error.localizedDescription),
-                in: &nextState
-            )
-            return nextState
-        }
-    }
-
-    func restoreArchivedMods(
-        _ archivedMods: [ArchivedModInfo],
-        in state: ModManagerState
-    ) -> ModManagerState {
-        var nextState = state
-        guard guardCanManageMods(in: &nextState) else {
-            return nextState
-        }
-
-        guard !archivedMods.isEmpty else {
-            recordFailure(AppStrings.Status.chooseArchivedModsToRestore, in: &nextState)
-            return nextState
-        }
-
-        do {
-            let currentInstall = install(for: nextState)
-            let restoreResults = try performWithFolderAccess(state: &nextState) {
-                try ModLibrary.restoreArchivedMods(
-                    archivedMods,
-                    into: currentInstall,
-                    archiveDirectory: currentInstall.archivedModsDirectoryURL
-                )
-            }
-            let changeMessage = restoreSummary(for: restoreResults)
-            record(changeMessage, in: &nextState)
-            nextState = refreshedState(from: nextState)
-            var savedState = saveModChangesToSelectedModSet(
-                since: state,
-                in: nextState,
-                recordingSuccess: AppStrings.Status.updatedModSet(
-                    after: changeMessage,
-                    setName: nextState.modSetSelection.selectedSetName
-                )
-            )
-            audit(
-                .modRestored,
-                summary: savedState.activityMessage.isEmpty ? changeMessage : savedState.activityMessage,
-                subjects: restoreResults.map(auditSubjectForRestoredMod),
-                details: restoreDetails(for: restoreResults),
-                in: &savedState
-            )
-            return savedState
-        } catch is SecurityScopedFolderAccessError {
-            return nextState
-        } catch {
-            nextState = refreshedState(from: nextState)
-            recordFailure(AppStrings.Status.couldNotRestoreArchivedMods(error.localizedDescription), in: &nextState)
-            return nextState
-        }
+        return nextState
     }
 
     func deleteArchivedMods(

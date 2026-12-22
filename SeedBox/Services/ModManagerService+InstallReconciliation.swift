@@ -25,196 +25,96 @@ enum AddedModSource {
 }
 
 extension ModManagerService {
-    func reconcileAddedMods(
-        installedURLs: [URL],
+    /// What installing `installResult` did, for the steps after it.
+    func modChange(
+        for installResult: ModInstallResult,
         source: AddedModSource,
         shouldEnable: Bool,
         in state: ModManagerState
-    ) -> ModManagerState {
-        let installedTokens = Set(installedURLs.map { $0.lastPathComponent.normalizedFolderToken })
-        let refreshedState = refreshedState(from: state)
-        let addedMods = refreshedState.mods.filter { mod in
-            installedTokens.contains(mod.enabledFolderName.normalizedFolderToken)
-        }
-
-        return reconcileAddedMods(
-            addedMods,
-            fallbackURLs: installedURLs,
+    ) -> ModChange {
+        var details = installDetails(
+            for: installResult,
             source: source,
-            shouldEnable: shouldEnable,
-            in: refreshedState
+            shouldEnable: shouldEnable
+        )
+        details["archive_retention_days"] = "\(state.archiveSettings.normalizedRetentionDays)"
+        return ModChange(
+            message: installSummary(for: installResult),
+            action: auditAction(for: installResult),
+            subjects: auditSubjects(for: installResult),
+            details: details,
+            savesToSelectedModSet: !installResult.installed.isEmpty
         )
     }
 
-    func reconcileInstallResult(
-        _ installResult: ModInstallResult,
-        source: AddedModSource,
-        shouldEnable: Bool,
+    /// Offers to clean up the files the mods came from, and tells the person
+    /// about settings that couldn't be kept.
+    func finishInstall(
+        of installResult: ModInstallResult,
         sourceCleanupSettings: SourceCleanupSettings,
-        in state: ModManagerState
-    ) -> ModManagerState {
-        var nextState = state
-        let installedTokens = Set(
-            installResult.installed
-                .map(\.destinationURL.lastPathComponent)
-                .map(\.normalizedFolderToken)
+        in state: inout ModManagerState
+    ) {
+        let importSummary = installSummary(for: installResult)
+        prepareSourceCleanupPresentation(
+            for: installResult,
+            importSummary: importSummary,
+            settings: sourceCleanupSettings,
+            in: &state
         )
-        var changeMessage = installSummary(for: installResult)
-        let failedConfigNames = installResult.updated
-            .filter(\.configPreservationFailed)
-            .map(\.displayName)
-        if !failedConfigNames.isEmpty {
-            changeMessage += " " + AppStrings.Status.couldNotPreserveConfigs(
-                failedConfigNames.joined(separator: ", ")
-            )
-        }
-
-        do {
-            if !installResult.installed.isEmpty {
-                let currentInstall = install(for: nextState)
-                try performWithFolderAccess(state: &nextState) {
-                    let currentMods = try ModLibrary.scan(install: currentInstall)
-                    for mod in currentMods where installedTokens.contains(mod.enabledFolderName.normalizedFolderToken) {
-                        _ = try ModLibrary.setEnabled(
-                            mod,
-                            enabled: shouldEnable,
-                            install: currentInstall
-                        )
-                    }
-                }
-            }
-
-            nextState = refreshedState(from: nextState)
-            record(changeMessage, in: &nextState)
-
-            let savedState = saveSelectedModSetIfNeeded(
-                afterInstalling: installResult,
-                since: state,
-                changeMessage: changeMessage,
-                in: nextState
-            )
-
-            var auditedState = savedState
-            var details = installDetails(
-                for: installResult,
-                source: source,
-                shouldEnable: shouldEnable
-            )
-            details["archive_retention_days"] = "\(auditedState.archiveSettings.normalizedRetentionDays)"
-            audit(
-                auditAction(for: installResult),
-                summary: auditedState.activityMessage.isEmpty ? changeMessage : auditedState.activityMessage,
-                subjects: auditSubjects(for: installResult),
-                details: details,
-                in: &auditedState
-            )
-            prepareSourceCleanupPresentation(
-                for: installResult,
-                importSummary: changeMessage,
-                settings: sourceCleanupSettings,
-                in: &auditedState
-            )
-            // An offer about the original files already shows this message.
-            if !failedConfigNames.isEmpty, auditedState.pendingSourceCleanupOffer == nil {
-                recordFailure(changeMessage, in: &auditedState)
-            }
-            return auditedState
-        } catch is SecurityScopedFolderAccessError {
-            return nextState
-        } catch {
-            recordFailure(AppStrings.Status.couldNotReconcileInstalledMods(error.localizedDescription), in: &nextState)
-            return nextState
+        // An offer about the original files already shows this message.
+        if installResult.updated.contains(where: \.configPreservationFailed),
+           state.pendingSourceCleanupOffer == nil {
+            recordFailure(importSummary, in: &state)
         }
     }
 
     func reconcileAddedMods(
         _ addedMods: [ModInfo],
-        fallbackURLs: [URL],
         source: AddedModSource,
         shouldEnable: Bool,
         appliedModSetID: String? = nil,
         in state: ModManagerState
     ) -> ModManagerState {
-        var nextState = state
-        let effectiveAppliedModSetID = appliedModSetID ?? state.appliedModSetID
-        let enablementByModID = Dictionary(
-            uniqueKeysWithValues: addedMods.map { mod in
-                (
-                    mod.id,
-                    shouldEnableAddedMod(
-                        mod,
-                        defaultShouldEnable: shouldEnable,
-                        appliedModSetID: effectiveAppliedModSetID,
-                        in: state
-                    )
-                )
-            }
-        )
-        let addedTokens = Set(
-            (addedMods.map(\.enabledFolderName) + fallbackURLs.map(\.lastPathComponent))
-                .map(\.normalizedFolderToken)
-        )
-        let addedCount = max(addedMods.count, fallbackURLs.count)
-        let changeMessage = AppStrings.Status.addedModFolders(count: addedCount)
-
-        do {
-            let currentInstall = install(for: nextState)
-            try performWithFolderAccess(state: &nextState) {
-                for mod in addedMods {
-                    _ = try ModLibrary.setEnabled(
-                        mod,
-                        enabled: enablementByModID[mod.id] ?? shouldEnable,
-                        install: currentInstall
-                    )
-                }
-            }
-
-            nextState = refreshedState(from: nextState)
-            let finalAddedURLs = finalAddedModURLs(
-                matching: addedTokens,
-                fallbackURLs: fallbackURLs,
-                in: nextState
-            )
-
-            record(changeMessage, in: &nextState)
-            var savedState = saveModChangesToSelectedModSet(
-                since: state,
-                in: nextState,
-                recordingSuccess: AppStrings.Status.updatedModSet(
-                    after: changeMessage,
-                    setName: nextState.modSetSelection.selectedSetName
+        let decisions = addedMods.map { mod in
+            (
+                mod: mod,
+                shouldEnable: shouldEnableAddedMod(
+                    mod,
+                    defaultShouldEnable: shouldEnable,
+                    appliedModSetID: appliedModSetID ?? state.appliedModSetID,
+                    in: state
                 )
             )
+        }
+
+        return changeMods(in: state) { install in
+            let addedURLs = try decisions.map { decision in
+                try ModLibrary.setEnabled(
+                    decision.mod,
+                    enabled: decision.shouldEnable,
+                    install: install
+                )
+            }
             var details = source.details
             details["installed_state"] = installedStateDescription(
-                for: addedMods.map { enablementByModID[$0.id] ?? shouldEnable },
-                fallback: shouldEnable
+                for: decisions.map { $0.shouldEnable }
             )
-            details["destination_paths"] = finalAddedURLs.map(\.path).joined(separator: "\n")
-            audit(
-                .modsAdded,
-                summary: savedState.activityMessage.isEmpty ? changeMessage : savedState.activityMessage,
-                subjects: finalAddedURLs.map(auditSubjectForInstalledMod),
-                details: details,
-                in: &savedState
+            details["destination_paths"] = addedURLs.map(\.path).joined(separator: "\n")
+            return ModChange(
+                message: AppStrings.Status.addedModFolders(count: addedMods.count),
+                action: .modsAdded,
+                subjects: addedURLs.map(auditSubjectForInstalledMod),
+                details: details
             )
-            return savedState
-        } catch is SecurityScopedFolderAccessError {
-            return nextState
-        } catch {
+        } recordingError: { error, state in
             recordBackgroundProblem(
                 AppStrings.Status.couldNotReconcileAddedMods(error.localizedDescription),
-                in: &nextState
+                in: &state
             )
-            return nextState
         }
     }
 
-    private func installedStateDescription(for decisions: [Bool], fallback: Bool) -> String {
-        guard !decisions.isEmpty else {
-            return fallback ? "enabled" : "disabled"
-        }
-
+    private func installedStateDescription(for decisions: [Bool]) -> String {
         if decisions.allSatisfy({ $0 }) {
             return "enabled"
         }
@@ -225,6 +125,18 @@ extension ModManagerService {
     }
 
     func installSummary(for installResult: ModInstallResult) -> String {
+        let failedConfigNames = installResult.updated
+            .filter(\.configPreservationFailed)
+            .map(\.displayName)
+        guard !failedConfigNames.isEmpty else {
+            return installCountSummary(for: installResult)
+        }
+
+        return installCountSummary(for: installResult) + " "
+            + AppStrings.Status.couldNotPreserveConfigs(failedConfigNames.joined(separator: ", "))
+    }
+
+    private func installCountSummary(for installResult: ModInstallResult) -> String {
         if installResult.installed.isEmpty,
            installResult.updated.isEmpty,
            installResult.skipped.count == 1,
@@ -273,26 +185,6 @@ extension ModManagerService {
         }
 
         return sentences.joined(separator: " ")
-    }
-
-    func saveSelectedModSetIfNeeded(
-        afterInstalling installResult: ModInstallResult,
-        since previousState: ModManagerState,
-        changeMessage: String,
-        in state: ModManagerState
-    ) -> ModManagerState {
-        guard !installResult.installed.isEmpty else {
-            return state
-        }
-
-        return saveModChangesToSelectedModSet(
-            since: previousState,
-            in: state,
-            recordingSuccess: AppStrings.Status.updatedModSet(
-                after: changeMessage,
-                setName: state.modSetSelection.selectedSetName
-            )
-        )
     }
 
     func auditAction(for installResult: ModInstallResult) -> AuditLogAction {
@@ -382,18 +274,6 @@ extension ModManagerService {
         currentState.mods.filter { mod in
             !previousTokens.contains(mod.enabledFolderName.normalizedFolderToken)
         }
-    }
-
-    func finalAddedModURLs(
-        matching addedTokens: Set<String>,
-        fallbackURLs: [URL],
-        in state: ModManagerState
-    ) -> [URL] {
-        let finalURLs = state.mods
-            .filter { addedTokens.contains($0.enabledFolderName.normalizedFolderToken) }
-            .map(\.url)
-
-        return finalURLs.isEmpty ? fallbackURLs : finalURLs
     }
 }
 

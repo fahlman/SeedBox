@@ -7,8 +7,8 @@ extension ModManagerService {
     /// missing for a while.
     func saveModChangesToSelectedModSet(
         since previousState: ModManagerState,
-        in state: ModManagerState,
-        recordingSuccess successMessage: String? = nil
+        after changeMessage: String,
+        in state: ModManagerState
     ) -> ModManagerState {
         var nextState = state
         guard let selectedSet = nextState.modSetSelection.selectedSet else {
@@ -34,7 +34,10 @@ extension ModManagerService {
                 install: install(for: nextState)
             )
             nextState.appliedModSetID = selectedSet.id
-            record(successMessage ?? AppStrings.Status.updatedModSet(selectedSet.name), in: &nextState)
+            record(
+                AppStrings.Status.updatedModSet(after: changeMessage, setName: selectedSet.name),
+                in: &nextState
+            )
             return refreshedState(from: nextState)
         } catch {
             recordFailure(AppStrings.Status.couldNotSaveModSet(error.localizedDescription), in: &nextState)
