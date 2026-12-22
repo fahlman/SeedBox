@@ -665,6 +665,8 @@ enum AppStrings {
 
         static let bisectionCancelled = String(localized: "Problem search cancelled. Your mods were restored.")
 
+        static let bisectionFolderUnreachable = String(localized: "The problem search ended because Seed Box can't reach the Mods folder it was using. Some mods in that folder may still be disabled. To put them back, choose that folder again and apply your Mod Set.")
+
         static func bisectionProgress(step: Int, suspectCount: Int) -> String {
             String(localized: "Problem search step \(step): \(suspectCount) mods still suspected.")
         }

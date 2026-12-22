@@ -66,6 +66,71 @@
         }
       }
     },
+    "The problem search ended because Seed Box can't reach the Mods folder it was using. Some mods in that folder may still be disabled. To put them back, choose that folder again and apply your Mod Set." : {
+      "comment" : "Shown when another Mods folder is chosen during a problem search and the first one, for example on a disk that was unplugged, can't be reached.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Die Problemsuche wurde beendet, weil Seed Box den verwendeten Mods-Ordner nicht erreichen kann. Einige Mods in jenem Ordner sind möglicherweise noch deaktiviert. Wähle den Ordner wieder aus und wende dein Mod-Set an, um sie wiederherzustellen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "The problem search ended because Seed Box can't reach the Mods folder it was using. Some mods in that folder may still be disabled. To put them back, choose that folder again and apply your Mod Set."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La búsqueda de problemas terminó porque Seed Box no puede acceder a la carpeta Mods que estaba usando. Es posible que algunos mods de esa carpeta sigan desactivados. Para restaurarlos, vuelve a elegir esa carpeta y aplica tu conjunto de mods."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La recherche de problème s’est arrêtée, car Seed Box ne peut pas accéder au dossier Mods utilisé. Certains mods de ce dossier sont peut-être encore désactivés. Pour les rétablir, choisissez à nouveau ce dossier et appliquez votre ensemble de mods."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "La ricerca del problema è terminata perché Seed Box non può raggiungere la cartella Mods che stava usando. Alcune mod in quella cartella potrebbero essere ancora disattivate. Per ripristinarle, scegli di nuovo quella cartella e applica il tuo set di mod."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seed Boxが使用していたModsフォルダにアクセスできないため、問題の検索を終了しました。そのフォルダの一部のMODは無効のままになっている可能性があります。元に戻すには、そのフォルダをもう一度選択し、Modセットを適用してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seed Box가 사용하던 Mods 폴더에 접근할 수 없어 문제 검색이 종료되었습니다. 그 폴더의 일부 모드가 아직 비활성화되어 있을 수 있습니다. 되돌리려면 그 폴더를 다시 선택하고 모드 세트를 적용하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Het probleemonderzoek is beëindigd omdat Seed Box de gebruikte Mods-map niet kan bereiken. Sommige mods in die map zijn mogelijk nog uitgeschakeld. Kies die map opnieuw en pas je modset toe om ze te herstellen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A busca de problema terminou porque o Seed Box não consegue acessar a pasta Mods que estava usando. Alguns mods dessa pasta podem ainda estar desativados. Para restaurá-los, escolha essa pasta novamente e aplique seu conjunto de mods."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "问题搜索已结束，因为 Seed Box 无法访问之前使用的 Mods 文件夹。该文件夹中的部分模组可能仍处于停用状态。若要恢复，请重新选择该文件夹并应用你的 Mod 套装。"
+          }
+        }
+      }
+    },
     "This folder was left over when adding mods, and Seed Box couldn't delete it. To delete it in Finder, press Shift-Command-Period to show hidden files." : {
       "comment" : "Shown in Problems for a working folder in Mods that Seed Box made while adding mods and couldn't delete afterwards. Finder is the macOS app. The folder is hidden there until the person presses the three keys, written as symbols in the translations.",
       "localizations" : {

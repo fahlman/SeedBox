@@ -15,6 +15,8 @@ struct ModBisectionSession: Codable, Equatable, Sendable {
     /// The suspects enabled in the current test configuration.
     var testingTokens: [String]
     var step: Int
+    /// The Mods folder the search turned mods on and off in.
+    var folderIdentity: SourceFileIdentity?
 
     var estimatedTotalSteps: Int {
         max(1, Int(ceil(log2(Double(max(1, candidateTokens.count))))) + step)

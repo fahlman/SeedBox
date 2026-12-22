@@ -29,7 +29,7 @@ extension ModManagerService {
             try ModLibrary.checkEveryModCanBeTurnedOff(nextState.mods)
             let enabledTokens = prepareTest(in: &session, mods: nextState.mods)
             guard Set(session.testingTokens) != Set(session.candidateTokens) else {
-                recordBisectionFinding(
+                showBisectionEnd(
                     AppStrings.Status.bisectionNarrowedToGroup(
                         modNames(for: session.candidateTokens, in: nextState)
                     ),
@@ -78,7 +78,7 @@ extension ModManagerService {
                 guard Set(narrowedSession.testingTokens) != Set(narrowedSession.candidateTokens) else {
                     return finishBisection(
                         session,
-                        finding: AppStrings.Status.bisectionNarrowedToGroup(
+                        notice: AppStrings.Status.bisectionNarrowedToGroup(
                             modNames(for: narrowedSession.candidateTokens, in: nextState)
                         ),
                         disabledTokens: [],
@@ -104,7 +104,7 @@ extension ModManagerService {
             case .identified(let identifiedToken):
                 return finishBisection(
                     session,
-                    finding: AppStrings.Status.bisectionIdentified(
+                    notice: AppStrings.Status.bisectionIdentified(
                         modNames(for: [identifiedToken], in: nextState)
                     ),
                     disabledTokens: [identifiedToken],
@@ -113,7 +113,7 @@ extension ModManagerService {
             case .narrowedTo(let tokens):
                 return finishBisection(
                     session,
-                    finding: AppStrings.Status.bisectionNarrowedToGroup(
+                    notice: AppStrings.Status.bisectionNarrowedToGroup(
                         modNames(for: tokens, in: nextState)
                     ),
                     disabledTokens: [],
@@ -122,7 +122,7 @@ extension ModManagerService {
             case .cleared:
                 return finishBisection(
                     session,
-                    finding: AppStrings.Status.bisectionCleared,
+                    notice: AppStrings.Status.bisectionCleared,
                     disabledTokens: [],
                     in: nextState
                 )
@@ -147,44 +147,139 @@ extension ModManagerService {
 
         return finishBisection(
             session,
-            finding: nil,
+            notice: nil,
             disabledTokens: [],
             in: nextState
         )
     }
 
-    /// Restores the original enabled states (minus any tokens that should
-    /// stay disabled, such as an identified culprit) and ends the session. If
-    /// that fails, the session stays, because it holds the only record of the
-    /// original states and the person can try again. `finding` is what the
-    /// search learned, or nil when the person cancelled it.
-    private func finishBisection(
-        _ session: ModBisectionSession,
-        finding: String?,
-        disabledTokens: [String],
-        in state: ModManagerState
-    ) -> ModManagerState {
-        var nextState = state
+    /// The search as it goes on in a copy of the folder it started in, or nil if
+    /// the folder isn't one. The mods there are as the last test left them.
+    func bisectionSession(continuingInCopyAt folderURL: URL, in state: ModManagerState) -> ModBisectionSession? {
+        guard var session = state.bisectionSession,
+              session.folderIdentity?.matchesFile(at: folderURL) != true,
+              holdsMods(asLeftBy: session, at: folderURL)
+        else {
+            return nil
+        }
+        session.folderIdentity = SourceFileIdentity(url: folderURL)
+        return session
+    }
+
+    /// Puts the mods back before another Mods folder is chosen, because the
+    /// search's record is about the mods in the folder it started in. Ends the
+    /// search, unless it goes on in the new folder or that is the same folder,
+    /// at its old place or a new one.
+    ///
+    /// Returns whether the new folder can be used.
+    func endBisection(
+        beforeChoosing folderURL: URL,
+        continuesInCopy: Bool,
+        in state: inout ModManagerState
+    ) -> Bool {
+        guard let session = state.bisectionSession else {
+            return true
+        }
+
+        let currentURL = install(for: state).modDirectoryURL
+        var accessState = state
+        let currentFolder = withFolderAccess(state: &accessState) {
+            SourceFileIdentity(url: currentURL.resolvingSymlinksInPath())
+        } ?? nil
+        guard session.folderIdentity?.matchesFile(at: folderURL) != true,
+              currentFolder?.matchesFile(at: folderURL) != true
+        else {
+            return true
+        }
+
+        if continuesInCopy {
+            return currentFolder == nil || putModsBack(after: session, in: &state)
+        }
+        guard currentFolder == nil else {
+            state = finishBisection(
+                session,
+                notice: AppStrings.Status.bisectionCancelled,
+                disabledTokens: [],
+                in: state
+            )
+            return state.bisectionSession == nil
+        }
+
+        state.bisectionSession = nil
+        showBisectionEnd(AppStrings.Status.bisectionFolderUnreachable, in: &state)
+        auditBisection(
+            summary: state.activityMessage,
+            details: [
+                "event": "folder_unreachable",
+                "enabled_before": session.originalEnabledTokens.joined(separator: "\n")
+            ],
+            in: &state
+        )
+        return true
+    }
+
+    /// Whether a folder holds every mod of the search, on and off as the current
+    /// test has them. Then it is a copy of the folder the search started in.
+    private func holdsMods(asLeftBy session: ModBisectionSession, at folderURL: URL) -> Bool {
+        let folder = folders.install(modsDirectoryPath: folderURL.path)
+        guard let mods = try? ModLibrary.scan(install: folder) else {
+            return false
+        }
+
+        let sessionTokens = Set(session.originalEnabledTokens + session.originalDisabledTokens)
+        let sessionMods = mods.filter { sessionTokens.contains($0.enabledFolderName.normalizedFolderToken) }
+        var testedSession = session
+        let enabledTokens = prepareTest(in: &testedSession, mods: mods)
+        return Set(sessionMods.map(\.enabledFolderName.normalizedFolderToken)) == sessionTokens
+            && sessionMods.allSatisfy {
+                $0.isEnabled == enabledTokens.contains($0.enabledFolderName.normalizedFolderToken)
+            }
+    }
+
+    /// Restores the original enabled states (minus any tokens that should stay
+    /// disabled, such as an identified culprit). The session is then no longer
+    /// needed. If this fails it stays, because it holds the only record of the
+    /// original states and the person can try again.
+    private func putModsBack(
+        after session: ModBisectionSession,
+        except disabledTokens: [String] = [],
+        in state: inout ModManagerState
+    ) -> Bool {
         // Without the mods, none would be turned back on, and the search would
         // still end.
-        guard guardCanManageMods(in: &nextState) else {
-            return commit(nextState)
+        guard guardCanManageMods(in: &state) else {
+            return false
         }
         let restoredTokens = Set(session.originalEnabledTokens).subtracting(disabledTokens)
 
         do {
-            try applyEnabledTokens(restoredTokens, movingOnTo: nil, of: session, in: &nextState)
+            try applyEnabledTokens(restoredTokens, movingOnTo: nil, of: session, in: &state)
+            return true
         } catch {
             AppLog.bisection.error("Bisection step failed: \(error)")
             recordFailure(
                 AppStrings.Status.couldNotUpdateBisection(error.localizedDescription),
-                in: &nextState
+                in: &state
             )
+            return false
+        }
+    }
+
+    /// Puts the mods back and ends the session. `notice` is what the person is
+    /// shown about how it ended, or nil when they cancelled it themselves.
+    private func finishBisection(
+        _ session: ModBisectionSession,
+        notice: String?,
+        disabledTokens: [String],
+        in state: ModManagerState
+    ) -> ModManagerState {
+        var nextState = state
+        guard putModsBack(after: session, except: disabledTokens, in: &nextState) else {
             return commit(nextState)
         }
 
-        if let finding {
-            recordBisectionFinding(finding, in: &nextState)
+        if let notice {
+            showBisectionEnd(notice, in: &nextState)
         } else {
             record(AppStrings.Status.bisectionCancelled, in: &nextState)
         }
@@ -199,13 +294,13 @@ extension ModManagerService {
         return commit(nextState)
     }
 
-    /// The search window closes when the search ends, so the finding is shown on
-    /// its own.
-    private func recordBisectionFinding(_ finding: String, in state: inout ModManagerState) {
-        record(finding, in: &state)
+    /// The search window closes when the search ends, so how it ended is shown
+    /// on its own.
+    private func showBisectionEnd(_ message: String, in state: inout ModManagerState) {
+        record(message, in: &state)
         state.pendingActionNotice = ActionNotice(
             title: AppStrings.Bisection.title,
-            detail: finding
+            detail: message
         )
     }
 
@@ -253,7 +348,7 @@ extension ModManagerService {
         let mods = state.mods
         let currentInstall = install(for: state)
         let sessionTokens = Set(session.originalEnabledTokens + session.originalDisabledTokens)
-        try performWithFolderAccess(state: &state) {
+        let folderIdentity = try performWithFolderAccess(state: &state) {
             _ = try ModLibrary.applyEnabledStates(
                 to: mods,
                 install: currentInstall,
@@ -264,8 +359,10 @@ extension ModManagerService {
                         : mod.isEnabled
                 }
             )
+            return SourceFileIdentity(url: currentInstall.modDirectoryURL.resolvingSymlinksInPath())
         }
         state.bisectionSession = nextSession
+        state.bisectionSession?.folderIdentity = folderIdentity
         stateStore.save(state)
         state = refreshedState(from: state)
     }
