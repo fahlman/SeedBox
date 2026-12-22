@@ -18,6 +18,7 @@ struct BisectionSheet: View {
             Text(AppStrings.Bisection.title)
                 .font(.title3)
                 .fontWeight(.semibold)
+                .accessibilityAddTraits(.isHeader)
 
             Text(presentation.stepSummary)
             .fontWeight(.medium)
@@ -33,6 +34,7 @@ struct BisectionSheet: View {
             VStack(alignment: .leading, spacing: 10) {
                 Label(AppStrings.Bisection.currentTest, systemImage: "slider.horizontal.3")
                     .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {

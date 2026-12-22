@@ -31,6 +31,7 @@ struct ProblemsSheet: View {
             Text(AppStrings.Problems.title)
                 .font(.title3)
                 .fontWeight(.semibold)
+                .accessibilityAddTraits(.isHeader)
 
             List {
                 if !hasProblems {

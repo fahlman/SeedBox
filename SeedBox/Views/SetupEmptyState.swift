@@ -11,6 +11,7 @@ struct SetupEmptyState: View {
             Image(systemName: "folder.badge.questionmark")
                 .font(.system(size: 42))
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
 
             Text(setupTitle)
                 .font(.title3.weight(.semibold))

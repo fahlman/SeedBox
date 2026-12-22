@@ -12,6 +12,7 @@ struct SourceCleanupOfferSheet: View {
             Text(title)
                 .font(.title3)
                 .fontWeight(.semibold)
+                .accessibilityAddTraits(.isHeader)
 
             Text(message)
                 .foregroundStyle(.secondary)
@@ -33,6 +34,7 @@ struct SourceCleanupOfferSheet: View {
                     Button(AppStrings.SourceCleanup.keepFiles, role: .cancel) {
                         keepFiles()
                     }
+                    .keyboardShortcut(.cancelAction)
 
                     // Return does nothing here: it adds the mods in the sheet
                     // before this one, and a second press would come here.

@@ -8,10 +8,6 @@ struct ModTableRow: Identifiable {
         mod.id
     }
 
-    var enabledText: String {
-        mod.stateText
-    }
-
     var enabledSortText: String {
         mod.isEnabled ? "0 Enabled" : "1 Disabled"
     }

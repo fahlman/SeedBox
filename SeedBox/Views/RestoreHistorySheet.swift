@@ -80,6 +80,7 @@ struct RestoreHistorySheet: View {
             Text(AppStrings.RestoreHistory.title)
                 .font(.title3)
                 .fontWeight(.semibold)
+                .accessibilityAddTraits(.isHeader)
 
             Text(AppStrings.RestoreHistory.summary(
                 count: archiveSummary.archivedModCount,
@@ -156,6 +157,7 @@ struct RestoreHistorySheet: View {
                 HStack {
                     Text(AppStrings.RestoreHistory.comparisonHeading)
                         .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
 
                     Spacer()
 

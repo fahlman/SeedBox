@@ -9,6 +9,7 @@ struct ActivitySheet: View {
             Text(AppStrings.Activity.title)
                 .font(.title3)
                 .fontWeight(.semibold)
+                .accessibilityAddTraits(.isHeader)
 
             if let error = auditTrail.lastErrorMessage {
                 Label(error, systemImage: "exclamationmark.triangle")

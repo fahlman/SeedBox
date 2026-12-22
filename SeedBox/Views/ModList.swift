@@ -37,7 +37,7 @@ struct ModList: View {
                 if showsStateColumn {
                     TableColumn(AppStrings.Table.state, value: \.enabledSortText) { row in
                         HStack(spacing: 6) {
-                            Toggle(row.enabledText, isOn: Binding(
+                            Toggle(row.mod.displayName, isOn: Binding(
                                 get: { row.mod.isEnabled },
                                 set: { enabled in
                                     requestSetModEnabled(row.mod, enabled)

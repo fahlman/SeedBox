@@ -82,6 +82,7 @@ struct HelpView: View {
                 VStack(alignment: .leading, spacing: 8) {
                     Text(AppStrings.Help.supportTitle)
                         .font(.headline)
+                        .accessibilityAddTraits(.isHeader)
                     Text(AppStrings.Help.supportBody)
                         .foregroundStyle(.secondary)
                     Link(AppStrings.Help.openIssues, destination: Self.issuesURL)
@@ -105,6 +106,7 @@ struct HelpView: View {
             VStack(alignment: .leading, spacing: 6) {
                 Text(topic.title)
                     .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
                 Text(topic.body)
                     .foregroundStyle(.secondary)
                     .fixedSize(horizontal: false, vertical: true)

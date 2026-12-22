@@ -120,6 +120,7 @@ struct ModSetNameSheet: View {
         VStack(alignment: .leading, spacing: 16) {
             Text(mode.title)
                 .font(.headline)
+                .accessibilityAddTraits(.isHeader)
 
             TextField("Name", text: $name)
                 .focused($isNameFocused)

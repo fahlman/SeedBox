@@ -10,6 +10,7 @@ struct ModImportPreviewSheet: View {
             Text(AppStrings.ImportPreview.title)
                 .font(.title3)
                 .fontWeight(.semibold)
+                .accessibilityAddTraits(.isHeader)
 
             Text(AppStrings.ImportPreview.summary(
                 itemCount: preview.items.count,
@@ -68,6 +69,7 @@ struct ModImportPreviewSheet: View {
                 Button(AppStrings.ImportPreview.cancel, role: .cancel) {
                     cancel()
                 }
+                .keyboardShortcut(.cancelAction)
 
                 Button(AppStrings.ImportPreview.installAction) {
                     install()

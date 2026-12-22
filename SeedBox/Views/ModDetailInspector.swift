@@ -59,6 +59,7 @@ struct ModDetailInspector: View {
                 .font(.title3)
                 .fontWeight(.semibold)
                 .lineLimit(2)
+                .accessibilityAddTraits(.isHeader)
 
             Text(mod.versionText)
                 .foregroundStyle(.secondary)
@@ -249,6 +250,7 @@ struct ModDetailInspector: View {
         VStack(alignment: .leading, spacing: 8) {
             Text(title)
                 .font(.headline)
+                .accessibilityAddTraits(.isHeader)
 
             VStack(alignment: .leading, spacing: 8) {
                 content()
@@ -269,6 +271,7 @@ struct ModDetailInspector: View {
                 }
             }
             .font(.callout)
+            .accessibilityElement(children: .combine)
         }
     }
 

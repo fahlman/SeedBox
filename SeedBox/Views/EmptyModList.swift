@@ -10,6 +10,7 @@ struct EmptyModList: View {
             Image(systemName: "shippingbox")
                 .font(.system(size: 38))
                 .foregroundStyle(.secondary)
+                .accessibilityHidden(true)
 
             Text(AppStrings.EmptyState.noMods(in: modFolderName))
                 .font(.title3.weight(.semibold))

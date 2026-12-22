@@ -9,6 +9,7 @@ struct ModSetComparisonSheet: View {
             Text(AppStrings.ModSetComparison.title(comparison.modSet.name))
                 .font(.title3)
                 .fontWeight(.semibold)
+                .accessibilityAddTraits(.isHeader)
 
             Text(AppStrings.ModSetComparison.summary(
                 enableCount: comparison.enableCount,
