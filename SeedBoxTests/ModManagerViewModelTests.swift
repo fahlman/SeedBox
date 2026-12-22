@@ -273,7 +273,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
             viewModel.state.mods.first { $0.displayName == "Console Commands" }
         )
         await viewModel.setMod(consoleCommands, enabled: false)
-        await viewModel.addMods(from: [newModSourceURL])
+        await addMods(from: [newModSourceURL], to: viewModel)
 
         XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, favoritesSetID)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
@@ -328,7 +328,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         let sourceURL = try makeModPackage(name: "New Mod", in: downloadsURL)
 
         let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
-        await viewModel.addMods(from: [sourceURL])
+        await addMods(from: [sourceURL], to: viewModel)
 
         let offer = try XCTUnwrap(viewModel.state.pendingSourceCleanupOffer)
         XCTAssertEqual(offer.sourceURLs.map(\.path), [sourceURL.path])
@@ -350,7 +350,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         let sourceURL = try makeModPackage(name: "New Mod", in: downloadsURL)
         let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
-        await viewModel.addMods(from: [sourceURL])
+        await addMods(from: [sourceURL], to: viewModel)
         let offer = try XCTUnwrap(viewModel.state.pendingSourceCleanupOffer)
 
         try FileManager.default.removeItem(at: sourceURL)
@@ -377,7 +377,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         let sourceURL = try makeModPackage(name: "New Mod", in: downloadsURL)
 
         let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
-        await viewModel.addMods(from: [sourceURL])
+        await addMods(from: [sourceURL], to: viewModel)
 
         let offer = try XCTUnwrap(viewModel.state.pendingSourceCleanupOffer)
         await viewModel.keepSourceFiles(for: offer, remembersChoice: true)
@@ -404,7 +404,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         let sourceURL = try makeModPackage(name: "New Mod", in: downloadsURL)
 
         let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
-        await viewModel.addMods(from: [sourceURL])
+        await addMods(from: [sourceURL], to: viewModel)
 
         XCTAssertNil(viewModel.state.pendingSourceCleanupOffer)
         XCTAssertTrue(
@@ -425,7 +425,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         let sourceURL = try makeModPackage(name: "New Mod", in: downloadsURL)
 
         let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
-        await viewModel.addMods(from: [sourceURL])
+        await addMods(from: [sourceURL], to: viewModel)
 
         XCTAssertNil(viewModel.state.pendingSourceCleanupOffer)
         XCTAssertFalse(FileManager.default.fileExists(atPath: sourceURL.path))
@@ -477,11 +477,44 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         }
         let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
 
-        await viewModel.addMods(from: [folderURL])
+        await addMods(from: [folderURL], to: viewModel)
 
         XCTAssertEqual(viewModel.state.mods.map(\.displayName), ["First Mod"])
         XCTAssertNil(viewModel.state.pendingSourceCleanupOffer)
         XCTAssertTrue(FileManager.default.fileExists(atPath: folderURL.path))
+    }
+
+    /// The Mods folder can change while the preview is open.
+    func testAModLeftOutAfterThePreviewIsReported() async throws {
+        let install = try makeInstall()
+        let downloadsURL = try makeDownloadsDirectory()
+        let defaults = try makeIsolatedUserDefaults()
+        let alphaURL = try makeModPackage(name: "Alpha", in: downloadsURL)
+        // With no ID, only its folder name tells which mod this is.
+        let bravoURL = try makeModPackage(name: "Bravo", in: downloadsURL, uniqueID: "")
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        guard case .success(let session) = await viewModel.prepareImportPreview(
+            from: [alphaURL, bravoURL]
+        ) else {
+            return XCTFail("Expected an import preview.")
+        }
+
+        // Both files now match this one mod: Alpha by ID, Bravo by folder name.
+        try makeInstalledMod(name: "Alpha", in: install, folderName: "Bravo", version: "1.0.0")
+        await viewModel.refresh()
+        await viewModel.addPreviewedMods(session)
+
+        XCTAssertEqual(
+            viewModel.state.statusLineMessage,
+            "Updated 1 mod folder. Skipped 1 duplicated selected mod."
+        )
+        XCTAssertEqual(viewModel.state.mods.map(\.displayName), ["Alpha"])
+        XCTAssertEqual(viewModel.state.pendingSourceCleanupOffer?.sourceURLs, [alphaURL])
+        let entry = try XCTUnwrap(
+            viewModel.state.auditTrail.recentEntries.last { $0.action == .modsUpdated }
+        )
+        XCTAssertEqual(entry.details["skipped_count"], "1")
+        XCTAssertEqual(entry.details["skipped_mods"], "Bravo: duplicate_in_selection")
     }
 
     func testAFolderThatHoldsMoreThanModsStaysInPlace() async throws {
@@ -504,7 +537,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         try Data("photo".utf8).write(to: photoURL)
         let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
 
-        await viewModel.addMods(from: [modsOnlyURL, mixedURL])
+        await addMods(from: [modsOnlyURL, mixedURL], to: viewModel)
 
         XCTAssertEqual(
             Set(viewModel.state.mods.map(\.displayName)),
@@ -525,7 +558,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
         await viewModel.selectModSet(id: ModSetStore.noneSetID)
-        await viewModel.addMods(from: [newModSourceURL])
+        await addMods(from: [newModSourceURL], to: viewModel)
 
         XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, ModSetStore.noneSetID)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
@@ -564,7 +597,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
         await viewModel.selectModSet(id: ModSetStore.defaultSetID)
-        await viewModel.addMods(from: [newModSourceURL])
+        await addMods(from: [newModSourceURL], to: viewModel)
 
         XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, ModSetStore.defaultSetID)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
@@ -592,7 +625,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         XCTAssertEqual(defaultSet.disabledFolderNames, ["NewMod"])
     }
 
-    func testAddingAlreadyInstalledModReportsSkippedInstall() async throws {
+    func testAddingTheSameVersionReinstallsItAndArchivesThePreviousCopy() async throws {
         let install = try makeInstall()
         let downloadsURL = try makeDownloadsDirectory()
         let defaults = try makeIsolatedUserDefaults()
@@ -611,17 +644,23 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         )
 
         let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
-        await viewModel.addMods(from: [sourceURL])
+        await addMods(from: [sourceURL], to: viewModel)
 
-        XCTAssertEqual(viewModel.state.statusLineMessage, "Content Patcher is already installed.")
-        XCTAssertNil(viewModel.state.pendingSourceCleanupOffer)
+        XCTAssertEqual(
+            viewModel.state.statusLineMessage,
+            "Reinstalled Content Patcher 1.2.0. Archived previous copy."
+        )
+        XCTAssertEqual(
+            viewModel.state.pendingSourceCleanupOffer?.sourceURLs.map(\.path),
+            [sourceURL.path]
+        )
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Content Patcher": true
         ])
-        let skippedEntry = try XCTUnwrap(viewModel.state.auditTrail.recentEntries.last)
-        XCTAssertEqual(skippedEntry.action, .modsInstallSkipped)
-        XCTAssertEqual(skippedEntry.details["skipped_count"], "1")
-        XCTAssertEqual(skippedEntry.details["skipped_mods"], "Content Patcher: already_installed")
+        XCTAssertEqual(viewModel.state.archiveSummary.archivedModCount, 1)
+        let updatedEntry = try XCTUnwrap(viewModel.state.auditTrail.recentEntries.last)
+        XCTAssertEqual(updatedEntry.action, .modsUpdated)
+        XCTAssertEqual(updatedEntry.details["updated_count"], "1")
     }
 
     func testAddingNewerInstalledModUpdatesAndArchivesPreviousCopy() async throws {
@@ -643,7 +682,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         )
 
         let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
-        await viewModel.addMods(from: [sourceURL])
+        await addMods(from: [sourceURL], to: viewModel)
 
         let updatedMod = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "Content Patcher" })
         XCTAssertEqual(updatedMod.versionText, "1.10.0")
@@ -1115,7 +1154,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
             id: viewModel.state.selectedModSetID,
             to: ModSetDetails(name: "Keepers")
         )
-        await viewModel.addMods(from: [newModSourceURL])
+        await addMods(from: [newModSourceURL], to: viewModel)
 
         let newMod = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "New Mod" })
         await viewModel.setMod(newMod, enabled: false)

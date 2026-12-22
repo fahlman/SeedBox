@@ -207,6 +207,36 @@ class SeedBoxTestCase: XCTestCase {
         return modURL
     }
 
+    /// Adds mods the way the app does: it previews the selection, then installs
+    /// what the preview offers.
+    @discardableResult
+    func addMods(
+        from sourceURLs: [URL],
+        into install: StardewInstall
+    ) throws -> ModInstallResult {
+        let preview = try ModLibrary.previewImport(from: sourceURLs, into: install)
+        defer {
+            ModLibrary.discardImportPreview(preview)
+        }
+        return try ModLibrary.installPreview(preview, into: install)
+    }
+
+    /// Adds mods through the view model's preview, as the app's Add button does.
+    @MainActor
+    func addMods(
+        from sourceURLs: [URL],
+        to viewModel: ModManagerViewModel,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) async {
+        switch await viewModel.prepareImportPreview(from: sourceURLs) {
+        case .success(let session):
+            await viewModel.addPreviewedMods(session)
+        case .failure(let outcome):
+            XCTFail("Expected an import preview, got \(outcome).", file: file, line: line)
+        }
+    }
+
     func makeDownloadsDirectory() throws -> URL {
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads", isDirectory: true)
         try FileManager.default.createDirectory(at: downloadsURL, withIntermediateDirectories: true)

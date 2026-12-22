@@ -20,7 +20,7 @@ struct ClassifiedInstallCandidate {
     var resolution: Resolution
 }
 
-/// The single decision tree shared by `installMods` and `previewImport`, so a
+/// The single decision tree shared by a preview and its install, so a
 /// preview always describes exactly what an install would do.
 struct ModInstallClassifier {
     private let modDirectoryURL: URL

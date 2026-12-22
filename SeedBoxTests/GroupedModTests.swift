@@ -15,7 +15,7 @@ final class GroupedModTests: SeedBoxTestCase {
             version: "2.0.0"
         )
 
-        let result = try ModLibrary.installMods(from: [downloadURL], into: install)
+        let result = try addMods(from: [downloadURL], into: install)
 
         XCTAssertTrue(result.installed.isEmpty)
         XCTAssertTrue(result.skipped.isEmpty)
@@ -40,7 +40,7 @@ final class GroupedModTests: SeedBoxTestCase {
         try makeModPackage(name: "Apples", in: downloadURL, version: "2.0.0")
         try makeModPackage(name: "Pears", in: downloadURL, version: "2.0.0")
 
-        let result = try ModLibrary.installMods(from: [downloadURL], into: install)
+        let result = try addMods(from: [downloadURL], into: install)
 
         XCTAssertTrue(result.installed.isEmpty)
         XCTAssertEqual(result.updated.count, 2)
@@ -53,13 +53,11 @@ final class GroupedModTests: SeedBoxTestCase {
         let install = try makeInstall()
         let group = try makeGroup(in: install)
 
-        let result = try ModLibrary.installMods(
-            from: [group.pears],
-            into: install,
-            replacementPolicy: .replaceExisting
-        )
+        let preview = try ModLibrary.previewImport(from: [group.pears], into: install)
+        XCTAssertEqual(preview.items.map(\.action), [.alreadyInstalled])
+        let result = try ModLibrary.installPreview(preview, into: install)
 
-        XCTAssertEqual(result.skipped.map(\.reason), [.alreadyInstalled])
+        XCTAssertTrue(result.installed.isEmpty)
         XCTAssertTrue(result.updated.isEmpty)
         XCTAssertEqual(try folderNames(in: group.url), ["Apples", "Pears"])
     }
@@ -69,11 +67,7 @@ final class GroupedModTests: SeedBoxTestCase {
         let group = try makeGroup(in: install)
         let downloadURL = try makeModPackage(name: "Fruit", in: makeDownloadsDirectory())
 
-        let result = try ModLibrary.installMods(
-            from: [downloadURL],
-            into: install,
-            replacementPolicy: .replaceExisting
-        )
+        let result = try addMods(from: [downloadURL], into: install)
 
         XCTAssertEqual(result.installedURLs.map(\.lastPathComponent), ["Fruit 2"])
         XCTAssertTrue(result.skipped.isEmpty)
@@ -89,7 +83,7 @@ final class GroupedModTests: SeedBoxTestCase {
             in: makeDownloadsDirectory(),
             version: "2.0.0"
         )
-        _ = try ModLibrary.installMods(from: [downloadURL], into: install)
+        _ = try addMods(from: [downloadURL], into: install)
         let archivedMods = try ModArchive.archivedMods(in: install.archivedModsDirectoryURL)
         XCTAssertEqual(archivedMods.map(\.displayName), ["Pears"])
 

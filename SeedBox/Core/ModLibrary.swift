@@ -250,26 +250,6 @@ enum ModLibrary {
         return destinationURL
     }
 
-    static func installMods(
-        from sourceURLs: [URL],
-        into install: StardewInstall,
-        enabled: Bool = true,
-        replacementPolicy: ModInstallReplacementPolicy = .newerOnly,
-        archiveDirectory: URL? = nil,
-        fileManager: FileManager = .default,
-        moveItem: ((URL, URL) throws -> Void)? = nil
-    ) throws -> ModInstallResult {
-        try ModInstallWorkflow.installMods(
-            from: sourceURLs,
-            into: install,
-            enabled: enabled,
-            replacementPolicy: replacementPolicy,
-            archiveDirectory: archiveDirectory,
-            fileManager: fileManager,
-            moveItem: moveItem
-        )
-    }
-
     static func previewImport(
         from sourceURLs: [URL],
         into install: StardewInstall,
@@ -287,14 +267,16 @@ enum ModLibrary {
         into install: StardewInstall,
         enabled: Bool = true,
         archiveDirectory: URL? = nil,
-        fileManager: FileManager = .default
+        fileManager: FileManager = .default,
+        moveItem: ((URL, URL) throws -> Void)? = nil
     ) throws -> ModInstallResult {
         try ModInstallWorkflow.installPreview(
             preview,
             into: install,
             enabled: enabled,
             archiveDirectory: archiveDirectory,
-            fileManager: fileManager
+            fileManager: fileManager,
+            moveItem: moveItem
         )
     }
 

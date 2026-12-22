@@ -5,14 +5,13 @@ enum ModInstallWorkflow {
     private static let installStagingMarkerFileName = ".seedbox-staging"
     private static let maximumPreservedConfigByteCount = 64 * 1_024 * 1_024
 
-    static func installMods(
+    private static func installMods(
         from sourceURLs: [URL],
         into install: StardewInstall,
-        enabled: Bool = true,
-        replacementPolicy: ModInstallReplacementPolicy = .newerOnly,
-        archiveDirectory: URL? = nil,
-        fileManager: FileManager = .default,
-        moveItem: ((URL, URL) throws -> Void)? = nil
+        enabled: Bool,
+        archiveDirectory: URL?,
+        fileManager: FileManager,
+        moveItem: ((URL, URL) throws -> Void)?
     ) throws -> ModInstallResult {
         guard fileManager.directoryExists(at: install.modDirectoryURL) else {
             throw ModLibraryError.modFolderMissing(install.modDirectoryURL)
@@ -77,30 +76,16 @@ enum ModInstallWorkflow {
                         )
                     )
                 case .existingDiffers(let existingMod):
-                    if ModInstallPlanner.shouldReplace(
-                        candidate: candidate,
-                        existingMod: existingMod,
-                        policy: replacementPolicy
-                    ) {
-                        pendingOperations.append(
-                            .update(
+                    pendingOperations.append(
+                        .update(
+                            candidate: candidate,
+                            existingMod: existingMod,
+                            replacementKind: ModInstallPlanner.replacementKind(
                                 candidate: candidate,
-                                existingMod: existingMod,
-                                replacementKind: ModInstallPlanner.replacementKind(
-                                    candidate: candidate,
-                                    existingMod: existingMod
-                                )
+                                existingMod: existingMod
                             )
                         )
-                    } else {
-                        result.skipped.append(
-                            ModInstallPlanner.skippedResult(
-                                for: candidate,
-                                existingMod: existingMod,
-                                reason: .alreadyInstalled
-                            )
-                        )
-                    }
+                    )
                 case .install(let destinationURL):
                     pendingOperations.append(.install(candidate: candidate, destinationURL: destinationURL))
                 }
@@ -383,15 +368,16 @@ enum ModInstallWorkflow {
         into install: StardewInstall,
         enabled: Bool = true,
         archiveDirectory: URL? = nil,
-        fileManager: FileManager = .default
+        fileManager: FileManager = .default,
+        moveItem: ((URL, URL) throws -> Void)? = nil
     ) throws -> ModInstallResult {
         var result = try installMods(
             from: preview.installableItems.map(\.sourceURL),
             into: install,
             enabled: enabled,
-            replacementPolicy: .replaceExisting,
             archiveDirectory: archiveDirectory,
-            fileManager: fileManager
+            fileManager: fileManager,
+            moveItem: moveItem
         )
         // These are the mods' own folders. Report the files the person chose.
         let completedModURLs = Set(result.completedSourceURLs)

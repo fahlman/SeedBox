@@ -558,7 +558,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL)
 
-        let installResult = try ModLibrary.installMods(from: [modURL], into: install)
+        let installResult = try addMods(from: [modURL], into: install)
 
         XCTAssertEqual(installResult.installedURLs.map(\.lastPathComponent), ["ContentPatcher"])
         XCTAssertTrue(
@@ -587,7 +587,7 @@ final class ModLibraryTests: SeedBoxTestCase {
             encoding: .utf8
         )
 
-        let installResult = try ModLibrary.installMods(from: [packageURL], into: install)
+        let installResult = try addMods(from: [packageURL], into: install)
 
         XCTAssertEqual(installResult.installedURLs.map(\.lastPathComponent), ["ActualMod"])
         XCTAssertTrue(
@@ -629,7 +629,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
         try makeZip(from: packageURL, to: zipURL)
 
-        let installResult = try ModLibrary.installMods(from: [zipURL], into: install)
+        let installResult = try addMods(from: [zipURL], into: install)
 
         XCTAssertEqual(installResult.installedURLs.map(\.lastPathComponent), ["ActualMod"])
         XCTAssertTrue(
@@ -671,7 +671,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
         try makeZip(from: packageURL, to: zipURL)
 
-        let installResult = try ModLibrary.installMods(from: [zipURL], into: install)
+        let installResult = try addMods(from: [zipURL], into: install)
 
         XCTAssertEqual(
             Set(installResult.installedURLs.map(\.lastPathComponent)),
@@ -725,7 +725,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         try writeManifest(name: "Root Packed Mod", to: packageURL)
         try makeZip(from: packageURL, to: zipURL)
 
-        let installResult = try ModLibrary.installMods(from: [zipURL], into: install)
+        let installResult = try addMods(from: [zipURL], into: install)
 
         XCTAssertEqual(installResult.installedURLs.map(\.lastPathComponent), ["RootPackedMod"])
         XCTAssertTrue(
@@ -796,13 +796,9 @@ final class ModLibraryTests: SeedBoxTestCase {
         let preview = try ModLibrary.previewImport(from: [sameIDURL, sameFolderURL], into: install)
         XCTAssertEqual(preview.items.map(\.action), [.update, .duplicateInSelection])
 
-        let installResult = try ModLibrary.installMods(
-            from: [sameIDURL, sameFolderURL],
-            into: install,
-            replacementPolicy: .replaceExisting
-        )
+        let installResult = try ModLibrary.installPreview(preview, into: install)
         XCTAssertEqual(installResult.updated.map(\.installedVersion), ["2.0.0"])
-        XCTAssertEqual(installResult.skipped.map(\.reason), [.duplicateInSelection])
+        XCTAssertTrue(installResult.installed.isEmpty)
         XCTAssertEqual(
             try ModLibrary.scan(install: install).map(\.manifest?.uniqueID),
             ["Test.Alpha"]
@@ -914,7 +910,7 @@ final class ModLibraryTests: SeedBoxTestCase {
             uniqueID: "Pathoschild.ContentPatcher"
         )
 
-        let installResult = try ModLibrary.installMods(from: [sourceURL], into: install)
+        let installResult = try addMods(from: [sourceURL], into: install)
 
         XCTAssertTrue(installResult.installed.isEmpty)
         XCTAssertTrue(installResult.skipped.isEmpty)
@@ -968,7 +964,8 @@ final class ModLibraryTests: SeedBoxTestCase {
         let sourceURL = temporaryDirectory.appendingPathComponent("Downloads/Fruit")
         try FileManager.default.createDirectory(at: sourceURL, withIntermediateDirectories: true)
         try writeManifest(name: "Fruit", to: sourceURL, version: "2.0.0", uniqueID: "Test.Fruit")
-        let result = try ModLibrary.installMods(from: [sourceURL], into: install)
+        let preview = try ModLibrary.previewImport(from: [sourceURL], into: install)
+        let result = try ModLibrary.installPreview(preview, into: install)
 
         XCTAssertEqual(result.updated.map(\.previousVersion), ["1.5.0"])
         let versions = Dictionary(
@@ -1071,7 +1068,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
     }
 
-    func testInstallCanReplaceExistingModWhenRequested() throws {
+    func testAddingAnOlderVersionReplacesTheInstalledOne() throws {
         let modsDirectory = try makeModsDirectory()
         let install = makeInstall(modsDirectory: modsDirectory)
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
@@ -1093,11 +1090,7 @@ final class ModLibraryTests: SeedBoxTestCase {
             uniqueID: "Pathoschild.ContentPatcher"
         )
 
-        let installResult = try ModLibrary.installMods(
-            from: [sourceURL],
-            into: install,
-            replacementPolicy: .replaceExisting
-        )
+        let installResult = try addMods(from: [sourceURL], into: install)
 
         let replacement = try XCTUnwrap(installResult.updated.first)
         XCTAssertEqual(replacement.replacementKind, .downgrade)
@@ -1121,21 +1114,17 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
 
         let preview = try ModLibrary.previewImport(from: [existingURL], into: install)
-        let installResult = try ModLibrary.installMods(
-            from: [existingURL],
-            into: install,
-            replacementPolicy: .replaceExisting
-        )
+        let installResult = try ModLibrary.installPreview(preview, into: install)
 
         XCTAssertEqual(preview.items.first?.action, .alreadyInstalled)
         XCTAssertFalse(preview.canInstall)
         XCTAssertTrue(installResult.installed.isEmpty)
         XCTAssertTrue(installResult.updated.isEmpty)
-        XCTAssertEqual(installResult.skipped.first?.reason, .alreadyInstalled)
         XCTAssertEqual(try XCTUnwrap(ModLibrary.scan(install: install).first).versionText, "2.0.0")
+        XCTAssertTrue(try ModArchive.archivedMods(in: install.archivedModsDirectoryURL).isEmpty)
     }
 
-    func testInstallSkipsExistingDisabledCopy() throws {
+    func testAddingAModThatIsOffReplacesItAndLeavesItOff() throws {
         let modsDirectory = try makeModsDirectory()
         let install = makeInstall(modsDirectory: modsDirectory)
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
@@ -1147,16 +1136,17 @@ final class ModLibraryTests: SeedBoxTestCase {
         try writeManifest(name: "Content Patcher", to: sourceURL)
         try writeManifest(name: "Content Patcher", to: existingDisabledURL)
 
-        let installResult = try ModLibrary.installMods(from: [sourceURL], into: install)
+        let installResult = try addMods(from: [sourceURL], into: install)
 
         XCTAssertTrue(installResult.installed.isEmpty)
-        XCTAssertTrue(installResult.updated.isEmpty)
-        XCTAssertEqual(installResult.skipped.count, 1)
-        XCTAssertEqual(installResult.skipped.first?.displayName, "Content Patcher")
-        XCTAssertEqual(installResult.skipped.first?.reason, .alreadyInstalled)
+        XCTAssertEqual(installResult.updated.map(\.replacementKind), [.reinstall])
         assertSameFileURL(
-            try XCTUnwrap(installResult.skipped.first?.existingURL),
+            try XCTUnwrap(installResult.updated.first?.destinationURL),
             existingDisabledURL
+        )
+        XCTAssertEqual(
+            modEnabledStates(in: try ModLibrary.scan(install: install)),
+            ["Content Patcher": false]
         )
         XCTAssertFalse(
             FileManager.default.fileExists(
@@ -1177,13 +1167,14 @@ final class ModLibraryTests: SeedBoxTestCase {
         try writeManifest(name: "Content Patcher", to: enabledSourceURL)
         try writeManifest(name: "Content Patcher", to: disabledSourceURL)
 
-        let installResult = try ModLibrary.installMods(
+        let preview = try ModLibrary.previewImport(
             from: [enabledSourceURL, disabledSourceURL],
             into: install
         )
+        XCTAssertEqual(preview.items.map(\.action), [.install, .duplicateInSelection])
+        let installResult = try ModLibrary.installPreview(preview, into: install)
 
         XCTAssertEqual(installResult.installed.map(\.displayName), ["Content Patcher"])
-        XCTAssertEqual(installResult.skipped.map(\.reason), [.duplicateInSelection])
         XCTAssertTrue(
             FileManager.default.fileExists(
                 atPath: install.modDirectoryURL
@@ -1199,7 +1190,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
     }
 
-    func testInstallSkipsExistingModAndInstallsOtherSelections() throws {
+    func testAddsNewModsAndReplacesInstalledOnesTogether() throws {
         let modsDirectory = try makeModsDirectory()
         let install = makeInstall(modsDirectory: modsDirectory)
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
@@ -1214,14 +1205,11 @@ final class ModLibraryTests: SeedBoxTestCase {
         try writeManifest(name: "Content Patcher", to: conflictingModURL)
         try writeManifest(name: "Content Patcher", to: existingModURL)
 
-        let installResult = try ModLibrary.installMods(
-            from: [newModURL, conflictingModURL],
-            into: install
-        )
+        let installResult = try addMods(from: [newModURL, conflictingModURL], into: install)
 
         XCTAssertEqual(installResult.installed.map(\.displayName), ["New Mod"])
-        XCTAssertEqual(installResult.skipped.map(\.displayName), ["Content Patcher"])
-        XCTAssertEqual(installResult.skipped.map(\.reason), [.alreadyInstalled])
+        XCTAssertEqual(installResult.updated.map(\.displayName), ["Content Patcher"])
+        XCTAssertTrue(installResult.skipped.isEmpty)
         XCTAssertTrue(
             FileManager.default.fileExists(
                 atPath: install.modDirectoryURL
@@ -1947,7 +1935,7 @@ final class ModLibraryTests: SeedBoxTestCase {
                 ModLibrary.discardImportPreview(preview)
             }),
             ("install", { install in
-                let result = try ModLibrary.installMods(from: [zipURL], into: install)
+                let result = try self.addMods(from: [zipURL], into: install)
                 XCTAssertEqual(result.installed.map(\.displayName), ["Example Mod"])
             })
         ]
@@ -2067,7 +2055,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         try FileManager.default.createDirectory(at: newVersionURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: newVersionURL, version: "2.0.0", uniqueID: "Test.Alpha")
 
-        let result = try ModLibrary.installMods(from: [newVersionURL], into: install)
+        let result = try addMods(from: [newVersionURL], into: install)
 
         let updated = try XCTUnwrap(result.updated.first)
         XCTAssertTrue(updated.preservedConfig)
@@ -2109,7 +2097,7 @@ final class ModLibraryTests: SeedBoxTestCase {
             encoding: .utf8
         )
 
-        let result = try ModLibrary.installMods(from: [newVersionURL], into: install)
+        let result = try addMods(from: [newVersionURL], into: install)
 
         XCTAssertEqual(result.updated.first?.preservedConfig, true)
         XCTAssertEqual(
@@ -2143,7 +2131,7 @@ final class ModLibraryTests: SeedBoxTestCase {
             encoding: .utf8
         )
 
-        let result = try ModLibrary.installMods(from: [newVersionURL], into: install)
+        let result = try addMods(from: [newVersionURL], into: install)
 
         let updated = try XCTUnwrap(result.updated.first)
         XCTAssertFalse(updated.preservedConfig)
@@ -2175,7 +2163,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         try FileManager.default.createDirectory(at: newVersionURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: newVersionURL, version: "2.0.0", uniqueID: "Test.Alpha")
 
-        let result = try ModLibrary.installMods(from: [newVersionURL], into: install)
+        let result = try addMods(from: [newVersionURL], into: install)
 
         XCTAssertEqual(result.updated.first?.preservedConfig, false)
         XCTAssertFalse(
@@ -2203,7 +2191,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         try FileManager.default.createDirectory(at: newVersionURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: newVersionURL, version: "2.0.0", uniqueID: "Test.Alpha")
 
-        let result = try ModLibrary.installMods(from: [newVersionURL], into: install)
+        let result = try addMods(from: [newVersionURL], into: install)
 
         let updated = try XCTUnwrap(result.updated.first)
         XCTAssertFalse(updated.preservedConfig)
@@ -2235,7 +2223,7 @@ final class ModLibraryTests: SeedBoxTestCase {
             encoding: .utf8
         )
 
-        let result = try ModLibrary.installMods(from: [newVersionURL], into: install)
+        let result = try addMods(from: [newVersionURL], into: install)
 
         let updated = try XCTUnwrap(result.updated.first)
         XCTAssertTrue(updated.configPreservationFailed)
@@ -2338,6 +2326,8 @@ final class ModLibraryTests: SeedBoxTestCase {
         try FileManager.default.createDirectory(at: sourceURL, withIntermediateDirectories: true)
         try writeManifest(name: "Conflict Mod", to: sourceURL)
 
+        // The file appears after this preview, so the install has to notice it.
+        let earlierPreview = try ModLibrary.previewImport(from: [sourceURL], into: install)
         let conflictingFileURL = install.modDirectoryURL.appendingPathComponent("ConflictMod")
         try "not a folder".write(to: conflictingFileURL, atomically: true, encoding: .utf8)
 
@@ -2347,13 +2337,13 @@ final class ModLibraryTests: SeedBoxTestCase {
             XCTAssertEqual(error as? ModLibraryError, .destinationExists(conflictingFileURL))
         }
         XCTAssertThrowsError(
-            try ModLibrary.installMods(from: [sourceURL], into: install)
+            try ModLibrary.installPreview(earlierPreview, into: install)
         ) { error in
             XCTAssertEqual(error as? ModLibraryError, .destinationExists(conflictingFileURL))
         }
     }
 
-    func testPreviewAndInstallAgreeOnDuplicateOfSkippedInstalledMod() throws {
+    func testPreviewAndInstallAgreeOnTwoCopiesOfAnInstalledMod() throws {
         let modsDirectory = try makeModsDirectory()
         let install = makeInstall(modsDirectory: modsDirectory)
         let installedURL = install.modDirectoryURL.appendingPathComponent("Alpha")
@@ -2373,17 +2363,10 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
         XCTAssertEqual(preview.items.map(\.action), [.downgrade, .duplicateInSelection])
 
-        let installResult = try ModLibrary.installMods(
-            from: [firstCopyURL, secondCopyURL],
-            into: install,
-            replacementPolicy: .newerOnly
-        )
+        let installResult = try ModLibrary.installPreview(preview, into: install)
         XCTAssertTrue(installResult.installed.isEmpty)
-        XCTAssertTrue(installResult.updated.isEmpty)
-        XCTAssertEqual(
-            installResult.skipped.map(\.reason),
-            [.alreadyInstalled, .duplicateInSelection]
-        )
+        XCTAssertEqual(installResult.updated.map(\.replacementKind), [.downgrade])
+        XCTAssertEqual(try ModLibrary.scan(install: install).map(\.versionText), ["1.0.0"])
     }
 
     func testArchiveSidecarPreservesExactDateAndReason() throws {

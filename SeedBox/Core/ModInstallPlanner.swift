@@ -24,24 +24,6 @@ enum ModInstallPlanner {
         return .uniqueID(uniqueID)
     }
 
-    static func shouldReplace(
-        candidate: ModInstallCandidate,
-        existingMod: InstalledModLocation,
-        policy: ModInstallReplacementPolicy
-    ) -> Bool {
-        guard policy == .newerOnly else {
-            return true
-        }
-
-        guard let candidateVersion = candidate.manifest?.version?.trimmedNonEmpty,
-              let existingVersion = existingMod.version
-        else {
-            return false
-        }
-
-        return ModVersionComparator.compare(candidateVersion, to: existingVersion) == .orderedDescending
-    }
-
     static func previewAction(
         candidate: ModInstallCandidate,
         existingMod: InstalledModLocation

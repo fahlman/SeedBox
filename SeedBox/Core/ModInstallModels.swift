@@ -52,11 +52,6 @@ enum ModReplacementKind: Equatable, Sendable {
     case replace
 }
 
-enum ModInstallReplacementPolicy: Equatable, Sendable {
-    case newerOnly
-    case replaceExisting
-}
-
 struct ModInstallResult: Equatable, Sendable {
     var installed: [InstalledModResult] = []
     var updated: [UpdatedModResult] = []

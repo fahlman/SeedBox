@@ -131,20 +131,6 @@ extension ModManagerService {
         commit(createModFolder(from: state))
     }
 
-    func addMods(
-        from selectedURLs: [URL],
-        replacementPolicy: ModInstallReplacementPolicy = .newerOnly
-    ) -> ModManagerState {
-        commit(
-            addMods(
-                from: selectedURLs,
-                sourceCleanupSettings: stateStore.sourceCleanupSettings,
-                replacementPolicy: replacementPolicy,
-                in: state
-            )
-        )
-    }
-
     func addPreviewedMods(_ preview: ModImportPreview) -> ModManagerState {
         commit(
             addPreviewedMods(

@@ -161,13 +161,6 @@ final class ModManagerViewModel {
         }
     }
 
-    func addMods(
-        from selectedURLs: [URL],
-        replacementPolicy: ModInstallReplacementPolicy = .newerOnly
-    ) async {
-        commit(await service.addMods(from: selectedURLs, replacementPolicy: replacementPolicy))
-    }
-
     func addPreviewedMods(_ session: ModImportPreviewSession) async {
         guard let preview = session.takeForInstallation() else {
             return

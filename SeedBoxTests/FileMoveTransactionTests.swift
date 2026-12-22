@@ -530,13 +530,13 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
             version: "2.0.0",
             uniqueID: "Test.Example"
         )
+        let preview = try ModLibrary.previewImport(from: [updateURL], into: install)
         var moveCount = 0
 
         XCTAssertThrowsError(
-            try ModLibrary.installMods(
-                from: [updateURL],
+            try ModLibrary.installPreview(
+                preview,
                 into: install,
-                replacementPolicy: .replaceExisting,
                 moveItem: { sourceURL, destinationURL in
                     moveCount += 1
                     if moveCount == 2 {

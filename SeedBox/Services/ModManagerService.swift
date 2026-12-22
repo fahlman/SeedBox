@@ -176,55 +176,6 @@ actor ModManagerService {
         }
     }
 
-    func addMods(
-        from selectedURLs: [URL],
-        sourceCleanupSettings: SourceCleanupSettings,
-        replacementPolicy: ModInstallReplacementPolicy = .newerOnly,
-        in state: ModManagerState
-    ) -> ModManagerState {
-        var nextState = state
-        nextState.pendingSourceCleanupOffer = nil
-        guard guardCanManageMods(in: &nextState) else {
-            return nextState
-        }
-
-        guard !selectedURLs.isEmpty else {
-            recordFailure(AppStrings.Status.chooseModFoldersOrZipArchives, in: &nextState)
-            return nextState
-        }
-
-        let sourceTokens = selectedURLs.map(SecurityScopedAccessToken.init(url:))
-        defer {
-            sourceTokens.forEach { $0.stop() }
-        }
-
-        do {
-            let currentInstall = install(for: nextState)
-            let addedModsShouldBeEnabled = shouldEnableAddedMods(in: nextState)
-            let installResult = try performWithFolderAccess(state: &nextState) {
-                try ModLibrary.installMods(
-                    from: selectedURLs,
-                    into: currentInstall,
-                    enabled: addedModsShouldBeEnabled,
-                    replacementPolicy: replacementPolicy,
-                    archiveDirectory: currentInstall.archivedModsDirectoryURL
-                )
-            }
-            return reconcileInstallResult(
-                installResult,
-                source: .selectedSources(selectedURLs),
-                shouldEnable: addedModsShouldBeEnabled,
-                sourceCleanupSettings: sourceCleanupSettings,
-                in: nextState
-            )
-        } catch is SecurityScopedFolderAccessError {
-            return nextState
-        } catch {
-            recordFailure(AppStrings.Status.couldNotAddMods(error.localizedDescription), in: &nextState)
-            return nextState
-        }
-    }
-
     func addPreviewedMods(
         _ preview: ModImportPreview,
         sourceCleanupSettings: SourceCleanupSettings,
