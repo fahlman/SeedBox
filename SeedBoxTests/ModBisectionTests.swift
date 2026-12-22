@@ -1,3 +1,4 @@
+import Synchronization
 import XCTest
 @testable import SeedBox
 
@@ -341,6 +342,33 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         ])
     }
 
+    /// The search is the only record of which mods were on, so quitting while
+    /// Seed Box reads the folder again must not lose it.
+    func testTheSearchIsSavedAsSoonAsModsAreTurnedOff() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        for modName in ["Alpha", "Bravo"] {
+            try makeInstalledMod(name: modName, in: install)
+        }
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        let auditLogBefore = try? Data(contentsOf: install.auditLogURL)
+        let firstSave = FirstSavedSearch(
+            turnedOffModURL: install.modDirectoryURL.appendingPathComponent(".Bravo"),
+            auditLogURL: install.auditLogURL
+        )
+        defaults.addObserver(firstSave, forKeyPath: "bisectionSession", options: .new, context: nil)
+        defer {
+            defaults.removeObserver(firstSave, forKeyPath: "bisectionSession")
+        }
+
+        await viewModel.startBisection()
+
+        let moment = try XCTUnwrap(firstSave.moment)
+        XCTAssertTrue(moment.modWasTurnedOff)
+        XCTAssertEqual(moment.auditLog, auditLogBefore, "Only the last step adds an entry.")
+        XCTAssertNotEqual(try? Data(contentsOf: install.auditLogURL), auditLogBefore)
+    }
+
     func testSessionSurvivesRelaunch() async throws {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()
@@ -358,5 +386,42 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         await relaunchedViewModel.refresh()
 
         XCTAssertEqual(relaunchedViewModel.state.bisectionSession, session)
+    }
+}
+
+/// Looks at the disk at the moment a problem search is first saved.
+private final class FirstSavedSearch: NSObject, Sendable {
+    struct Moment: Sendable {
+        let modWasTurnedOff: Bool
+        let auditLog: Data?
+    }
+
+    private let turnedOffModURL: URL
+    private let auditLogURL: URL
+    private let firstMoment = Mutex<Moment?>(nil)
+
+    var moment: Moment? {
+        firstMoment.withLock { $0 }
+    }
+
+    init(turnedOffModURL: URL, auditLogURL: URL) {
+        self.turnedOffModURL = turnedOffModURL
+        self.auditLogURL = auditLogURL
+    }
+
+    override func observeValue(
+        forKeyPath keyPath: String?,
+        of object: Any?,
+        change: [NSKeyValueChangeKey: Any]?,
+        context: UnsafeMutableRawPointer?
+    ) {
+        guard change?[.newKey] is Data else {
+            return
+        }
+        let moment = Moment(
+            modWasTurnedOff: FileManager.default.fileExists(atPath: turnedOffModURL.path),
+            auditLog: try? Data(contentsOf: auditLogURL)
+        )
+        firstMoment.withLock { $0 = $0 ?? moment }
     }
 }
