@@ -38,7 +38,7 @@ SOFTWARE.
 
 - Website: https://sparkle-project.org
 - Source: https://github.com/sparkle-project/Sparkle
-- Version: 2.10.1
+- Version: 2.11.0
 - License: MIT License, with notices for bundled components
 
 ```text
