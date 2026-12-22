@@ -13,7 +13,8 @@ ConcernedApe, SMAPI, Nexus Mods, Steam, GOG or Apple.
    [latest release](https://github.com/fahlman/SeedBox/releases/latest).
 2. Open the ZIP to unpack **Seed Box Mod Manager**, then drag it to your
    Applications folder.
-3. Open Seed Box Mod Manager.
+3. Open it from your Applications folder. Seed Box can't update itself if you
+   open it where it was downloaded.
 4. When Seed Box asks, choose your Stardew Valley `Mods` folder.
 
 You need macOS Sequoia 15.8.3 or newer. You also need Stardew Valley for Mac

@@ -292,13 +292,26 @@ The script writes release artifacts to `dist/`, which is ignored by Git:
 - a `-symbols.zip` next to each of these, with that build's
   [debug symbols](#debug-symbols)
 
-The manifest records the release channel, version, build number, bundle
+With `--skip-notarization`, each name also gets `-check`, as in
+`SeedBox-check-<version>.zip`. Never publish those files.
+
+The manifest records the release channel, version, build number, commit, bundle
 identifier, team ID, ZIP file name, SHA-256 hash, and whether the ZIP was
-notarized. It does not expose local archive, app, or output paths.
+notarized. It does not expose local archive, app, or output paths. After
+`--archive-path` it has no commit, because an archive doesn't say which one it
+was built from, so don't publish from such a run.
 
 Each run uses a new owner-only directory in macOS's per-user temporary
 directory. The script removes that workspace when it exits, including after a
 failed release.
+
+If Apple refuses the app, the script stops and removes the signed app. The
+reasons are in Apple's log. `notarytool` prints the submission's ID, which this
+needs:
+
+```sh
+xcrun notarytool log <submission ID> --keychain-profile seedbox-notary
+```
 
 ## Debug Symbols
 
@@ -317,8 +330,10 @@ they name folders on the Mac that built the app.
 
 The full release flow verifies:
 
-- the archive reports the intended `MARKETING_VERSION` and
-  `CURRENT_PROJECT_VERSION`;
+- the project has no uncommitted changes, and Apple's notary service accepts the
+  Keychain profile, before anything is built;
+- the app has the `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` that
+  `Version.xcconfig` sets;
 - the app is signed by a Developer ID Application certificate for the expected
   team;
 - the App Store-candidate build includes the sandbox, security-scoped bookmark,
@@ -354,14 +369,19 @@ pre-release or draft, so **every GitHub release must attach an up-to-date
 `appcast.xml`**, or existing installs stop finding updates.
 
 1. Run the direct-download release flow above to produce the notarized
-   `dist/SeedBox-<version>.zip`.
+   `dist/SeedBox-<version>.zip`. Confirm that its manifest has
+   `"notarized": true` and the commit you mean to release. Any trial of the app
+   comes now, before the update is signed. If it finds a problem, start again
+   from a fixed commit with a higher `CURRENT_PROJECT_VERSION`.
 2. Make a new, empty folder outside the repository. Copy the new ZIP into it.
    For every release after the first, also download the previous release's
    `appcast.xml` into it. `generate_appcast` reuses an appcast it finds there
    and adds the new version, keeping the earlier entries and their download
    addresses.
 3. Copy the version's release notes next to the ZIP. Their source is
-   `Docs/ReleaseNotes/<version>.md` at the commit being released. The copy
+   `Docs/ReleaseNotes/<version>.md` at the commit being released. In that file,
+   each paragraph and list item is on one line, because the release page on
+   GitHub shows every line end as a line break. The copy
    must be named `SeedBox-<version>.md`, because `generate_appcast` finds an
    archive's notes by the archive's file name. Step 4 copies them into the
    appcast, so the notes file itself is not uploaded. From the repository root:
@@ -389,14 +409,33 @@ pre-release or draft, so **every GitHub release must attach an up-to-date
    of copying it, and that link would point to a file the release never
    uploads. Before publishing, confirm that the new version's item in
    `appcast.xml` has a `<description sparkle:format="markdown">` holding the
-   notes' text and no `sparkle:releaseNotesLink`.
-5. Create the GitHub release for tag `v<version>` and attach the ZIP and the
-   generated `appcast.xml`. Leave `old_updates/` and any delta files unattached
-   unless they are deliberately published. Keep
-   `dist/SeedBox-<version>-symbols.zip` as [Debug Symbols](#debug-symbols) says,
-   and don't attach it.
-6. Confirm that the latest-download address serves the new appcast and that it
-   lists the new version with an `sparkle:edSignature`.
+   notes' text and no `sparkle:releaseNotesLink`. Its `<enclosure>` must have
+   a `sparkle:edSignature`: when the keys don't match, `generate_appcast`
+   still writes the item, without one.
+5. Make a draft of the GitHub release from the commit in the manifest. Don't
+   push the tag yourself: GitHub makes it when the draft is published, and a
+   pushed tag can't be moved or deleted if a problem turns up before that.
+
+   ```sh
+   gh release create v<version> --draft \
+     --target <full commit> \
+     --title "Seed Box <version>" \
+     --notes-file Docs/ReleaseNotes/<version>.md \
+     dist/SeedBox-<version>.zip <folder>/appcast.xml
+   ```
+
+   Leave `old_updates/` and any delta files unattached unless they are
+   deliberately published. Keep `dist/SeedBox-<version>-symbols.zip` as
+   [Debug Symbols](#debug-symbols) says, and don't attach it.
+6. Publish the draft only when Ryan has approved publishing this version:
+
+   ```sh
+   gh release edit v<version> --draft=false
+   ```
+
+7. Confirm that tag `v<version>` is on that commit. Confirm that the
+   latest-download address serves the new appcast and that it lists the new
+   version with a `sparkle:edSignature`.
 
 The first release can only be checked for update **discovery**. The first real
 end-to-end update test happens when the next version is published: install the

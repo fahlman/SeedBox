@@ -14,6 +14,8 @@ NOTARY_PROFILE="${SEEDBOX_NOTARY_PROFILE:-}"
 OUTPUT_DIR="$ROOT_DIR/dist"
 WORK_DIR=""
 ARCHIVE_PATH="${SEEDBOX_ARCHIVE_PATH:-}"
+# The commit a new archive is built from. A reused archive doesn't say its own.
+SOURCE_COMMIT=""
 REUSE_ARCHIVE=false
 SKIP_NOTARIZATION=false
 # Every release is universal: Apple silicon and Intel.
@@ -46,6 +48,9 @@ Environment variables:
   SEEDBOX_TEAM_ID
   SEEDBOX_ARCHIVE_PATH
   SEEDBOX_NOTARY_PROFILE
+
+The app's version and build number must be the ones in Version.xcconfig. A new
+archive needs a copy of the project without uncommitted changes.
 
 Notarization requires a notarytool Keychain profile. The script never accepts
 notary passwords or private keys through arguments or environment variables.
@@ -139,6 +144,52 @@ require_safe_file_component() {
     fi
 }
 
+# A release is built from one commit, so that its tag can name the source.
+require_committed_source() {
+    local changes
+
+    changes="$(/usr/bin/git -C "$ROOT_DIR" status --porcelain)"
+    if [[ -n "$changes" ]]; then
+        echo "ERROR: The project has uncommitted changes. Commit or remove them first:"
+        echo "$changes"
+        exit 1
+    fi
+}
+
+# Finds a missing or mistyped profile now, not after the app is built and signed.
+require_notary_profile() {
+    echo ""
+    echo "Checking the notary profile..."
+    if ! /usr/bin/xcrun notarytool history --keychain-profile "$NOTARY_PROFILE" >/dev/null; then
+        echo "ERROR: Apple's notary service didn't accept the Keychain profile $NOTARY_PROFILE."
+        exit 1
+    fi
+}
+
+version_setting() {
+    /usr/bin/awk -v name="$1" '$1 == name && $2 == "=" { print $3 }' "$ROOT_DIR/Version.xcconfig"
+}
+
+assert_intended_version() {
+    local version="$1"
+    local build="$2"
+    local intended_version
+    local intended_build
+
+    intended_version="$(version_setting MARKETING_VERSION)"
+    intended_build="$(version_setting CURRENT_PROJECT_VERSION)"
+    if [[ -z "$intended_version" || -z "$intended_build" ]]; then
+        echo "ERROR: Could not read the version and build number in Version.xcconfig."
+        exit 1
+    fi
+    if [[ "$version" != "$intended_version" || "$build" != "$intended_build" ]]; then
+        echo "ERROR: The app is version $version ($build), but Version.xcconfig says $intended_version ($intended_build)."
+        exit 1
+    fi
+    echo ""
+    echo "Version $version ($build): OK"
+}
+
 create_release_workspace() {
     local temporary_root
 
@@ -186,6 +237,9 @@ write_release_manifest() {
     /usr/bin/plutil -insert releaseChannel -string "$RELEASE_CHANNEL" "$staged_manifest_plist_path"
     /usr/bin/plutil -insert version -string "$version" "$staged_manifest_plist_path"
     /usr/bin/plutil -insert build -string "$build" "$staged_manifest_plist_path"
+    if [[ -n "$SOURCE_COMMIT" ]]; then
+        /usr/bin/plutil -insert commit -string "$SOURCE_COMMIT" "$staged_manifest_plist_path"
+    fi
     /usr/bin/plutil -insert bundleIdentifier -string "$bundle_identifier" "$staged_manifest_plist_path"
     /usr/bin/plutil -insert teamID -string "$TEAM_ID" "$staged_manifest_plist_path"
     /usr/bin/plutil -insert zipName -string "$zip_name" "$staged_manifest_plist_path"
@@ -233,7 +287,7 @@ find_exported_app() {
     fi
 
     if [[ -z "$app_path" ]]; then
-        echo "ERROR: Could not find an exported app in $export_path"
+        echo "ERROR: Could not find an exported app in $export_path" >&2
         exit 1
     fi
 
@@ -255,7 +309,7 @@ extract_app_from_zip() {
     fi
 
     if [[ -z "$app_path" ]]; then
-        echo "ERROR: Could not find an app after extracting $zip_path"
+        echo "ERROR: Could not find an app after extracting $zip_path" >&2
         exit 1
     fi
 
@@ -631,6 +685,10 @@ done
 
 apply_release_channel_defaults
 require_direct_configuration
+if [[ "$SKIP_NOTARIZATION" == true ]]; then
+    # A ZIP that Apple hasn't notarized must not pass for the release.
+    RELEASE_NAME="$RELEASE_NAME-check"
+fi
 require_value "TEAM_ID" "$TEAM_ID"
 require_safe_file_component "Release name" "$RELEASE_NAME"
 if [[ ! "$TEAM_ID" =~ "^[A-Z0-9]{10}$" ]]; then
@@ -642,6 +700,7 @@ require_command /usr/bin/codesign
 require_command /usr/bin/ditto
 require_command /usr/bin/file
 require_command /usr/bin/find
+require_command /usr/bin/git
 require_command /usr/bin/plutil
 require_command /usr/bin/shasum
 require_command /usr/bin/mktemp
@@ -662,6 +721,7 @@ if [[ "$SKIP_NOTARIZATION" == false ]]; then
         echo "ERROR: Notary profile name must be a single line."
         exit 1
     fi
+    require_notary_profile
 fi
 
 create_release_workspace
@@ -677,6 +737,8 @@ if [[ -n "$ARCHIVE_PATH" ]]; then
         exit 1
     fi
 else
+    require_committed_source
+    SOURCE_COMMIT="$(/usr/bin/git -C "$ROOT_DIR" rev-parse HEAD)"
     ARCHIVE_PATH="$WORK_DIR/$APP_BUNDLE_NAME.xcarchive"
 fi
 
@@ -693,6 +755,7 @@ echo "Channel:     $RELEASE_CHANNEL"
 echo "Scheme:      $SCHEME"
 echo "Config:      $CONFIGURATION"
 echo "Team ID:     $TEAM_ID"
+echo "Commit:      ${SOURCE_COMMIT:-unknown, because the archive is reused}"
 echo "Archive:     $ARCHIVE_PATH"
 echo "Work dir:    $WORK_DIR"
 echo "Output:      $OUTPUT_DIR"
@@ -723,6 +786,7 @@ VERSION="$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - "$APP_PA
 BUILD="$(/usr/bin/plutil -extract CFBundleVersion raw -o - "$APP_PATH/Contents/Info.plist")"
 BUNDLE_IDENTIFIER="$(/usr/bin/plutil -extract CFBundleIdentifier raw -o - "$APP_PATH/Contents/Info.plist")"
 require_safe_file_component "App version" "$VERSION"
+assert_intended_version "$VERSION" "$BUILD"
 ZIP_PATH="$OUTPUT_DIR/$RELEASE_NAME-$VERSION.zip"
 MANIFEST_PATH="$OUTPUT_DIR/$RELEASE_NAME-$VERSION-manifest.json"
 SYMBOLS_ZIP_PATH="$OUTPUT_DIR/$RELEASE_NAME-$VERSION-symbols.zip"
