@@ -87,18 +87,26 @@ extension ModManagerService {
             )
         }
 
-        return changeMods(in: state) { install in
-            let addedURLs = try decisions.map { decision in
-                try ModLibrary.setEnabled(
-                    decision.mod,
-                    enabled: decision.shouldEnable,
-                    install: install
-                )
+        // A mod that can't be changed, such as one that is locked in Finder,
+        // stays as it is and doesn't hold up the others.
+        var firstFailure: ModSwitchError?
+        var nextState = changeMods(in: state) { install in
+            var addedURLs: [URL] = []
+            var installedStates: [Bool] = []
+            for (mod, shouldEnable) in decisions {
+                do {
+                    addedURLs.append(
+                        try ModLibrary.setEnabled(mod, enabled: shouldEnable, install: install)
+                    )
+                    installedStates.append(shouldEnable)
+                } catch {
+                    firstFailure = firstFailure ?? ModSwitchError(mod: mod, reason: error)
+                    addedURLs.append(mod.url)
+                    installedStates.append(mod.isEnabled)
+                }
             }
             var details = source.details
-            details["installed_state"] = installedStateDescription(
-                for: decisions.map { $0.shouldEnable }
-            )
+            details["installed_state"] = installedStateDescription(for: installedStates)
             details["destination_paths"] = addedURLs.map(\.path).joined(separator: "\n")
             return ModChange(
                 message: AppStrings.Status.addedModFolders(count: addedMods.count),
@@ -112,6 +120,13 @@ extension ModManagerService {
                 in: &state
             )
         }
+        if let firstFailure {
+            recordBackgroundProblem(
+                AppStrings.Status.couldNotReconcileAddedMods(firstFailure.localizedDescription),
+                in: &nextState
+            )
+        }
+        return nextState
     }
 
     private func installedStateDescription(for decisions: [Bool]) -> String {

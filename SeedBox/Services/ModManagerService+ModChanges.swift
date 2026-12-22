@@ -14,7 +14,7 @@ struct ModChange {
 }
 
 /// A mod that couldn't be turned on or off, and why.
-private struct ModSwitchError: LocalizedError {
+struct ModSwitchError: LocalizedError {
     var mod: ModInfo
     var reason: any Error
 

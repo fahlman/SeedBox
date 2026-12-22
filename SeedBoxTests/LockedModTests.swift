@@ -182,6 +182,25 @@ final class LockedModTests: SeedBoxTestCase {
         XCTAssertTrue(ModManifestReader.directoryContainsManifest(destinationURL))
     }
 
+    @MainActor
+    func testALockedModThatWasAddedInFinderDoesNotHoldUpTheOthers() async throws {
+        let install = try makeInstall()
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        await viewModel.selectModSet(id: ModSetStore.noneSetID)
+        for name in ["Apples", "Pears", "Plums"] {
+            try makeInstalledMod(name: name, in: install)
+        }
+        try lock(install.modDirectoryURL.appendingPathComponent("Apples"))
+
+        await viewModel.refreshAfterActivation()
+
+        XCTAssertEqual(try folderNames(in: install.modDirectoryURL), [".Pears", ".Plums", "Apples"])
+        XCTAssertEqual(viewModel.state.auditTrail.recentEntries.last?.action, .modsAdded)
+        XCTAssertEqual(viewModel.state.auditTrail.recentEntries.last?.details["installed_state"], "mixed")
+        XCTAssertEqual(viewModel.state.statusLineSeverity, .error)
+        XCTAssertTrue(viewModel.state.statusLineMessage.contains("Apples"), viewModel.state.statusLineMessage)
+    }
+
     func testUnlockingLeavesWhatALinkPointsAtLocked() throws {
         let folderURL = temporaryDirectory.appendingPathComponent("Folder", isDirectory: true)
         try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
