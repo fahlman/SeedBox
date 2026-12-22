@@ -302,14 +302,23 @@ enum ModLibrary {
         )
     }
 
-    static func archive(
+    /// Archives copies of a mod that is installed twice. A copy that shares its
+    /// folder with other mods leaves them there.
+    static func archiveCopies(
         _ mods: [ModInfo],
         into install: StardewInstall,
         archiveDirectory: URL? = nil,
         fileManager: FileManager = .default
     ) throws -> [URL] {
         try ModArchive.archive(
-            mods.map(\.url),
+            mods.map { mod in
+                guard !ModManifestReader.holdsOnlyOneMod(mod.url, fileManager: fileManager),
+                      let manifestURL = ModManifestReader.findManifest(in: mod.url, fileManager: fileManager)
+                else {
+                    return mod.url
+                }
+                return manifestURL.deletingLastPathComponent()
+            },
             into: install,
             archiveDirectory: archiveDirectory,
             reason: .deleted,

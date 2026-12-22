@@ -140,6 +140,35 @@ final class GroupedModTests: SeedBoxTestCase {
         XCTAssertEqual(try folderNames(in: replacedGroupURL), ["Plums"])
     }
 
+    @MainActor
+    func testKeepingTheNewestCopyLeavesTheModsBesideAnOlderOne() async throws {
+        let install = try makeInstall()
+        let group = try makeGroup(in: install)
+        try makeModPackage(name: "Plums", in: group.url, enabled: false)
+        let newerURL = try makeInstalledMod(name: "Apples", in: install, version: "2.0.0")
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        let duplicates = try XCTUnwrap(viewModel.state.duplicateGroups.first)
+
+        await viewModel.resolveDuplicateGroup(id: duplicates.id)
+
+        XCTAssertEqual(try folderNames(in: group.url), [".Plums", "Pears"])
+        XCTAssertEqual(version(at: newerURL), "2.0.0")
+        XCTAssertEqual(viewModel.state.archivedMods.map(\.folderName), ["Apples"])
+        XCTAssertEqual(viewModel.state.archivedMods.map(\.versionText), ["1.0.0"])
+    }
+
+    func testAnExtraCopyGoesWithTheFolderAroundItIfNothingElseIsInIt() throws {
+        let install = try makeInstall()
+        let folderURL = install.modDirectoryURL.appendingPathComponent("Download", isDirectory: true)
+        try makeModPackage(name: "Apples", in: folderURL)
+        let mods = try ModLibrary.scan(install: install)
+
+        let archivedURLs = try ModLibrary.archiveCopies(mods, into: install)
+
+        XCTAssertEqual(archivedURLs.map(\.lastPathComponent), ["Download"])
+        XCTAssertEqual(try folderNames(in: install.modDirectoryURL), [])
+    }
+
     func testRestoringAGroupNeverReplacesOneModElsewhere() throws {
         let install = try makeInstall()
         let group = try makeGroup(in: install)

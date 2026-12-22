@@ -204,7 +204,7 @@ extension ModManagerService {
 
         let modsToArchive = group.mods.filter { $0.id != keptMod.id }
         return changeMods(in: nextState) { install in
-            let archivedURLs = try ModLibrary.archive(modsToArchive, into: install)
+            let archivedURLs = try ModLibrary.archiveCopies(modsToArchive, into: install)
             // The newest copy can be the one that is off. If another copy was
             // on, the mod was in use, so it stays on.
             if modsToArchive.contains(where: \.isEnabled) {
