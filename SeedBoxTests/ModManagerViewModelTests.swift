@@ -1253,6 +1253,66 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         XCTAssertEqual(addedEntry.details["installed_state"], "enabled")
     }
 
+    func testActiveSetRemembersAModThatGoesMissingAndComesBack() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Alpha", in: install)
+        try makeInstalledMod(name: "Bravo", in: install)
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        await viewModel.createModSet(named: "Favorites")
+        let favoritesSetID = viewModel.state.selectedModSetID
+        let alpha = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "Alpha" })
+        await viewModel.setMod(alpha, enabled: false)
+
+        try FileManager.default.removeItem(
+            at: install.modDirectoryURL.appendingPathComponent(".Alpha")
+        )
+        await viewModel.refresh()
+
+        XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, favoritesSetID)
+        let bravo = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "Bravo" })
+        await viewModel.setMod(bravo, enabled: false)
+        XCTAssertEqual(
+            viewModel.state.modSetSelection.selectedSet?.disabledFolderNames,
+            ["Alpha", "Bravo"]
+        )
+
+        // The game's own reinstall brings mods back switched on.
+        try makeInstalledMod(name: "Alpha", in: install)
+        await viewModel.refresh()
+
+        XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, favoritesSetID)
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
+            "Alpha": false,
+            "Bravo": false
+        ])
+    }
+
+    func testChangingAModInAnotherModsFolderKeepsChoicesForTheFirst() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Alpha", in: install)
+        let otherModsDirectory = temporaryDirectory
+            .appendingPathComponent("Other Game", isDirectory: true)
+            .appendingPathComponent(StardewInstall.modFolderName, isDirectory: true)
+        try makeModPackage(name: "Bravo", in: otherModsDirectory)
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        await viewModel.createModSet(named: "Favorites")
+        let favoritesSetID = viewModel.state.selectedModSetID
+        let alpha = try XCTUnwrap(viewModel.state.mods.first)
+        await viewModel.setMod(alpha, enabled: false)
+
+        await viewModel.chooseModsFolder(otherModsDirectory)
+        XCTAssertEqual(viewModel.state.selectedModSetID, favoritesSetID)
+        let bravo = try XCTUnwrap(viewModel.state.mods.first)
+        await viewModel.setMod(bravo, enabled: false)
+
+        XCTAssertEqual(
+            viewModel.state.modSetSelection.selectedSet?.disabledFolderNames,
+            ["Alpha", "Bravo"]
+        )
+    }
+
     /// All is selected, because a user's own set would keep the choice by itself.
     func testModsStayOffAfterTheModsFolderCouldNotBeRead() async throws {
         let install = try makeInstall()
