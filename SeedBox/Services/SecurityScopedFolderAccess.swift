@@ -14,6 +14,8 @@ enum SecurityScopedFolderAccessError: Error, LocalizedError, Sendable {
     }
 }
 
+// UserDefaults is documented as thread-safe but isn't marked Sendable, and
+// nothing here changes after init.
 final class SecurityScopedFolderAccess: @unchecked Sendable {
     private let defaults: UserDefaults
     private let bookmarkKey: String
@@ -98,11 +100,10 @@ final class SecurityScopedFolderAccess: @unchecked Sendable {
 
 /// Shared bookkeeping for reporting lost folder access: de-duplicates repeated
 /// failure messages so the same problem isn't re-announced on every operation.
-/// Each owner uses its instance from a single isolation context.
 ///
 /// The saved bookmark is kept, because the folder can come back, such as on a
 /// drive that was unplugged. Choosing a folder replaces it.
-final class FolderAccessFailureReporter: @unchecked Sendable {
+final class FolderAccessFailureReporter {
     private var lastReportedMessage: String?
 
     func noteSuccess() {

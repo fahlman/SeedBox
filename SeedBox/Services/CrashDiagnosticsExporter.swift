@@ -1,10 +1,23 @@
+import CoreTransferable
 import Foundation
+import UniformTypeIdentifiers
 import ZIPFoundation
 
 struct CrashDiagnosticsExportSummary: Equatable, Sendable {
     var payloadCount: Int
     var supportFileCount: Int
-    var archiveByteCount: Int
+}
+
+/// A finished diagnostics report, ready to save where the person chooses.
+struct CrashDiagnosticsArchive: Transferable, Sendable {
+    var fileName: String
+    var summary: CrashDiagnosticsExportSummary
+    var data: Data
+
+    static var transferRepresentation: some TransferRepresentation {
+        DataRepresentation(exportedContentType: .zip) { $0.data }
+            .suggestedFileName { $0.fileName }
+    }
 }
 
 struct CrashDiagnosticsExportLimits: Equatable, Sendable {
@@ -79,7 +92,7 @@ enum CrashDiagnosticsExporter {
     static let stagingMarkerFileName = ".seedbox-diagnostics"
     static let abandonedStagingAge: TimeInterval = 24 * 60 * 60
 
-    static func defaultArchiveName(generatedAt date: Date = Date()) -> String {
+    private static func archiveName(generatedAt date: Date) -> String {
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
         formatter.dateFormat = "yyyy-MM-dd HH.mm.ss"
@@ -144,16 +157,14 @@ enum CrashDiagnosticsExporter {
         )
     }
 
-    @discardableResult
-    static func exportArchive(
+    static func makeArchive(
         from diagnosticsDirectory: URL,
-        to destinationURL: URL,
         temporaryDirectory: URL,
         context: CrashDiagnosticsExportContext = .current(),
         generatedAt date: Date = Date(),
         fileManager: FileManager = .default,
         limits: CrashDiagnosticsExportLimits = .standard
-    ) throws -> CrashDiagnosticsExportSummary {
+    ) throws -> CrashDiagnosticsArchive {
         let payloadURLs = try diagnosticPayloadURLs(
             in: diagnosticsDirectory,
             fileManager: fileManager
@@ -194,19 +205,10 @@ enum CrashDiagnosticsExporter {
             compressionMethod: .deflate
         )
 
-        let archiveByteCount = try temporaryArchiveURL
-            .resourceValues(forKeys: [.fileSizeKey])
-            .fileSize ?? 0
-        try copyArchiveAtomically(
-            from: temporaryArchiveURL,
-            to: destinationURL,
-            fileManager: fileManager
-        )
-
-        return CrashDiagnosticsExportSummary(
-            payloadCount: summary.payloadCount,
-            supportFileCount: summary.supportFileCount,
-            archiveByteCount: archiveByteCount
+        return CrashDiagnosticsArchive(
+            fileName: archiveName(generatedAt: date),
+            summary: summary,
+            data: try Data(contentsOf: temporaryArchiveURL)
         )
     }
 
@@ -321,8 +323,7 @@ enum CrashDiagnosticsExporter {
 
         return CrashDiagnosticsExportSummary(
             payloadCount: validatedPayloadURLs.count,
-            supportFileCount: supportFileCount,
-            archiveByteCount: 0
+            supportFileCount: supportFileCount
         )
     }
 
@@ -410,36 +411,6 @@ enum CrashDiagnosticsExporter {
         }
 
         return "\(text[..<pathStart])[redacted path]"
-    }
-
-    private static func copyArchiveAtomically(
-        from sourceURL: URL,
-        to destinationURL: URL,
-        fileManager: FileManager
-    ) throws {
-        let destinationDirectory = destinationURL.deletingLastPathComponent()
-        try fileManager.createDirectory(
-            at: destinationDirectory,
-            withIntermediateDirectories: true
-        )
-        let stagedURL = destinationDirectory
-            .appendingPathComponent(".SeedBoxDiagnostics-\(UUID().uuidString)")
-            .appendingPathExtension("tmp")
-        defer {
-            try? fileManager.removeItem(at: stagedURL)
-        }
-
-        try fileManager.copyItem(at: sourceURL, to: stagedURL)
-        if fileManager.fileExists(atPath: destinationURL.path) {
-            _ = try fileManager.replaceItemAt(
-                destinationURL,
-                withItemAt: stagedURL,
-                backupItemName: nil,
-                options: []
-            )
-        } else {
-            try fileManager.moveItem(at: stagedURL, to: destinationURL)
-        }
     }
 
     private static func sanitizedMetricKitPayload(

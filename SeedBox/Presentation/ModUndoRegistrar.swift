@@ -19,33 +19,31 @@ enum ModUndoRegistrar {
         appliedValue: Bool
     ) {
         undoManager.registerUndo(withTarget: viewModel) { viewModel in
-            MainActor.assumeIsolated {
-                let stillMatches = viewModel.state.mods.first(where: {
-                    $0.id == modID
-                })?.isEnabled == appliedValue
-                guard viewModel.hasPendingUndoOperation || stillMatches else {
-                    // The mod changed since the action; skip rather than
-                    // overwrite the newer state. No redo is registered.
-                    return
-                }
+            let stillMatches = viewModel.state.mods.first(where: {
+                $0.id == modID
+            })?.isEnabled == appliedValue
+            guard viewModel.hasPendingUndoOperation || stillMatches else {
+                // The mod changed since the action; skip rather than
+                // overwrite the newer state. No redo is registered.
+                return
+            }
 
-                // Register the redo now, while still undoing, so it is filed on
-                // the redo stack with the values swapped.
-                registerModToggle(
-                    in: undoManager,
-                    viewModel: viewModel,
-                    modID: modID,
-                    restoringTo: appliedValue,
-                    appliedValue: previousEnabled
+            // Register the redo now, while still undoing, so it is filed on
+            // the redo stack with the values swapped.
+            registerModToggle(
+                in: undoManager,
+                viewModel: viewModel,
+                modID: modID,
+                restoringTo: appliedValue,
+                appliedValue: previousEnabled
+            )
+
+            viewModel.enqueueUndoOperation {
+                await viewModel.setMod(
+                    id: modID,
+                    enabled: previousEnabled,
+                    ifCurrently: appliedValue
                 )
-
-                viewModel.enqueueUndoOperation {
-                    await viewModel.setMod(
-                        id: modID,
-                        enabled: previousEnabled,
-                        ifCurrently: appliedValue
-                    )
-                }
             }
         }
 
@@ -69,40 +67,38 @@ enum ModUndoRegistrar {
         }
 
         undoManager.registerUndo(withTarget: viewModel) { viewModel in
-            MainActor.assumeIsolated {
-                let stillMatches = changes.allSatisfy { change in
-                    viewModel.state.mods.first(where: { $0.id == change.modID })?
-                        .isEnabled == change.appliedEnabled
-                }
-                guard viewModel.hasPendingUndoOperation || stillMatches else {
-                    return
-                }
+            let stillMatches = changes.allSatisfy { change in
+                viewModel.state.mods.first(where: { $0.id == change.modID })?
+                    .isEnabled == change.appliedEnabled
+            }
+            guard viewModel.hasPendingUndoOperation || stillMatches else {
+                return
+            }
 
-                registerModToggles(
-                    in: undoManager,
-                    viewModel: viewModel,
-                    changes: changes.map {
-                        ModEnabledStateMutation(
-                            modID: $0.modID,
-                            previousEnabled: $0.appliedEnabled,
-                            appliedEnabled: $0.previousEnabled
-                        )
-                    }
-                )
-
-                let expectedStates = Dictionary(
-                    uniqueKeysWithValues: changes.map {
-                        ($0.modID, $0.appliedEnabled)
-                    }
-                )
-                viewModel.enqueueUndoOperation {
-                    let appliedChanges = await viewModel.setMods(
-                        ids: changes.map(\.modID),
-                        enabled: firstChange.previousEnabled,
-                        ifCurrently: expectedStates
+            registerModToggles(
+                in: undoManager,
+                viewModel: viewModel,
+                changes: changes.map {
+                    ModEnabledStateMutation(
+                        modID: $0.modID,
+                        previousEnabled: $0.appliedEnabled,
+                        appliedEnabled: $0.previousEnabled
                     )
-                    return appliedChanges.count == changes.count
                 }
+            )
+
+            let expectedStates = Dictionary(
+                uniqueKeysWithValues: changes.map {
+                    ($0.modID, $0.appliedEnabled)
+                }
+            )
+            viewModel.enqueueUndoOperation {
+                let appliedChanges = await viewModel.setMods(
+                    ids: changes.map(\.modID),
+                    enabled: firstChange.previousEnabled,
+                    ifCurrently: expectedStates
+                )
+                return appliedChanges.count == changes.count
             }
         }
 
@@ -129,26 +125,24 @@ enum ModUndoRegistrar {
         appliedSetID: String
     ) {
         undoManager.registerUndo(withTarget: viewModel) { viewModel in
-            MainActor.assumeIsolated {
-                guard viewModel.hasPendingUndoOperation
-                    || viewModel.state.selectedModSetID == appliedSetID
-                else {
-                    return
-                }
+            guard viewModel.hasPendingUndoOperation
+                || viewModel.state.selectedModSetID == appliedSetID
+            else {
+                return
+            }
 
-                registerModSetApply(
-                    in: undoManager,
-                    viewModel: viewModel,
-                    previousSetID: appliedSetID,
-                    appliedSetID: previousSetID
+            registerModSetApply(
+                in: undoManager,
+                viewModel: viewModel,
+                previousSetID: appliedSetID,
+                appliedSetID: previousSetID
+            )
+
+            viewModel.enqueueUndoOperation {
+                await viewModel.selectModSet(
+                    id: previousSetID,
+                    ifCurrentlySelected: appliedSetID
                 )
-
-                viewModel.enqueueUndoOperation {
-                    await viewModel.selectModSet(
-                        id: previousSetID,
-                        ifCurrentlySelected: appliedSetID
-                    )
-                }
             }
         }
 
@@ -166,29 +160,27 @@ enum ModUndoRegistrar {
         newDetails: ModSetDetails
     ) {
         undoManager.registerUndo(withTarget: viewModel) { viewModel in
-            MainActor.assumeIsolated {
-                let stillMatches = viewModel.state.modSets.first(where: {
-                    $0.id == setID
-                })?.details == newDetails
-                guard viewModel.hasPendingUndoOperation || stillMatches else {
-                    return
-                }
+            let stillMatches = viewModel.state.modSets.first(where: {
+                $0.id == setID
+            })?.details == newDetails
+            guard viewModel.hasPendingUndoOperation || stillMatches else {
+                return
+            }
 
-                registerModSetEdit(
-                    in: undoManager,
-                    viewModel: viewModel,
-                    setID: setID,
-                    previousDetails: newDetails,
-                    newDetails: previousDetails
+            registerModSetEdit(
+                in: undoManager,
+                viewModel: viewModel,
+                setID: setID,
+                previousDetails: newDetails,
+                newDetails: previousDetails
+            )
+
+            viewModel.enqueueUndoOperation {
+                await viewModel.updateModSet(
+                    id: setID,
+                    to: previousDetails,
+                    ifCurrently: newDetails
                 )
-
-                viewModel.enqueueUndoOperation {
-                    await viewModel.updateModSet(
-                        id: setID,
-                        to: previousDetails,
-                        ifCurrently: newDetails
-                    )
-                }
             }
         }
 
@@ -224,23 +216,21 @@ enum ModUndoRegistrar {
         actionName: String = AppStrings.Undo.deleteMod
     ) {
         undoManager.registerUndo(withTarget: viewModel) { viewModel in
-            MainActor.assumeIsolated {
-                guard viewModel.hasPendingUndoOperation
-                    || canUndoDeletion(of: folderName, in: viewModel.state)
-                else {
-                    return
-                }
-                registerModRestoration(
-                    in: undoManager,
-                    viewModel: viewModel,
-                    folderName: folderName,
-                    actionName: actionName
+            guard viewModel.hasPendingUndoOperation
+                || canUndoDeletion(of: folderName, in: viewModel.state)
+            else {
+                return
+            }
+            registerModRestoration(
+                in: undoManager,
+                viewModel: viewModel,
+                folderName: folderName,
+                actionName: actionName
+            )
+            viewModel.enqueueUndoOperation {
+                await viewModel.restoreMostRecentDeletedMod(
+                    folderName: folderName
                 )
-                viewModel.enqueueUndoOperation {
-                    await viewModel.restoreMostRecentDeletedMod(
-                        folderName: folderName
-                    )
-                }
             }
         }
         undoManager.setActionName(actionName)
@@ -256,21 +246,19 @@ enum ModUndoRegistrar {
         actionName: String = AppStrings.Undo.restoreMod
     ) {
         undoManager.registerUndo(withTarget: viewModel) { viewModel in
-            MainActor.assumeIsolated {
-                guard viewModel.hasPendingUndoOperation
-                    || canUndoRestoration(of: folderName, in: viewModel.state)
-                else {
-                    return
-                }
-                registerModDeletion(
-                    in: undoManager,
-                    viewModel: viewModel,
-                    folderName: folderName,
-                    actionName: actionName
-                )
-                viewModel.enqueueUndoOperation {
-                    await viewModel.deleteInstalledMod(folderName: folderName)
-                }
+            guard viewModel.hasPendingUndoOperation
+                || canUndoRestoration(of: folderName, in: viewModel.state)
+            else {
+                return
+            }
+            registerModDeletion(
+                in: undoManager,
+                viewModel: viewModel,
+                folderName: folderName,
+                actionName: actionName
+            )
+            viewModel.enqueueUndoOperation {
+                await viewModel.deleteInstalledMod(folderName: folderName)
             }
         }
         undoManager.setActionName(actionName)
@@ -304,29 +292,27 @@ enum ModUndoRegistrar {
         actionName: String
     ) {
         undoManager.registerUndo(withTarget: viewModel) { viewModel in
-            MainActor.assumeIsolated {
-                let exists = viewModel.state.modSets.contains { $0.id == set.id }
-                guard viewModel.hasPendingUndoOperation || exists == !deleted else {
-                    return
+            let exists = viewModel.state.modSets.contains { $0.id == set.id }
+            guard viewModel.hasPendingUndoOperation || exists == !deleted else {
+                return
+            }
+
+            registerModSetExistence(
+                in: undoManager,
+                viewModel: viewModel,
+                set: set,
+                dependents: dependents,
+                deleted: !deleted,
+                actionName: actionName
+            )
+
+            if deleted {
+                viewModel.enqueueUndoOperation {
+                    await viewModel.restoreModSet(set, dependents: dependents)
                 }
-
-                registerModSetExistence(
-                    in: undoManager,
-                    viewModel: viewModel,
-                    set: set,
-                    dependents: dependents,
-                    deleted: !deleted,
-                    actionName: actionName
-                )
-
-                if deleted {
-                    viewModel.enqueueUndoOperation {
-                        await viewModel.restoreModSet(set, dependents: dependents)
-                    }
-                } else {
-                    viewModel.enqueueUndoOperation {
-                        await viewModel.deleteModSet(set)
-                    }
+            } else {
+                viewModel.enqueueUndoOperation {
+                    await viewModel.deleteModSet(set)
                 }
             }
         }

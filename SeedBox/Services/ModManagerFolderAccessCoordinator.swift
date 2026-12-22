@@ -1,6 +1,6 @@
 import Foundation
 
-final class ModManagerFolderAccessCoordinator: @unchecked Sendable {
+final class ModManagerFolderAccessCoordinator {
     private let folderAccess: SecurityScopedFolderAccess
     private let failureReporter: FolderAccessFailureReporter
 

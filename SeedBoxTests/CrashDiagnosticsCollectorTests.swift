@@ -242,26 +242,22 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
 
     func testExportsDiagnosticPayloadsAsZipArchive() throws {
         let diagnosticsDirectory = temporaryDirectory.appendingPathComponent("Diagnostics", isDirectory: true)
-        let archiveURL = temporaryDirectory.appendingPathComponent("Seed Box Diagnostics.zip")
         try FileManager.default.createDirectory(at: diagnosticsDirectory, withIntermediateDirectories: true)
         try Data(#"{"first": true}"#.utf8)
             .write(to: diagnosticsDirectory.appendingPathComponent("First.json"))
         try Data(#"{"second": true}"#.utf8)
             .write(to: diagnosticsDirectory.appendingPathComponent("Second.json"))
 
-        let summary = try CrashDiagnosticsExporter.exportArchive(
+        let archive = try CrashDiagnosticsExporter.makeArchive(
             from: diagnosticsDirectory,
-            to: archiveURL,
             temporaryDirectory: temporaryDirectory,
             generatedAt: Date(timeIntervalSince1970: 1_750_000_000),
             fileManager: .default
         )
 
-        let archiveData = try Data(contentsOf: archiveURL)
-        XCTAssertEqual(summary.payloadCount, 2)
-        XCTAssertEqual(summary.supportFileCount, 4)
-        XCTAssertEqual(summary.archiveByteCount, archiveData.count)
-        XCTAssertTrue(archiveData.starts(with: Data([0x50, 0x4B])))
+        XCTAssertEqual(archive.summary.payloadCount, 2)
+        XCTAssertEqual(archive.summary.supportFileCount, 4)
+        XCTAssertTrue(archive.data.starts(with: Data([0x50, 0x4B])))
     }
 
     func testExportStagesAndCleansUpOnlyInItsOwnTemporaryDirectory() throws {
@@ -276,9 +272,8 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
         let own = try makeRoot(named: "Own")
         let other = try makeRoot(named: "Other")
 
-        try CrashDiagnosticsExporter.exportArchive(
+        _ = try CrashDiagnosticsExporter.makeArchive(
             from: temporaryDirectory.appendingPathComponent("Diagnostics", isDirectory: true),
-            to: temporaryDirectory.appendingPathComponent("Seed Box Diagnostics.zip"),
             temporaryDirectory: own.root,
             context: CrashDiagnosticsExportContext(appVersion: "1.2.3", buildVersion: "4", state: nil)
         )
@@ -289,23 +284,19 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
 
     func testExportsSupportBundleWithoutDiagnosticPayloads() throws {
         let diagnosticsDirectory = temporaryDirectory.appendingPathComponent("Empty Diagnostics", isDirectory: true)
-        let archiveURL = temporaryDirectory.appendingPathComponent("Seed Box Diagnostics.zip")
         try FileManager.default.createDirectory(at: diagnosticsDirectory, withIntermediateDirectories: true)
 
-        let summary = try CrashDiagnosticsExporter.exportArchive(
+        let archive = try CrashDiagnosticsExporter.makeArchive(
             from: diagnosticsDirectory,
-            to: archiveURL,
             temporaryDirectory: temporaryDirectory,
             context: CrashDiagnosticsExportContext(appVersion: "1.2.3", buildVersion: "4", state: nil),
             generatedAt: Date(timeIntervalSince1970: 1_750_000_000),
             fileManager: .default
         )
 
-        let archiveData = try Data(contentsOf: archiveURL)
-        XCTAssertEqual(summary.payloadCount, 0)
-        XCTAssertEqual(summary.supportFileCount, 2)
-        XCTAssertEqual(summary.archiveByteCount, archiveData.count)
-        XCTAssertTrue(archiveData.starts(with: Data([0x50, 0x4B])))
+        XCTAssertEqual(archive.summary.payloadCount, 0)
+        XCTAssertEqual(archive.summary.supportFileCount, 2)
+        XCTAssertTrue(archive.data.starts(with: Data([0x50, 0x4B])))
     }
 
     func testWritesSupportBundleWithSafeStateSummaries() throws {

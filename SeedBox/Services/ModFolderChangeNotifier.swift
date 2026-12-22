@@ -1,11 +1,11 @@
 import Foundation
-@preconcurrency import UserNotifications
+import UserNotifications
 
 protocol ModFolderChangeNotifying {
     func notifyModsFolderChanged()
 }
 
-final class UserNotificationModFolderChangeNotifier: NSObject, @unchecked Sendable, ModFolderChangeNotifying, UNUserNotificationCenterDelegate {
+final class UserNotificationModFolderChangeNotifier: NSObject, Sendable, ModFolderChangeNotifying, UNUserNotificationCenterDelegate {
     static let shared = UserNotificationModFolderChangeNotifier()
 
     private override init() {}
@@ -18,7 +18,9 @@ final class UserNotificationModFolderChangeNotifier: NSObject, @unchecked Sendab
             case .authorized, .provisional:
                 Self.postModsFolderChangedNotification()
             case .notDetermined:
-                center.requestAuthorization(options: [.alert, .sound]) { isGranted, _ in
+                UNUserNotificationCenter.current().requestAuthorization(
+                    options: [.alert, .sound]
+                ) { isGranted, _ in
                     if isGranted {
                         Self.postModsFolderChangedNotification()
                     }

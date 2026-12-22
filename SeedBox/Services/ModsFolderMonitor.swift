@@ -1,6 +1,7 @@
 import CoreServices
 import Foundation
 
+@MainActor
 protocol ModsFolderMonitoring: AnyObject {
     var onChange: (@MainActor () -> Void)? { get set }
     var watchedPath: String? { get }
@@ -23,7 +24,8 @@ enum ModsFolderMonitorError: Error, LocalizedError {
 /// Watches the Mods folder with FSEvents, which observes the whole tree —
 /// including files edited in place inside mod folders — and coalesces bursts
 /// of activity through its built-in latency.
-final class ModsFolderMonitor: ModsFolderMonitoring, @unchecked Sendable {
+@MainActor
+final class ModsFolderMonitor: ModsFolderMonitoring {
     var onChange: (@MainActor () -> Void)?
 
     private let eventLatency: CFTimeInterval = 0.6
@@ -108,14 +110,16 @@ final class ModsFolderMonitor: ModsFolderMonitoring, @unchecked Sendable {
         securityScopedAccess = nil
     }
 
-    private func notifyChange() {
+    /// FSEvents calls this from C, which knows nothing of actors. `onChange` waits
+    /// for the next turn, so it can stop the stream that is calling.
+    private nonisolated func notifyChange() {
         AppLog.monitor.debug("FSEvents reported a change in the watched tree.")
         DispatchQueue.main.async { [weak self] in
             self?.onChange?()
         }
     }
 
-    deinit {
+    isolated deinit {
         stopWatching()
     }
 }

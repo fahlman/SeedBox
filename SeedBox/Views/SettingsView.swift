@@ -12,6 +12,8 @@ struct SettingsView: View {
     @State private var diagnosticsSummary = CrashDiagnosticsSummary.empty
     @State private var diagnosticsStatus: StatusEvent?
     @State private var isExportingDiagnostics = false
+    @State private var exportedDiagnostics: CrashDiagnosticsArchive?
+    @State private var isSavingDiagnostics = false
     @State private var isConfirmingDiagnosticsDeletion = false
     @State private var modUpdateStatus: StatusEvent?
     private var presentationState: ModManagerSettingsPresentationState {
@@ -183,21 +185,7 @@ struct SettingsView: View {
                         Label(AppStrings.Settings.revealDiagnostics, systemImage: "eye")
                     }
 
-                    Button {
-                        exportDiagnostics()
-                    } label: {
-                        if isExportingDiagnostics {
-                            Label {
-                                Text(AppStrings.Settings.exportDiagnostics)
-                            } icon: {
-                                ProgressView()
-                                    .controlSize(.small)
-                            }
-                        } else {
-                            Label(AppStrings.Settings.exportDiagnostics, systemImage: "square.and.arrow.up")
-                        }
-                    }
-                    .disabled(isExportingDiagnostics)
+                    exportDiagnosticsButton
 
                     Button(role: .destructive) {
                         isConfirmingDiagnosticsDeletion = true
@@ -382,44 +370,71 @@ struct SettingsView: View {
         }
     }
 
+    private var exportDiagnosticsButton: some View {
+        Button {
+            exportDiagnostics()
+        } label: {
+            if isExportingDiagnostics {
+                Label {
+                    Text(AppStrings.Settings.exportDiagnostics)
+                } icon: {
+                    ProgressView()
+                        .controlSize(.small)
+                }
+            } else {
+                Label(AppStrings.Settings.exportDiagnostics, systemImage: "square.and.arrow.up")
+            }
+        }
+        .disabled(isExportingDiagnostics)
+        .fileExporter(
+            isPresented: $isSavingDiagnostics,
+            item: exportedDiagnostics,
+            contentTypes: [.zip],
+            defaultFilename: exportedDiagnostics?.fileName
+        ) { result in
+            finishExportingDiagnostics(result)
+        } onCancellation: {
+            exportedDiagnostics = nil
+        }
+    }
+
     private func exportDiagnostics() {
-        let savePanel = NSSavePanel()
-        savePanel.canCreateDirectories = true
-        savePanel.nameFieldStringValue = CrashDiagnosticsExporter.defaultArchiveName()
-        if let zipType = UTType(filenameExtension: "zip") {
-            savePanel.allowedContentTypes = [zipType]
-        }
-
-        guard savePanel.runModal() == .OK, let destinationURL = savePanel.url else {
-            return
-        }
-
         let context = CrashDiagnosticsExportContext.current(state: viewModel.state)
         let temporaryDirectory = viewModel.install.temporaryDirectory
         isExportingDiagnostics = true
         Task {
             do {
-                let summary = try await Task.detached(priority: .userInitiated) {
-                    try CrashDiagnosticsExporter.exportArchive(
+                exportedDiagnostics = try await Task.detached(priority: .userInitiated) {
+                    try CrashDiagnosticsExporter.makeArchive(
                         from: CrashDiagnosticsCollector.defaultDiagnosticsDirectory(),
-                        to: destinationURL,
                         temporaryDirectory: temporaryDirectory,
                         context: context
                     )
                 }.value
-                diagnosticsStatus = StatusEvent(
-                    severity: .info,
-                    message: AppStrings.Status.exportedDiagnostics(fileCount: summary.supportFileCount)
-                )
+                isSavingDiagnostics = true
             } catch {
-                diagnosticsStatus = StatusEvent(
-                    severity: .error,
-                    message: AppStrings.Status.couldNotExportDiagnostics(error.localizedDescription)
-                )
+                finishExportingDiagnostics(.failure(error))
             }
             isExportingDiagnostics = false
-            refreshDiagnosticsSummary()
         }
+    }
+
+    private func finishExportingDiagnostics(_ result: Result<URL, any Error>) {
+        let fileCount = exportedDiagnostics?.summary.supportFileCount ?? 0
+        exportedDiagnostics = nil
+        switch result {
+        case .success:
+            diagnosticsStatus = StatusEvent(
+                severity: .info,
+                message: AppStrings.Status.exportedDiagnostics(fileCount: fileCount)
+            )
+        case .failure(let error):
+            diagnosticsStatus = StatusEvent(
+                severity: .error,
+                message: AppStrings.Status.couldNotExportDiagnostics(error.localizedDescription)
+            )
+        }
+        refreshDiagnosticsSummary()
     }
 
     private func deleteDiagnostics() {

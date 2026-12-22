@@ -1,6 +1,8 @@
 import AppKit
 import SwiftUI
 
+/// SwiftUI has no control that shows where a folder is, with an icon for each
+/// folder on the way, so this wraps AppKit's.
 struct NativePathControl: NSViewRepresentable {
     var url: URL
 
