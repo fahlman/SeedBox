@@ -26,7 +26,8 @@ struct ModManagerView: View {
             searchText: searchText,
             selectedModIDs: selectedModIDs,
             libraryFilter: libraryFilter,
-            isBusyAddingMods: presentation.isBusyAddingMods
+            isBusyAddingMods: presentation.isBusyAddingMods,
+            highlightedModSetID: presentation.highlightedModSetID
         )
     }
 
@@ -221,7 +222,10 @@ struct ModManagerView: View {
             NavigationSplitView {
                 ModLibrarySidebar(
                     presentationState: presentationState,
-                    selectItem: selectLibraryItem
+                    selectItem: selectLibraryItem,
+                    highlightItem: highlightLibraryItem,
+                    applyHighlightedSet: applyHighlightedModSet,
+                    stopHighlighting: { presentation.highlightedModSetID = nil }
                 )
             } detail: {
                 managedContent(presentationState)

@@ -83,6 +83,10 @@ enum AppStrings {
         static let updatesAvailable = String(localized: "Updates Available")
         static let warnings = String(localized: "Warnings")
 
+        static func pressSpaceToApply(_ setName: String) -> String {
+            String(localized: "Press Space to apply \(setName).")
+        }
+
         static func inheritsFrom(_ baseSetName: String) -> String {
             String(localized: "Inherits from \(baseSetName)")
         }

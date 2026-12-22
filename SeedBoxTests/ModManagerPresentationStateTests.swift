@@ -451,6 +451,43 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         XCTAssertFalse(presentationState.canDeleteSelectedMod)
     }
 
+    func testCommandsAreOffWhileTheSidebarHighlightsAnotherSet() throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Some Mod", in: install)
+        let mods = try ModLibrary.scan(install: install)
+        let baseSet = ModSetStore.snapshotSet(id: "base", name: "Base", from: mods)
+        var usedSet = ModSetStore.snapshotSet(id: "used", name: "Used", from: mods)
+        usedSet.parentID = baseSet.id
+        var state = makeState(install: install, mods: mods, modSets: [baseSet, usedSet])
+        state.selectedModSetID = usedSet.id
+        state.appliedModSetID = usedSet.id
+
+        func presentationState(highlighting id: ModSet.ID?) -> ModManagerPresentationState {
+            ModManagerPresentationState(
+                state: state,
+                searchText: "",
+                selectedModIDs: [],
+                highlightedModSetID: id
+            )
+        }
+
+        let highlighting = presentationState(highlighting: baseSet.id)
+        XCTAssertEqual(highlighting.sidebarSelection, .modSet(baseSet.id))
+        XCTAssertEqual(highlighting.librarySelection, .modSet(usedSet.id))
+        XCTAssertNil(highlighting.selectedSet)
+        XCTAssertFalse(highlighting.canEditDisplayedModStates)
+        XCTAssertFalse(ModManagerCommand.deleteModSet.isEnabled(in: highlighting))
+        XCTAssertFalse(ModManagerCommand.exportModSet.isEnabled(in: highlighting))
+        XCTAssertNotNil(highlighting.selectedSetInheritanceContext)
+
+        for id in [nil, "a set that is gone", usedSet.id] {
+            let other = presentationState(highlighting: id)
+            XCTAssertEqual(other.sidebarSelection, .modSet(usedSet.id))
+            XCTAssertEqual(other.selectedSet?.id, usedSet.id)
+            XCTAssertTrue(ModManagerCommand.deleteModSet.isEnabled(in: other))
+        }
+    }
+
     func testEnableAndDisableNeedASelectedModTheyWouldChange() throws {
         let install = try makeInstall()
         try makeInstalledMod(name: "On", in: install)

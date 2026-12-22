@@ -14,6 +14,8 @@ struct ModManagerViewPresentation {
     var isDropTargeted = false
     var remembersSourceCleanupChoice = false
     var isShowingModInspector = false
+    /// The Mod Set that the keyboard reached in the sidebar. It isn't applied yet.
+    var highlightedModSetID: ModSet.ID?
     var hasHandledLaunchModUpdateCheck = false
     var importPreviewRequestID: UUID?
     /// A finished import preview that waits for the open sheet to close.

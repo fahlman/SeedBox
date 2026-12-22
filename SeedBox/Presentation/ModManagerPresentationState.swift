@@ -16,6 +16,10 @@ struct ModManagerPresentationState {
     var selection: ModSelectionState
     /// Whether Seed Box is still checking or adding mods that someone chose.
     var isBusyAddingMods: Bool
+    /// The Mod Set that the keyboard reached in the sidebar, while the window
+    /// still shows the one in use. There is none once that set is in use itself,
+    /// for example after an undo.
+    var highlightedSet: ModSet?
 
     var state: ModManagerState {
         filterContext.state
@@ -30,7 +34,8 @@ struct ModManagerPresentationState {
         searchText: String,
         selectedModIDs: Set<String>,
         libraryFilter: ModLibraryFilter? = nil,
-        isBusyAddingMods: Bool = false
+        isBusyAddingMods: Bool = false,
+        highlightedModSetID: ModSet.ID? = nil
     ) {
         let dependencyGraph = ModDependencyGraph(mods: state.mods)
         let filterContext = ModFilterContext(
@@ -49,6 +54,9 @@ struct ModManagerPresentationState {
         self.searchText = searchText
         self.selectedModIDs = selectedModIDs
         self.isBusyAddingMods = isBusyAddingMods
+        highlightedSet = state.modSets.first {
+            $0.id == highlightedModSetID && !state.isUsingModSet(id: $0.id)
+        }
         self.librarySelection = librarySelection
         self.filteredMods = filteredMods
         selection = ModSelectionState(
@@ -127,17 +135,29 @@ struct ModManagerPresentationState {
         return false
     }
 
-    /// The selected Mod Set, or nil while the window shows a filter instead.
-    var selectedSet: ModSet? {
+    /// The Mod Set the window shows, or nil while it shows a filter instead.
+    private var shownSet: ModSet? {
         isShowingModSet ? modSetSelection.selectedSet : nil
+    }
+
+    /// The Mod Set that commands and checkboxes change. There is none while the
+    /// sidebar highlights another set than the window shows, because a command
+    /// such as Delete Mod Set would reach the wrong one.
+    var selectedSet: ModSet? {
+        highlightedSet == nil ? shownSet : nil
+    }
+
+    /// What the sidebar highlights.
+    var sidebarSelection: ModLibrarySelection {
+        highlightedSet.map { .modSet($0.id) } ?? librarySelection
     }
 
     /// Inheritance context for the selected Mod Set, or nil when the selection
     /// is standalone (so the table shows no inheritance indicators).
     var selectedSetInheritanceContext: ModSetInheritanceContext? {
         guard
-            let selectedSet,
-            let parentID = selectedSet.parentID,
+            let shownSet,
+            let parentID = shownSet.parentID,
             let parent = state.modSets.first(where: { $0.id == parentID })
         else {
             return nil
@@ -149,8 +169,8 @@ struct ModManagerPresentationState {
         return ModSetInheritanceContext(
             baseSetName: parent.name,
             parentDisabledTokens: parentDisabledTokens,
-            ownDisabledTokens: selectedSet.disabledFolderTokens,
-            ownEnabledTokens: selectedSet.enabledFolderTokens
+            ownDisabledTokens: shownSet.disabledFolderTokens,
+            ownEnabledTokens: shownSet.enabledFolderTokens
         )
     }
 

@@ -92,6 +92,7 @@ struct SeedBoxCommands: Commands {
                 ShareLink(item: exportable, preview: SharePreview(exportable.name)) {
                     Label(AppStrings.Commands.shareModSet, systemImage: "square.and.arrow.up")
                 }
+                .disabled(!ModManagerCommand.exportModSet.isEnabled(in: context))
             }
 
             Divider()

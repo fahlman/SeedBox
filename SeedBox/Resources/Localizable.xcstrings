@@ -391,6 +391,71 @@
         }
       }
     },
+    "Press Space to apply %@." : {
+      "comment" : "Shown at the bottom of the sidebar, and read by VoiceOver, while the arrow keys highlight a Mod Set that isn't in use. Space is the space bar. The placeholder is the Mod Set's name.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Drücke die Leertaste, um %@ anzuwenden."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Press Space to apply %@."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pulsa la barra espaciadora para aplicar %@."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Appuyez sur la barre d’espace pour appliquer %@."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Premi la barra spaziatrice per applicare %@."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "スペースキーを押すと%@を適用します。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "스페이스 바를 누르면 %@을(를) 적용합니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Druk op de spatiebalk om %@ toe te passen."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Pressione a barra de espaço para aplicar %@."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "按空格键应用 %@。"
+          }
+        }
+      }
+    },
     "Some of the selected mods can't load without the mods they require. Would you like to enable them anyway?\n\n%@" : {
       "comment" : "Question shown before several mods are enabled. The placeholder is a list with one line for each required mod, such as \"SpaceCore is not installed\".",
       "localizations" : {

@@ -1,8 +1,15 @@
+import AppKit
 import SwiftUI
 
+/// A click applies a Mod Set. The keyboard only highlights it, because the arrow
+/// keys pass other sets on the way, and Space applies it.
 struct ModLibrarySidebar: View {
     var presentationState: ModManagerPresentationState
     var selectItem: (ModLibrarySelection) -> Void
+    var highlightItem: (ModLibrarySelection) -> Void
+    var applyHighlightedSet: () -> Void
+    var stopHighlighting: () -> Void
+    @FocusState private var isFocused: Bool
 
     var body: some View {
         List(selection: selectedItemBinding) {
@@ -27,6 +34,28 @@ struct ModLibrarySidebar: View {
             }
         }
         .listStyle(.sidebar)
+        .focused($isFocused)
+        .onChange(of: isFocused) {
+            if !isFocused {
+                stopHighlighting()
+            }
+        }
+        .onSpaceKey {
+            guard presentationState.highlightedSet != nil else {
+                return .ignored
+            }
+            applyHighlightedSet()
+            return .handled
+        }
+        .safeAreaInset(edge: .bottom) {
+            if let highlightedSet = presentationState.highlightedSet {
+                Text(AppStrings.Library.pressSpaceToApply(highlightedSet.name))
+                    .font(.callout)
+                    .foregroundStyle(.secondary)
+                    .padding(12)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+            }
+        }
         .navigationTitle(AppStrings.Library.library)
         .navigationSplitViewColumnWidth(min: 190, ideal: 230, max: 280)
     }
@@ -46,21 +75,39 @@ struct ModLibrarySidebar: View {
             Image(systemName: item.systemImage)
         }
         .badge(item.count)
+        .accessibilityHint(spaceHint(for: item))
         .tag(item.selection)
+    }
+
+    private func spaceHint(for item: ModLibraryItem) -> String {
+        guard let highlightedSet = presentationState.highlightedSet,
+              item.selection == .modSet(highlightedSet.id)
+        else {
+            return ""
+        }
+        return AppStrings.Library.pressSpaceToApply(highlightedSet.name)
+    }
+
+    /// SwiftUI doesn't say what changed a selection, so this reads the event.
+    private var isUsingKeyboard: Bool {
+        NSApplication.shared.currentEvent?.type == .keyDown
     }
 
     private var selectedItemBinding: Binding<ModLibrarySelection?> {
         Binding(
             get: {
-                presentationState.librarySelection
+                presentationState.sidebarSelection
             },
             set: { newSelection in
                 guard let newSelection else {
                     return
                 }
-                selectItem(newSelection)
+                if isUsingKeyboard {
+                    highlightItem(newSelection)
+                } else {
+                    selectItem(newSelection)
+                }
             }
         )
     }
-
 }

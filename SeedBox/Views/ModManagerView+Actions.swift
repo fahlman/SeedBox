@@ -67,6 +67,7 @@ extension ModManagerView {
 
     @discardableResult
     func openRoute(_ route: SeedBoxRoute) -> SeedBoxRouteDispatchResult {
+        presentation.highlightedModSetID = nil
         let result = SeedBoxRouteDispatcher(state: presentationState.state).dispatch(
             route,
             presentation: &presentation,
@@ -204,7 +205,23 @@ extension ModManagerView {
         selectModSet(id: id)
     }
 
+    /// Moves through the sidebar without applying the Mod Sets on the way.
+    func highlightLibraryItem(_ selection: ModLibrarySelection) {
+        if case .modSet(let id) = selection, !presentationState.modSetIsAlreadyApplied(id) {
+            presentation.highlightedModSetID = id
+        } else {
+            selectLibraryItem(selection)
+        }
+    }
+
+    func applyHighlightedModSet() {
+        if let set = presentationState.highlightedSet {
+            selectLibraryItem(.modSet(set.id))
+        }
+    }
+
     func selectLibraryItem(_ selection: ModLibrarySelection) {
+        presentation.highlightedModSetID = nil
         switch selection {
         case .filter(let filter):
             showLibrary(filteredBy: filter)
