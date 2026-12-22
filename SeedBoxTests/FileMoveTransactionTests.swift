@@ -35,6 +35,29 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
         ))
     }
 
+    func testAMoveThatStopsWithBothFoldersIsNamedAndStaysPending() throws {
+        let sourceURL = try makeDirectory(named: "A").standardizedFileURL
+        let destinationURL = sourceURL.deletingLastPathComponent().appendingPathComponent(".A")
+
+        XCTAssertThrowsError(
+            try FileMoveTransaction.perform(
+                [FileMoveOperation(sourceURL: sourceURL, destinationURL: destinationURL)],
+                context: transactionContext,
+                // A move to another disk copies the folder and then deletes it.
+                moveItem: { sourceURL, destinationURL in
+                    try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
+                    throw CocoaError(.fileWriteNoPermission)
+                }
+            )
+        ) { error in
+            for url in [sourceURL, destinationURL] {
+                XCTAssertTrue(error.localizedDescription.contains(url.path))
+            }
+        }
+        XCTAssertTrue(FileMoveTransaction.isUndoPending(context: transactionContext))
+        XCTAssertTrue(FileManager.default.directoryExists(at: sourceURL))
+    }
+
     func testRecoveryReversesMovesCompletedBeforeInterruption() throws {
         let sourceA = try makeDirectory(named: "A")
         let sourceB = try makeDirectory(named: "B")
@@ -294,7 +317,7 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
         let modsURL = install.modDirectoryURL
         try makeInstalledMod(name: "Bravo", in: install)
         let stagingURL = modsURL.appendingPathComponent(
-            "\(ModInstallWorkflow.installStagingDirectoryPrefix)test",
+            "\(ModInstallWorkflow.installStagingDirectoryPrefix)\(UUID().uuidString)",
             isDirectory: true
         )
         let stagedURL = try makeModPackage(name: "Alpha", in: stagingURL)

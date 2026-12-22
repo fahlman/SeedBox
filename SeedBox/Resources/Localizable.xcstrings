@@ -1,6 +1,71 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "This folder was left over when adding mods, and Seed Box couldn't delete it. To delete it in Finder, press Shift-Command-Period to show hidden files." : {
+      "comment" : "Shown in Problems for a working folder in Mods that Seed Box made while adding mods and couldn't delete afterwards. Finder is the macOS app. The folder is hidden there until the person presses the three keys, written as symbols in the translations.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Dieser Ordner ist beim Hinzufügen von Mods übrig geblieben, und Seed Box konnte ihn nicht löschen. Um ihn im Finder zu löschen, drücke ⇧⌘. und blende so die versteckten Dateien ein."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "This folder was left over when adding mods, and Seed Box couldn't delete it. To delete it in Finder, press Shift-Command-Period to show hidden files."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta carpeta quedó al añadir mods y Seed Box no pudo eliminarla. Para eliminarla en el Finder, pulsa ⇧⌘. para mostrar los archivos ocultos."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ce dossier est resté après l’ajout de mods, et Seed Box n’a pas pu le supprimer. Pour le supprimer dans le Finder, appuyez sur ⇧⌘. afin d’afficher les fichiers masqués."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Questa cartella è rimasta dopo l’aggiunta di mod e Seed Box non è riuscito a eliminarla. Per eliminarla nel Finder, premi ⇧⌘. per mostrare i file nascosti."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "このフォルダはMODの追加時に残ったもので、Seed Boxでは削除できませんでした。Finderで削除するには、⇧⌘. を押して隠しファイルを表示してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모드를 추가할 때 남은 폴더이며, Seed Box에서 삭제하지 못했습니다. Finder에서 삭제하려면 ⇧⌘. 키를 눌러 숨겨진 파일을 표시하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Deze map is overgebleven na het toevoegen van mods en Seed Box kon de map niet verwijderen. Druk in Finder op ⇧⌘. om verborgen bestanden te tonen en verwijder de map daar."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Esta pasta sobrou ao adicionar mods, e o Seed Box não conseguiu excluí-la. Para excluí-la no Finder, pressione ⇧⌘. para mostrar os arquivos ocultos."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "此文件夹是添加模组时遗留的，Seed Box 无法将其删除。要在 Finder 中将其删除，请按 ⇧⌘. 以显示隐藏文件。"
+          }
+        }
+      }
+    },
     "—" : {
       "comment" : "Placeholder shown for a manifest field that has no value.",
       "localizations" : {

@@ -198,6 +198,8 @@ enum ModArchive {
         )
     }
 
+    /// Deletes the archived copies from before `cutoffDate`. A copy that someone
+    /// locked stays. One that can't be deleted is reported after the others are gone.
     static func pruneExpiredArchives(
         in install: StardewInstall,
         archiveDirectory: URL? = nil,
@@ -226,6 +228,7 @@ enum ModArchive {
         )
 
         var prunedCount = 0
+        var firstError: (any Error)?
         for containerURL in archivedContainers
         where isNonSymbolicDirectory(containerURL) {
             let values = try containerURL.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
@@ -234,10 +237,22 @@ enum ModArchive {
                 continue
             }
 
-            try fileManager.removeItem(at: containerURL)
-            prunedCount += 1
+            guard !fileManager.isLocked(at: containerURL) else {
+                continue
+            }
+
+            do {
+                try fileManager.unlockItem(at: containerURL)
+                try fileManager.removeItem(at: containerURL)
+                prunedCount += 1
+            } catch {
+                firstError = firstError ?? error
+            }
         }
 
+        if let firstError {
+            throw firstError
+        }
         return prunedCount
     }
 

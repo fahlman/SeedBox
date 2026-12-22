@@ -144,7 +144,7 @@ enum ModInstallWorkflow {
             throw error
         }
         defer {
-            try? fileManager.removeItem(at: stagingDirectoryURL)
+            try? removeStagingDirectory(at: stagingDirectoryURL, fileManager: fileManager)
         }
 
         var stagedOperations: [StagedInstallOperation] = []
@@ -175,6 +175,8 @@ enum ModInstallWorkflow {
                 isDirectory: true
             )
             try fileManager.copyItem(at: candidate.sourceURL, to: stagedURL)
+            // A copy is locked like its original, and then it can't be moved into place.
+            try fileManager.unlockItem(at: stagedURL)
             _ = try ModImportSecurity.validateImportTree(
                 at: stagedURL,
                 fileManager: fileManager
@@ -386,6 +388,25 @@ enum ModInstallWorkflow {
         var configOutcome: ConfigPreservationOutcome
     }
 
+    /// Whether a folder in Mods is one that mods are copied into before they are
+    /// moved into place. It never counts as a mod.
+    static func isStagingDirectory(_ url: URL) -> Bool {
+        let name = url.lastPathComponent
+        return name.hasPrefix(installStagingDirectoryPrefix)
+            && UUID(uuidString: String(name.dropFirst(installStagingDirectoryPrefix.count))) != nil
+    }
+
+    private static func removeStagingDirectory(at url: URL, fileManager: FileManager) throws {
+        try? fileManager.unlockItem(at: url)
+        // The marker goes last. Without it, what is left wouldn't be removed later.
+        for childURL in try fileManager.contentsOfDirectory(at: url, includingPropertiesForKeys: nil)
+        where childURL.lastPathComponent != installStagingMarkerFileName {
+            try fileManager.removeItem(at: childURL)
+        }
+        try fileManager.removeItem(at: url)
+    }
+
+    /// Leaves a folder that can't be removed, so the mods can still be read.
     static func removeAbandonedStagingDirectories(
         in modsDirectoryURL: URL,
         fileManager: FileManager
@@ -420,7 +441,11 @@ enum ModInstallWorkflow {
             else {
                 continue
             }
-            try fileManager.removeItem(at: childURL)
+            do {
+                try removeStagingDirectory(at: childURL, fileManager: fileManager)
+            } catch {
+                AppLog.scan.error("Removing \(childURL.lastPathComponent, privacy: .public) failed: \(error)")
+            }
         }
     }
 
