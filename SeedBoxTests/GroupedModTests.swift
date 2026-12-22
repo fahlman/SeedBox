@@ -75,8 +75,8 @@ final class GroupedModTests: SeedBoxTestCase {
             replacementPolicy: .replaceExisting
         )
 
-        XCTAssertEqual(result.skipped.map(\.reason), [.alreadyInstalled])
-        XCTAssertTrue(result.installed.isEmpty)
+        XCTAssertEqual(result.installedURLs.map(\.lastPathComponent), ["Fruit 2"])
+        XCTAssertTrue(result.skipped.isEmpty)
         XCTAssertTrue(result.updated.isEmpty)
         XCTAssertEqual(try folderNames(in: group.url), ["Apples", "Pears"])
     }

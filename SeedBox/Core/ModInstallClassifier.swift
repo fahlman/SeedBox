@@ -11,9 +11,6 @@ struct ClassifiedInstallCandidate {
         case existingDiffers(InstalledModLocation)
         /// The candidate is the installed copy itself.
         case alreadyInstalledSameSource(InstalledModLocation)
-        /// A folder in Mods already has this name, but it groups other mods, so
-        /// it can't be replaced.
-        case alreadyInstalledByFolderName(URL)
         /// An earlier candidate in the same selection claims this mod.
         case duplicateInSelection(pendingURL: URL?)
     }
@@ -33,7 +30,7 @@ struct ModInstallClassifier {
     private let fileManager: FileManager
     private var pendingIdentities: Set<ModInstallIdentity> = []
     private var pendingReplacementPaths: Set<String> = []
-    private var pendingDestinationURLsByToken: [String: URL] = [:]
+    private var pendingInstalls: [InstalledModLocation] = []
 
     init(install: StardewInstall, enabled: Bool, fileManager: FileManager) {
         modDirectoryURL = install.modDirectoryURL
@@ -64,9 +61,15 @@ struct ModInstallClassifier {
             destinationURL: modDirectoryURL.appendingPathComponent(destinationFolderName)
         )
 
+        let resolvedFolderName = if case .install(let installURL) = resolution {
+            installURL.lastPathComponent
+        } else {
+            destinationFolderName
+        }
+
         return ClassifiedInstallCandidate(
             candidate: candidate,
-            destinationFolderName: destinationFolderName,
+            destinationFolderName: resolvedFolderName,
             resolution: resolution
         )
     }
@@ -77,15 +80,18 @@ struct ModInstallClassifier {
         destinationToken: String,
         destinationURL: URL
     ) throws -> ClassifiedInstallCandidate.Resolution {
-        if pendingIdentities.contains(operationIdentity)
-            || pendingDestinationURLsByToken[destinationToken] != nil {
-            return .duplicateInSelection(
-                pendingURL: pendingDestinationURLsByToken[destinationToken]
-            )
+        let normalizedUniqueID = candidate.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID
+        let pendingInstall = ModInstalledCatalog.matchingInstalledMod(
+            normalizedUniqueID: normalizedUniqueID,
+            destinationToken: destinationToken,
+            installedMods: pendingInstalls
+        )
+        if pendingInstall != nil || pendingIdentities.contains(operationIdentity) {
+            return .duplicateInSelection(pendingURL: pendingInstall?.url)
         }
 
         if let existingMod = ModInstalledCatalog.matchingInstalledMod(
-            normalizedUniqueID: candidate.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID,
+            normalizedUniqueID: normalizedUniqueID,
             destinationToken: destinationToken,
             installedMods: installedMods
         ) {
@@ -101,18 +107,42 @@ struct ModInstallClassifier {
             return .existingDiffers(existingMod)
         }
 
-        if fileManager.fileExists(atPath: destinationURL.path),
-           !fileManager.directoryExists(at: destinationURL) {
-            throw ModLibraryError.destinationExists(destinationURL)
-        }
-
-        if let existingURL = topFolderURLsByToken[destinationToken] {
-            pendingIdentities.insert(operationIdentity)
-            return .alreadyInstalledByFolderName(existingURL)
+        // Another folder already has this name, so this mod goes beside it.
+        let installURL = isTaken(destinationToken) ? availableURL(beside: destinationURL) : destinationURL
+        if fileManager.fileExists(atPath: installURL.path),
+           !fileManager.directoryExists(at: installURL) {
+            throw ModLibraryError.destinationExists(installURL)
         }
 
         pendingIdentities.insert(operationIdentity)
-        pendingDestinationURLsByToken[destinationToken] = destinationURL
-        return .install(destinationURL: destinationURL)
+        pendingInstalls.append(
+            InstalledModLocation(
+                url: installURL,
+                topFolderURL: installURL,
+                manifest: candidate.manifest
+            )
+        )
+        return .install(destinationURL: installURL)
+    }
+
+    /// Whether an installed mod, or one that this import adds, has the folder name.
+    private func isTaken(_ folderToken: String) -> Bool {
+        topFolderURLsByToken[folderToken] != nil
+            || pendingInstalls.contains { $0.folderName.normalizedFolderToken == folderToken }
+    }
+
+    /// Adds the first number that gives a name no other folder or pending
+    /// install has.
+    private func availableURL(beside url: URL) -> URL {
+        var suffix = 2
+        while true {
+            let candidateURL = modDirectoryURL
+                .appendingPathComponent("\(url.lastPathComponent) \(suffix)")
+            if !isTaken(candidateURL.lastPathComponent.normalizedFolderToken),
+               !fileManager.fileExists(atPath: candidateURL.path) {
+                return candidateURL
+            }
+            suffix += 1
+        }
     }
 }

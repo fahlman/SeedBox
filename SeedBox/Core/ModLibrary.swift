@@ -368,9 +368,13 @@ enum ModLibrary {
             let destinationURL = currentURL
                 ?? install.modDirectoryURL.appendingPathComponent(archivedMod.folderName)
 
-            if fileManager.fileExists(atPath: destinationURL.path),
-               currentURL == nil {
-                throw ModLibraryError.destinationExists(destinationURL)
+            if currentURL == nil {
+                if let otherFolderURL = topFolderURLsByToken[folderToken] {
+                    throw ModLibraryError.destinationExists(otherFolderURL)
+                }
+                if fileManager.fileExists(atPath: destinationURL.path) {
+                    throw ModLibraryError.destinationExists(destinationURL)
+                }
             }
             if let currentURL,
                !claimedCurrentPaths.insert(currentURL.standardizedFileURL.path).inserted {
