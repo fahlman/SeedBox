@@ -287,11 +287,11 @@ extension ModManagerView {
         switch outcome {
         case .completed:
             break
-        case .recorded(let event):
+        case .failed(let message):
             presentation.alert = .message(
                 MessageAlert(
                     title: AppStrings.Alerts.couldNotPreviewModsTitle,
-                    message: event.message
+                    message: message
                 )
             )
         case .folderAccessLost(let message):

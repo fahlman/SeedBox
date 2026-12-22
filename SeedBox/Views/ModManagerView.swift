@@ -31,7 +31,21 @@ struct ModManagerView: View {
         // reconstruct the dependency graph and re-run the search filter.
         let presentationState = presentationState
 
-        windowContent(presentationState)
+        // One chain of all of these takes the compiler too long.
+        let contentWithDialogs = showingFileDialogs(
+            on: windowContent(presentationState),
+            presentationState
+        )
+        let contentWithNotices = showingSheetsAndNotices(on: contentWithDialogs, presentationState)
+        return followingLibrary(on: contentWithNotices, presentationState)
+            .focusedValue(\.modManagerCommandContext, commandContext(presentationState))
+    }
+
+    private func showingFileDialogs(
+        on content: some View,
+        _ presentationState: ModManagerPresentationState
+    ) -> some View {
+        content
             .background(.background)
             .overlay {
                 dropOverlay(presentationState)
@@ -114,6 +128,13 @@ struct ModManagerView: View {
             } onCancellation: {
                 presentation.exportedModSet = nil
             }
+    }
+
+    private func showingSheetsAndNotices(
+        on content: some View,
+        _ presentationState: ModManagerPresentationState
+    ) -> some View {
+        content
             .sheet(item: activeSheet) { sheet in
                 sheetContent(for: sheet, presentationState: presentationState)
             }
@@ -138,6 +159,14 @@ struct ModManagerView: View {
             .onChange(of: presentationState.state.pendingLastSessionNotice?.id) {
                 syncLastSessionNotice()
             }
+    }
+
+    /// Keeps the window up to date with the library, from the moment it opens.
+    private func followingLibrary(
+        on content: some View,
+        _ presentationState: ModManagerPresentationState
+    ) -> some View {
+        content
             .onChange(of: presentationState.state.modSets) {
                 syncLibrarySelection(presentationState)
             }
@@ -163,7 +192,6 @@ struct ModManagerView: View {
             .onReceive(NotificationCenter.default.publisher(for: SeedBoxShortcutRouter.didRequestShortcutNotification)) { _ in
                 syncAppShortcutRequest()
             }
-            .focusedValue(\.modManagerCommandContext, commandContext(presentationState))
     }
 
     @ViewBuilder

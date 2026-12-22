@@ -313,9 +313,8 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         switch await viewModel.prepareImportPreview(from: [invalidZipURL]) {
         case .success:
             XCTFail("Invalid mod archives should not produce an import preview.")
-        case .failure(.recorded(let event)):
-            XCTAssertEqual(event.severity, .error)
-            XCTAssertTrue(event.message.contains("Could not preview mods"))
+        case .failure(.failed(let message)):
+            XCTAssertTrue(message.contains("Could not preview mods"))
         case .failure(let outcome):
             XCTFail("Expected a recorded preview error, got \(outcome).")
         }

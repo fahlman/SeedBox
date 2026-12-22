@@ -123,7 +123,7 @@ actor ModManagerService {
 
         let resolvedURL = selectedURL.standardizedFileURL.resolvingSymlinksInPath()
         guard resolvedURL.lastPathComponent == StardewInstall.modFolderName else {
-            record(AppStrings.Status.chooseFolderNamed(StardewInstall.modFolderName), in: &nextState)
+            recordFailure(AppStrings.Status.chooseFolderNamed(StardewInstall.modFolderName), in: &nextState)
             return nextState
         }
 
@@ -142,7 +142,7 @@ actor ModManagerService {
             )
             return nextState
         } catch {
-            record(AppStrings.Status.couldNotSaveFolderAccess(error.localizedDescription), severity: .error, in: &nextState)
+            recordFailure(AppStrings.Status.couldNotSaveFolderAccess(error.localizedDescription), in: &nextState)
             return nextState
         }
     }
@@ -150,7 +150,7 @@ actor ModManagerService {
     func createModFolder(from state: ModManagerState) -> ModManagerState {
         var nextState = state
         guard nextState.hasSavedFolderAccess else {
-            record(AppStrings.Status.chooseModsFolderBeforeCreating, in: &nextState)
+            recordFailure(AppStrings.Status.chooseModsFolderBeforeCreating, in: &nextState)
             return nextState
         }
 
@@ -171,7 +171,7 @@ actor ModManagerService {
         } catch is SecurityScopedFolderAccessError {
             return nextState
         } catch {
-            record(AppStrings.Status.couldNotCreateModFolder(error.localizedDescription), severity: .error, in: &nextState)
+            recordFailure(AppStrings.Status.couldNotCreateModFolder(error.localizedDescription), in: &nextState)
             return nextState
         }
     }
@@ -189,7 +189,7 @@ actor ModManagerService {
         }
 
         guard !selectedURLs.isEmpty else {
-            record(AppStrings.Status.chooseModFoldersOrZipArchives, in: &nextState)
+            recordFailure(AppStrings.Status.chooseModFoldersOrZipArchives, in: &nextState)
             return nextState
         }
 
@@ -220,7 +220,7 @@ actor ModManagerService {
         } catch is SecurityScopedFolderAccessError {
             return nextState
         } catch {
-            record(AppStrings.Status.couldNotAddMods(error.localizedDescription), severity: .error, in: &nextState)
+            recordFailure(AppStrings.Status.couldNotAddMods(error.localizedDescription), in: &nextState)
             return nextState
         }
     }
@@ -239,7 +239,7 @@ actor ModManagerService {
 
         guard preview.canInstall else {
             ModLibrary.discardImportPreview(preview)
-            record(AppStrings.Status.noModFoldersInstalled, in: &nextState)
+            recordFailure(AppStrings.Status.noModFoldersInstalled, in: &nextState)
             return nextState
         }
 
@@ -271,7 +271,7 @@ actor ModManagerService {
         } catch is SecurityScopedFolderAccessError {
             return nextState
         } catch {
-            record(AppStrings.Status.couldNotAddMods(error.localizedDescription), severity: .error, in: &nextState)
+            recordFailure(AppStrings.Status.couldNotAddMods(error.localizedDescription), in: &nextState)
             return nextState
         }
     }
@@ -318,7 +318,7 @@ actor ModManagerService {
             return nextState
         } catch {
             nextState = refreshedState(from: nextState)
-            record(AppStrings.Status.couldNotUpdateMod(mod.displayName, errorDescription: error.localizedDescription), severity: .error, in: &nextState)
+            recordFailure(AppStrings.Status.couldNotUpdateMod(mod.displayName, errorDescription: error.localizedDescription), in: &nextState)
             return nextState
         }
     }
@@ -368,36 +368,35 @@ actor ModManagerService {
             return nextState
         } catch {
             nextState = refreshedState(from: nextState)
-            record(
+            recordFailure(
                 AppStrings.Status.couldNotUpdateMod(
                     mods[0].displayName,
                     errorDescription: error.localizedDescription
                 ),
-                severity: .error,
                 in: &nextState
             )
             return nextState
         }
 
         nextState = refreshedState(from: nextState)
+        let failureMessage = failedMods.first.map { failure in
+            AppStrings.Status.couldNotUpdateMod(
+                failure.mod.displayName,
+                errorDescription: failure.error.localizedDescription
+            )
+        }
+        if let failureMessage {
+            recordFailure(failureMessage, in: &nextState)
+        }
         guard !changedMods.isEmpty else {
-            if let firstFailure = failedMods.first {
-                record(AppStrings.Status.couldNotUpdateMod(
-                        firstFailure.mod.displayName,
-                        errorDescription: firstFailure.error.localizedDescription
-                    ), severity: .error, in: &nextState)
-            }
             return nextState
         }
 
         var changeMessage = enabled
             ? AppStrings.Status.enabledMods(count: changedMods.count)
             : AppStrings.Status.disabledMods(count: changedMods.count)
-        if let firstFailure = failedMods.first {
-            changeMessage += " " + AppStrings.Status.couldNotUpdateMod(
-                firstFailure.mod.displayName,
-                errorDescription: firstFailure.error.localizedDescription
-            )
+        if let failureMessage {
+            changeMessage += " " + failureMessage
         }
         record(changeMessage, in: &nextState)
         var savedState = saveModChangesToSelectedModSet(
@@ -457,7 +456,7 @@ actor ModManagerService {
             return nextState
         } catch {
             nextState = refreshedState(from: nextState)
-            record(AppStrings.Status.couldNotDeleteMod(mod.displayName, errorDescription: error.localizedDescription), severity: .error, in: &nextState)
+            recordFailure(AppStrings.Status.couldNotDeleteMod(mod.displayName, errorDescription: error.localizedDescription), in: &nextState)
             return nextState
         }
     }
@@ -524,9 +523,8 @@ actor ModManagerService {
             return nextState
         } catch {
             nextState = refreshedState(from: nextState)
-            record(
+            recordFailure(
                 AppStrings.Status.couldNotResolveDuplicates(error.localizedDescription),
-                severity: .error,
                 in: &nextState
             )
             return nextState
@@ -575,7 +573,7 @@ actor ModManagerService {
         }
 
         guard !archivedMods.isEmpty else {
-            record(AppStrings.Status.chooseArchivedModsToRestore, in: &nextState)
+            recordFailure(AppStrings.Status.chooseArchivedModsToRestore, in: &nextState)
             return nextState
         }
 
@@ -611,7 +609,7 @@ actor ModManagerService {
             return nextState
         } catch {
             nextState = refreshedState(from: nextState)
-            record(AppStrings.Status.couldNotRestoreArchivedMods(error.localizedDescription), severity: .error, in: &nextState)
+            recordFailure(AppStrings.Status.couldNotRestoreArchivedMods(error.localizedDescription), in: &nextState)
             return nextState
         }
     }
@@ -622,7 +620,7 @@ actor ModManagerService {
     ) -> ModManagerState {
         var nextState = state
         guard !archivedMods.isEmpty else {
-            record(AppStrings.Status.chooseArchivedModsToDelete, in: &nextState)
+            recordFailure(AppStrings.Status.chooseArchivedModsToDelete, in: &nextState)
             return nextState
         }
 
@@ -644,9 +642,8 @@ actor ModManagerService {
             return nextState
         } catch {
             nextState = refreshedState(from: nextState)
-            record(
+            recordFailure(
                 AppStrings.Status.couldNotDeleteArchivedMods(error.localizedDescription),
-                severity: .error,
                 in: &nextState
             )
             return nextState
@@ -671,7 +668,7 @@ actor ModManagerService {
             return refreshedState
         } catch {
             nextState = refreshedState(from: nextState)
-            record(AppStrings.Status.couldNotPruneArchivedMods(error.localizedDescription), severity: .error, in: &nextState)
+            recordFailure(AppStrings.Status.couldNotPruneArchivedMods(error.localizedDescription), in: &nextState)
             return nextState
         }
     }

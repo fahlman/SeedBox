@@ -60,7 +60,6 @@ extension ModManagerService {
                 .map(\.normalizedFolderToken)
         )
         var changeMessage = installSummary(for: installResult)
-        var changeSeverity = StatusEvent.Severity.info
         let failedConfigNames = installResult.updated
             .filter(\.configPreservationFailed)
             .map(\.displayName)
@@ -68,7 +67,6 @@ extension ModManagerService {
             changeMessage += " " + AppStrings.Status.couldNotPreserveConfigs(
                 failedConfigNames.joined(separator: ", ")
             )
-            changeSeverity = .error
         }
 
         do {
@@ -87,7 +85,7 @@ extension ModManagerService {
             }
 
             nextState = refreshedState(from: nextState)
-            record(changeMessage, severity: changeSeverity, in: &nextState)
+            record(changeMessage, in: &nextState)
 
             let savedState = saveSelectedModSetIfNeeded(
                 afterInstalling: installResult,
@@ -116,11 +114,15 @@ extension ModManagerService {
                 settings: sourceCleanupSettings,
                 in: &auditedState
             )
+            // An offer about the original files already shows this message.
+            if !failedConfigNames.isEmpty, auditedState.pendingSourceCleanupOffer == nil {
+                recordFailure(changeMessage, in: &auditedState)
+            }
             return auditedState
         } catch is SecurityScopedFolderAccessError {
             return nextState
         } catch {
-            record(AppStrings.Status.couldNotReconcileInstalledMods(error.localizedDescription), severity: .error, in: &nextState)
+            recordFailure(AppStrings.Status.couldNotReconcileInstalledMods(error.localizedDescription), in: &nextState)
             return nextState
         }
     }
@@ -200,7 +202,10 @@ extension ModManagerService {
         } catch is SecurityScopedFolderAccessError {
             return nextState
         } catch {
-            record(AppStrings.Status.couldNotReconcileAddedMods(error.localizedDescription), severity: .error, in: &nextState)
+            recordBackgroundProblem(
+                AppStrings.Status.couldNotReconcileAddedMods(error.localizedDescription),
+                in: &nextState
+            )
             return nextState
         }
     }

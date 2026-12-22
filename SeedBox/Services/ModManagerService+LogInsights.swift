@@ -25,9 +25,8 @@ extension ModManagerService {
             )
             return commit(nextState)
         } catch {
-            record(
+            recordFailure(
                 AppStrings.Status.couldNotSaveFolderAccess(error.localizedDescription),
-                severity: .error,
                 in: &nextState
             )
             return commit(nextState)

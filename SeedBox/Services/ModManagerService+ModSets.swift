@@ -37,7 +37,7 @@ extension ModManagerService {
             record(successMessage ?? AppStrings.Status.updatedModSet(selectedSet.name), in: &nextState)
             return refreshedState(from: nextState)
         } catch {
-            record(AppStrings.Status.couldNotSaveModSet(error.localizedDescription), severity: .error, in: &nextState)
+            recordFailure(AppStrings.Status.couldNotSaveModSet(error.localizedDescription), in: &nextState)
             return nextState
         }
     }
@@ -141,7 +141,7 @@ extension ModManagerService {
             )
             return refreshedState
         } catch {
-            record(AppStrings.Status.couldNotCreateModSet(error.localizedDescription), severity: .error, in: &nextState)
+            recordFailure(AppStrings.Status.couldNotCreateModSet(error.localizedDescription), in: &nextState)
             return nextState
         }
     }
@@ -179,7 +179,7 @@ extension ModManagerService {
 
         let trimmedName = details.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else {
-            record(AppStrings.Status.setNameCannotBeEmpty, in: &nextState)
+            recordFailure(AppStrings.Status.setNameCannotBeEmpty, in: &nextState)
             return nextState
         }
 
@@ -195,7 +195,7 @@ extension ModManagerService {
                 == trimmedName.lowercased()
         }
         if hasConflict {
-            record(AppStrings.Errors.duplicateModSetName(trimmedName), severity: .error, in: &nextState)
+            recordFailure(AppStrings.Errors.duplicateModSetName(trimmedName), in: &nextState)
             return nextState
         }
 
@@ -205,9 +205,8 @@ extension ModManagerService {
                 .availableBaseSets(for: currentSet.id, in: nextState.modSets)
                 .first { $0.id == parentID }
             guard newBase != nil else {
-                record(
+                recordFailure(
                     AppStrings.Errors.baseSetUnavailable(for: currentSet.name),
-                    severity: .error,
                     in: &nextState
                 )
                 return nextState
@@ -231,7 +230,7 @@ extension ModManagerService {
                 install: install(for: nextState)
             )
         } catch {
-            record(AppStrings.Status.couldNotSaveModSet(error.localizedDescription), severity: .error, in: &nextState)
+            recordFailure(AppStrings.Status.couldNotSaveModSet(error.localizedDescription), in: &nextState)
             return nextState
         }
 
@@ -296,9 +295,8 @@ extension ModManagerService {
             )
             return refreshed
         } catch {
-            record(
+            recordFailure(
                 AppStrings.Status.couldNotImportModSet(error.localizedDescription),
-                severity: .error,
                 in: &nextState
             )
             return nextState
@@ -340,9 +338,8 @@ extension ModManagerService {
             record(AppStrings.Status.createdModSet(set.name), in: &refreshed)
             return refreshed
         } catch {
-            record(
+            recordFailure(
                 AppStrings.Status.couldNotCreateModSet(error.localizedDescription),
-                severity: .error,
                 in: &nextState
             )
             return nextState
@@ -361,7 +358,7 @@ extension ModManagerService {
         }
 
         guard let setToApply = nextState.modSets.first(where: { $0.id == id }) else {
-            record(AppStrings.Status.couldNotApplySetSelectionMissing, severity: .error, in: &nextState)
+            recordFailure(AppStrings.Status.couldNotApplySetSelectionMissing, in: &nextState)
             return nextState
         }
 
@@ -383,7 +380,7 @@ extension ModManagerService {
         } catch is SecurityScopedFolderAccessError {
             return nextState
         } catch {
-            record(AppStrings.Status.couldNotApplySet(error.localizedDescription), severity: .error, in: &nextState)
+            recordFailure(AppStrings.Status.couldNotApplySet(error.localizedDescription), in: &nextState)
             return nextState
         }
     }
@@ -423,7 +420,7 @@ extension ModManagerService {
             for dependent in dependents {
                 try? ModSetStore.saveSet(dependent, install: install(for: nextState))
             }
-            record(AppStrings.Status.couldNotDeleteModSet(error.localizedDescription), severity: .error, in: &nextState)
+            recordFailure(AppStrings.Status.couldNotDeleteModSet(error.localizedDescription), in: &nextState)
             return nextState
         }
 

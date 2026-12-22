@@ -44,7 +44,7 @@ extension ModManagerService {
             return true
         }
 
-        record(blockedMessage, in: &state)
+        recordFailure(blockedMessage, in: &state)
         return false
     }
 
@@ -62,12 +62,20 @@ extension ModManagerService {
         folderAccessCoordinator.performIfAvailable(state: &state, operation)
     }
 
-    func record(
-        _ message: String,
-        severity: StatusEvent.Severity = .info,
-        in state: inout ModManagerState
-    ) {
-        state.activityStatus = StatusEvent(severity: severity, message: message)
+    /// Notes what Seed Box did.
+    func record(_ message: String, in state: inout ModManagerState) {
+        state.activityStatus = StatusEvent(severity: .info, message: message)
+    }
+
+    /// Notes that something the person asked for failed or was refused.
+    func recordFailure(_ message: String, in state: inout ModManagerState) {
+        state.activityStatus = StatusEvent(severity: .error, message: message)
+    }
+
+    /// Notes a problem Seed Box ran into on its own, such as while rescanning
+    /// the Mods folder.
+    func recordBackgroundProblem(_ message: String, in state: inout ModManagerState) {
+        state.activityStatus = StatusEvent(severity: .error, message: message)
     }
 
     func setSelectedModSetID(_ id: String, in state: inout ModManagerState) {

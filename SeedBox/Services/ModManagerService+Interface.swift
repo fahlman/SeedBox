@@ -157,10 +157,7 @@ extension ModManagerService {
 
     func setMod(id: ModInfo.ID, enabled: Bool) -> ModManagerState {
         guard let mod = state.mods.first(where: { $0.id == id }) else {
-            return recordActivity(
-                CocoaError(.fileNoSuchFile).localizedDescription,
-                severity: .error
-            )
+            return recordFailure(CocoaError(.fileNoSuchFile).localizedDescription)
         }
         return commit(setMod(mod, enabled: enabled, in: state))
     }
@@ -186,10 +183,7 @@ extension ModManagerService {
         let requestedIDs = Set(ids)
         let mods = state.mods.filter { requestedIDs.contains($0.id) }
         guard mods.count == requestedIDs.count else {
-            return recordActivity(
-                CocoaError(.fileNoSuchFile).localizedDescription,
-                severity: .error
-            )
+            return recordFailure(CocoaError(.fileNoSuchFile).localizedDescription)
         }
         return commit(setMods(mods, enabled: enabled, in: state))
     }
@@ -207,10 +201,7 @@ extension ModManagerService {
         )
         guard before.count == requestedIDs.count else {
             return ModManagerServiceResult(
-                state: recordActivity(
-                    CocoaError(.fileNoSuchFile).localizedDescription,
-                    severity: .error
-                ),
+                state: recordFailure(CocoaError(.fileNoSuchFile).localizedDescription),
                 value: []
             )
         }
@@ -241,10 +232,7 @@ extension ModManagerService {
 
     func deleteMod(id: ModInfo.ID) -> ModManagerState {
         guard let mod = state.mods.first(where: { $0.id == id }) else {
-            return recordActivity(
-                CocoaError(.fileNoSuchFile).localizedDescription,
-                severity: .error
-            )
+            return recordFailure(CocoaError(.fileNoSuchFile).localizedDescription)
         }
         return commit(deleteMod(mod, in: state))
     }
@@ -262,10 +250,7 @@ extension ModManagerService {
         let requestedIDs = Set(ids)
         let archivedMods = state.archivedMods.filter { requestedIDs.contains($0.id) }
         guard archivedMods.count == requestedIDs.count else {
-            return recordActivity(
-                CocoaError(.fileNoSuchFile).localizedDescription,
-                severity: .error
-            )
+            return recordFailure(CocoaError(.fileNoSuchFile).localizedDescription)
         }
         return commit(restoreArchivedMods(archivedMods, in: state))
     }
@@ -333,10 +318,7 @@ extension ModManagerService {
         let requestedIDs = Set(ids)
         let archivedMods = state.archivedMods.filter { requestedIDs.contains($0.id) }
         guard archivedMods.count == requestedIDs.count else {
-            return recordActivity(
-                CocoaError(.fileNoSuchFile).localizedDescription,
-                severity: .error
-            )
+            return recordFailure(CocoaError(.fileNoSuchFile).localizedDescription)
         }
         return commit(deleteArchivedMods(archivedMods, in: state))
     }
@@ -347,13 +329,10 @@ extension ModManagerService {
 
     func restorePreviousVersion(ofModWithID id: ModInfo.ID) -> ModManagerState {
         guard let mod = state.mods.first(where: { $0.id == id }) else {
-            return recordActivity(
-                CocoaError(.fileNoSuchFile).localizedDescription,
-                severity: .error
-            )
+            return recordFailure(CocoaError(.fileNoSuchFile).localizedDescription)
         }
         guard let archivedMod = ModArchive.previousVersion(for: mod, in: state.archivedMods) else {
-            return recordActivity(AppStrings.Status.noPreviousVersionAvailable(mod.displayName))
+            return recordFailure(AppStrings.Status.noPreviousVersionAvailable(mod.displayName))
         }
 
         return restoreArchivedMods(ids: [archivedMod.id])
@@ -445,10 +424,7 @@ extension ModManagerService {
 
     func deleteModSet(id: ModSet.ID) -> ModManagerState {
         guard let set = state.modSets.first(where: { $0.id == id }) else {
-            return recordActivity(
-                CocoaError(.fileNoSuchFile).localizedDescription,
-                severity: .error
-            )
+            return recordFailure(CocoaError(.fileNoSuchFile).localizedDescription)
         }
         return commit(deleteModSet(set, in: state))
     }
@@ -541,12 +517,21 @@ extension ModManagerService {
         return commitSettingsMirror()
     }
 
-    func recordActivity(
-        _ message: String,
-        severity: StatusEvent.Severity = .info
-    ) -> ModManagerState {
+    func recordActivity(_ message: String) -> ModManagerState {
         var nextState = state
-        record(message, severity: severity, in: &nextState)
+        record(message, in: &nextState)
+        return commit(nextState)
+    }
+
+    func recordFailure(_ message: String) -> ModManagerState {
+        var nextState = state
+        recordFailure(message, in: &nextState)
+        return commit(nextState)
+    }
+
+    func recordBackgroundProblem(_ message: String) -> ModManagerState {
+        var nextState = state
+        recordBackgroundProblem(message, in: &nextState)
         return commit(nextState)
     }
 
@@ -556,7 +541,7 @@ extension ModManagerService {
         var nextState = state
         nextState.hasSavedFolderAccess = false
         if let message {
-            record(message, severity: .error, in: &nextState)
+            recordFailure(message, in: &nextState)
         }
         return commit(nextState)
     }

@@ -19,7 +19,7 @@ extension ModManagerService {
             enabledTokens: tokens(enabled: true),
             disabledTokens: tokens(enabled: false)
         ) else {
-            record(AppStrings.Status.bisectionNeedsMoreMods, in: &nextState)
+            recordFailure(AppStrings.Status.bisectionNeedsMoreMods, in: &nextState)
             return commit(nextState)
         }
 
@@ -51,9 +51,8 @@ extension ModManagerService {
             return commit(nextState)
         } catch {
             AppLog.bisection.error("Bisection step failed: \(error)")
-            record(
+            recordFailure(
                 AppStrings.Status.couldNotUpdateBisection(error.localizedDescription),
-                severity: .error,
                 in: &nextState
             )
             return commit(nextState)
@@ -81,7 +80,7 @@ extension ModManagerService {
                 if Set(narrowedSession.testingTokens) == Set(narrowedSession.candidateTokens) {
                     return finishBisection(
                         session,
-                        message: AppStrings.Status.bisectionNarrowedToGroup(
+                        finding: AppStrings.Status.bisectionNarrowedToGroup(
                             modNames(for: narrowedSession.candidateTokens, in: nextState)
                         ),
                         disabledTokens: [],
@@ -102,7 +101,7 @@ extension ModManagerService {
             case .identified(let identifiedToken):
                 return finishBisection(
                     session,
-                    message: AppStrings.Status.bisectionIdentified(
+                    finding: AppStrings.Status.bisectionIdentified(
                         modNames(for: [identifiedToken], in: nextState)
                     ),
                     disabledTokens: [identifiedToken],
@@ -111,7 +110,7 @@ extension ModManagerService {
             case .narrowedTo(let tokens):
                 return finishBisection(
                     session,
-                    message: AppStrings.Status.bisectionNarrowedToGroup(
+                    finding: AppStrings.Status.bisectionNarrowedToGroup(
                         modNames(for: tokens, in: nextState)
                     ),
                     disabledTokens: [],
@@ -120,7 +119,7 @@ extension ModManagerService {
             case .cleared:
                 return finishBisection(
                     session,
-                    message: AppStrings.Status.bisectionCleared,
+                    finding: AppStrings.Status.bisectionCleared,
                     disabledTokens: [],
                     in: nextState
                 )
@@ -129,9 +128,8 @@ extension ModManagerService {
             return commit(nextState)
         } catch {
             AppLog.bisection.error("Bisection step failed: \(error)")
-            record(
+            recordFailure(
                 AppStrings.Status.couldNotUpdateBisection(error.localizedDescription),
-                severity: .error,
                 in: &nextState
             )
             return commit(nextState)
@@ -146,7 +144,7 @@ extension ModManagerService {
 
         return finishBisection(
             session,
-            message: AppStrings.Status.bisectionCancelled,
+            finding: nil,
             disabledTokens: [],
             in: nextState
         )
@@ -155,10 +153,11 @@ extension ModManagerService {
     /// Restores the original enabled states (minus any tokens that should
     /// stay disabled, such as an identified culprit) and ends the session. If
     /// that fails, the session stays, because it holds the only record of the
-    /// original states and the person can try again.
+    /// original states and the person can try again. `finding` is what the
+    /// search learned, or nil when the person cancelled it.
     private func finishBisection(
         _ session: ModBisectionSession,
-        message: String,
+        finding: String?,
         disabledTokens: [String],
         in state: ModManagerState
     ) -> ModManagerState {
@@ -169,18 +168,17 @@ extension ModManagerService {
             nextState = try applyEnabledTokens(restoredTokens, for: session, in: nextState)
         } catch {
             AppLog.bisection.error("Bisection step failed: \(error)")
-            record(
+            recordFailure(
                 AppStrings.Status.couldNotUpdateBisection(error.localizedDescription),
-                severity: .error,
                 in: &nextState
             )
             return commit(nextState)
         }
 
         nextState.bisectionSession = nil
-        record(message, in: &nextState)
+        record(finding ?? AppStrings.Status.bisectionCancelled, in: &nextState)
         auditBisection(
-            summary: message,
+            summary: nextState.activityMessage,
             details: [
                 "event": "finished",
                 "disabled": disabledTokens.joined(separator: "\n")
