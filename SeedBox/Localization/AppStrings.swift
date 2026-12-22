@@ -987,6 +987,8 @@ enum AppStrings {
         static let noArchivedMods = String(localized: "No archived mods")
         static let noMatchingArchivedMods = String(localized: "No matching archived mods")
         static let pruneExpiredArchives = String(localized: "Prune Expired Archives")
+        static let quickLookManifest = String(localized: "Quick Look Manifest")
+        static let quickLookSettings = String(localized: "Quick Look Settings")
         static let reasonColumn = String(localized: "Reason")
         static let restore = String(localized: "Restore")
         static let revealInFinder = String(localized: "Reveal in Finder")

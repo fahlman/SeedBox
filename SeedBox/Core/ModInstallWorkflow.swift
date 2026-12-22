@@ -491,13 +491,12 @@ enum ModInstallWorkflow {
         to destinationURL: URL,
         fileManager: FileManager
     ) -> ConfigPreservationOutcome {
-        let configFileName = "config.json"
-        let sourceConfigURL = sourceModURL.appendingPathComponent(configFileName)
+        let sourceConfigURL = sourceModURL.appendingPathComponent(ModInfo.configFileName)
         guard fileManager.fileExists(atPath: sourceConfigURL.path) else {
             return .nothingToPreserve
         }
 
-        let destinationConfigURL = destinationURL.appendingPathComponent(configFileName)
+        let destinationConfigURL = destinationURL.appendingPathComponent(ModInfo.configFileName)
         let stagedConfigURL = destinationURL.appendingPathComponent(".seedbox-config-staging")
         try? fileManager.removeItem(at: stagedConfigURL)
 
