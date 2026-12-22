@@ -18,7 +18,7 @@ final class SecurityScopedFolderAccess: @unchecked Sendable {
     private let defaults: UserDefaults
     private let bookmarkKey: String
 
-    init(defaults: UserDefaults = .standard, bookmarkKey: String = "stardewFolderBookmarkData") {
+    init(defaults: UserDefaults, bookmarkKey: String = "stardewFolderBookmarkData") {
         self.defaults = defaults
         self.bookmarkKey = bookmarkKey
     }

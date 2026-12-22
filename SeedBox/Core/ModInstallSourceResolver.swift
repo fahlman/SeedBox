@@ -18,6 +18,7 @@ enum ModInstallSourceResolver {
 
     static func resolveAll(
         from sourceURLs: [URL],
+        temporaryDirectory: URL,
         sourceLimits: ModArchiveExtractionLimits = .standard,
         selectionLimits: ModImportSelectionLimits = .standard,
         fileManager: FileManager = .default
@@ -29,6 +30,7 @@ enum ModInstallSourceResolver {
         }
 
         ModImportSecurity.removeAbandonedExtractionDirectories(
+            in: temporaryDirectory,
             fileManager: fileManager
         )
 
@@ -48,6 +50,7 @@ enum ModInstallSourceResolver {
         for sourceURL in sourceURLs {
             let resolvedSource = try resolveSource(
                 from: sourceURL,
+                temporaryDirectory: temporaryDirectory,
                 limits: sourceLimits,
                 fileManager: fileManager
             )
@@ -72,14 +75,17 @@ enum ModInstallSourceResolver {
 
     static func resolve(
         from sourceURL: URL,
+        temporaryDirectory: URL,
         limits: ModArchiveExtractionLimits = .standard,
         fileManager: FileManager = .default
     ) throws -> ModInstallSource {
         ModImportSecurity.removeAbandonedExtractionDirectories(
+            in: temporaryDirectory,
             fileManager: fileManager
         )
         return try resolveSource(
             from: sourceURL,
+            temporaryDirectory: temporaryDirectory,
             limits: limits,
             fileManager: fileManager
         )
@@ -87,6 +93,7 @@ enum ModInstallSourceResolver {
 
     private static func resolveSource(
         from sourceURL: URL,
+        temporaryDirectory: URL,
         limits: ModArchiveExtractionLimits,
         fileManager: FileManager
     ) throws -> ModInstallSource {
@@ -124,12 +131,12 @@ enum ModInstallSourceResolver {
         try ModImportSecurity.validateAvailableCapacity(
             for: declaredUsage.totalByteCount,
             sourceURL: sourceURL,
-            destinationDirectoryURL: fileManager.temporaryDirectory,
+            destinationDirectoryURL: temporaryDirectory,
             limits: limits
         )
 
         let temporaryExtractionDirectory = try SecureTemporaryWorkspace.create(
-            in: fileManager.temporaryDirectory,
+            in: temporaryDirectory,
             prefix: ModImportSecurity.extractionDirectoryPrefix,
             markerFileName: ModImportSecurity.extractionMarkerFileName,
             fileManager: fileManager

@@ -5,21 +5,21 @@ import Synchronization
 // handed to the service actor, which owns persistence from then on.
 final class ModManagerStateStore: @unchecked Sendable {
     private let folderAccess: SecurityScopedFolderAccess
-    private let modSetDirectory: URL
+    private let folders: AppFolders
     private let smartModSetStoreURL: URL
     private let preferences: ModManagerPreferences
     private let canSaveUserSmartModSets = Mutex(true)
 
     init(
         folderAccess: SecurityScopedFolderAccess,
-        modSetDirectory: URL,
+        folders: AppFolders,
         smartModSetStoreURL: URL? = nil,
         preferences: ModManagerPreferences
     ) {
         self.folderAccess = folderAccess
-        self.modSetDirectory = modSetDirectory
+        self.folders = folders
         self.smartModSetStoreURL = smartModSetStoreURL
-            ?? StardewInstall.smartModSetStoreURL(forModSetDirectory: modSetDirectory)
+            ?? StardewInstall.smartModSetStoreURL(forModSetDirectory: folders.modSetDirectory)
         self.preferences = preferences
     }
 
@@ -120,14 +120,12 @@ final class ModManagerStateStore: @unchecked Sendable {
     }
 
     func initialState(selectedModSetID: String) -> ModManagerState {
-        let defaultModsPath = StardewInstall.defaultModsDirectory().path
         let bookmarkedDirectoryPath = try? folderAccess.resolveBookmarkURL()?.path
         let savedDirectoryPath = preferences.modsDirectoryPath
-        let initialDirectoryPath = bookmarkedDirectoryPath ?? savedDirectoryPath ?? defaultModsPath
-        let install = StardewInstall(
-            modsDirectory: URL(fileURLWithPath: initialDirectoryPath, isDirectory: true),
-            modSetDirectory: modSetDirectory
-        )
+        let initialDirectoryPath = bookmarkedDirectoryPath
+            ?? savedDirectoryPath
+            ?? folders.defaultModsDirectory().path
+        let install = folders.install(modsDirectoryPath: initialDirectoryPath)
         let smartModSetLoad = loadUserSmartModSets()
 
         return ModManagerState(
@@ -152,7 +150,7 @@ final class ModManagerStateStore: @unchecked Sendable {
             },
             bisectionSession: preferences.bisectionSession,
             auditTrail: AuditTrailState(
-                logPath: StardewInstall.auditLogURL(forModSetDirectory: modSetDirectory).path,
+                logPath: install.auditLogURL.path,
                 recentEntries: [],
                 lastErrorMessage: nil
             ),
@@ -212,10 +210,7 @@ final class ModManagerStateStore: @unchecked Sendable {
         let restoredDirectoryPath = bookmarkedDirectoryPath
             ?? preferences.modsDirectoryPath
             ?? currentState.modsDirectoryPath
-        let install = StardewInstall(
-            modsDirectory: URL(fileURLWithPath: restoredDirectoryPath, isDirectory: true),
-            modSetDirectory: modSetDirectory
-        )
+        let install = folders.install(modsDirectoryPath: restoredDirectoryPath)
 
         var nextState = currentState
         nextState.modsDirectoryPath = restoredDirectoryPath

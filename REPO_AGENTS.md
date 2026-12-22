@@ -17,7 +17,53 @@ Read the shared `AGENTS.md` first, then `README.md` and `CONTRIBUTING.md`.
   folder. Included All, None, and Default sets cannot be edited, renamed, or
   deleted. Active user-created sets track user changes.
 - Network update checks are optional; diagnostics remain local unless the user
-  exports them. Tests should use fixture folders, not a real game installation.
+  exports them.
+
+### Keeping tests away from the user's data
+
+- Tests use fixture folders, not a real game installation.
+- Tests run only in the `Debug Tests` configuration, which both schemes that run
+  them select. It starts the empty `TestHostApp` instead of `SeedBoxApp`, and
+  its own bundle identifier gives it a separate container and settings. The
+  `SEEDBOX_TEST_HOST` compilation condition makes that choice when the app is
+  built, and the tests don't compile without it. Don't replace it with a check
+  at launch: one that fails would start the real app.
+- The host has its own permissions and claims no file types.
+  `TestHost.entitlements` leaves out the network and files the user picks, and
+  the host's `Info.plist` is generated, so it never competes with the real app
+  for `.seedboxset` files.
+- When Xcode builds for testing, it can add read-only access to the whole disk
+  and a connection to its test services. The sandbox then still stops the host
+  from writing outside its container, but not from reading. macOS's own privacy
+  protection still applies. Beyond that, only the code keeps tests from reading
+  the user's files, through the arguments described below.
+- Apart from the compilation condition, bundle identifier, version, display
+  name, entitlements, outgoing network setting and `Info.plist`, `Debug Tests`
+  has the same settings as `Debug`. Change both together.
+- Types that reach outside a test take what they reach as an argument with no
+  default, so a test can't fall back to the user's own: the folders Seed Box
+  searches and writes in (`AppFolders`), `UserDefaults`, notifications, the
+  Trash, the network session and the Spotlight index. Showing files in Finder
+  and subscribing to crash reports have no such argument, so tests don't call
+  them.
+- After a change to the host's settings, entitlements or `Info.plist`, check the
+  built app before it first runs. Use `xcodebuild build-for-testing`, then
+  `xcodebuild test-without-building` on that same build. Stop unless its bundle
+  identifier is `com.fahlsing.SeedBox.TestHost`, its `Info.plist` has no
+  `CFBundleDocumentTypes` or `UTExportedTypeDeclarations`, and `codesign -d
+  --entitlements - --xml` shows these `com.apple.security` entitlements and no
+  others.
+  - Required, each `true`:
+    - `app-sandbox`, without which nothing confines the tests;
+    - `files.bookmarks.app-scope`, which lets tests save bookmarks to their own
+      folders;
+    - `get-task-allow`, with which Xcode's test runner can attach. A build
+      setting adds it, so check that it's there.
+  - Allowed when Xcode adds them for a test build, with only these values:
+    - `temporary-exception.files.absolute-path.read-only`: `/`, with which
+      Xcode's test runner reads its configuration and frameworks;
+    - `temporary-exception.mach-lookup.global-name`: `com.apple.testmanagerd`,
+      `com.apple.dt.testmanagerd.runner` and `com.apple.coresymbolicationd`.
 
 ## Choosing checks
 
@@ -42,34 +88,37 @@ how the app builds or runs:
   test.
 - Version and build numbers (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`):
   `plutil -lint SeedBox.xcodeproj/project.pbxproj`, and confirm with `grep`
-  that every target configuration has the new value. About shows these
-  numbers, but changing only the numbers needs no screen check. A change to
-  how About shows them does.
+  that every target configuration except `Debug Tests`, which is never released
+  and stays at 0.0.0 (0), has the new value. About shows these numbers, but
+  changing only the numbers needs no screen check. A change to how About shows
+  them does.
 - `Scripts/release-zip.zsh`: `zsh -n Scripts/release-zip.zsh`, which checks
   syntax only. Running the script is a build; see Release script runs below.
 
 **Full test: the documented `xcodebuild test` below.** It builds the `Seed Box`
-target in `Debug`, which uses `Sandbox.entitlements` and doesn't link Sparkle,
-and runs `SeedBoxTests` inside that app. Run it for:
+target in `Debug Tests`, which doesn't link Sparkle, and runs `SeedBoxTests`
+inside that app. Run it for:
 
-- Swift code that the `Seed Box` target compiles in `Debug`, which leaves out
-  code inside `#if SEEDBOX_DIRECT`, and all Swift code in the `SeedBoxTests`
-  target (`SeedBoxTests/`);
-- resources the app loads, such as the string catalog, `Info.plist` and assets;
-- `Sandbox.entitlements`;
-- settings that change how the `Debug` build is made or runs, such as the
-  deployment target, the Swift language mode, compiler flags and compilation
-  conditions.
+- Swift code that the `Seed Box` target compiles in `Debug Tests`, which leaves
+  out code inside `#if SEEDBOX_DIRECT` and the few lines that start the real
+  app, and all Swift code in the `SeedBoxTests` target (`SeedBoxTests/`);
+- resources the app loads, such as the string catalog and assets;
+- `TestHost.entitlements`;
+- settings that `Debug` and `Debug Tests` share, such as the deployment target,
+  the Swift language mode, compiler flags and compilation conditions.
 
-**Builds of other configurations.** The full test builds only `Debug`. It
-doesn't reach the `Seed Box` target's other configurations, such as `Release`
-and the Steam configurations, or the `Seed Box Direct` target's code, settings,
-entitlements or packages. For a change that reaches only those, build each
-affected configuration with its scheme, in place of the full test. A setting
-only `Release` uses, such as its `CODE_SIGN_ENTITLEMENTS` path, needs a
-`Release` build of the `Seed Box` scheme. When a change also reaches `Debug`,
-run the full test too. A shared change the full test already covers needs no
-extra builds.
+**Builds of other configurations.** The full test builds only `Debug Tests`. It
+doesn't reach the `Seed Box` target's other configurations, such as `Debug`,
+`Release` and the Steam configurations, or the `Seed Box Direct` target's code,
+settings, entitlements or packages. It doesn't use `Info.plist` or
+`Sandbox.entitlements` either. For a change that reaches only those, build each
+affected configuration with its scheme, in place of the full test, and check a
+changed `Info.plist` or entitlement in the built app. A
+setting only `Release` uses, such as its `CODE_SIGN_ENTITLEMENTS` path, needs a
+`Release` build of the `Seed Box` scheme, and code left out by
+`SEEDBOX_TEST_HOST` needs a `Debug` build. When a change also reaches `Debug
+Tests`, run the full test too. A shared change the full test already covers
+needs no extra builds.
 
 For example, code inside `#if SEEDBOX_DIRECT` (such as
 `CheckForUpdatesButton.swift`), `DirectDownload.entitlements`, the Sparkle
@@ -97,12 +146,12 @@ as pending until an authorized run reaches it.
 **When builds and tests run.** Builds, tests and release-script runs use the
 Mac, so they wait for a scheduled time and never disturb an ACTIVE booking on
 fahlman/AgentGuidelines#22. Checks that launch the app need more. The tests run
-inside Seed Box itself (`TEST_HOST` is the app), so `xcodebuild test` opens the
-app. So does running a scheme in Xcode or opening a built app. Run these only
-in a slot assigned to that check and booked ACTIVE for it on #22, with no other
-ACTIVE booking it would disturb. The Mac must be unlocked, it must not be
-overnight, and no pause may apply to the work. An empty booking list doesn't
-grant a slot by itself.
+inside a build of Seed Box (`TEST_HOST`), so `xcodebuild test` opens an app. So
+does running a scheme in Xcode or opening a built app. Run these only in a slot
+assigned to that check and booked ACTIVE for it on #22, with no other ACTIVE
+booking it would disturb. The Mac must be unlocked, it must not be overnight,
+and no pause may apply to the work. An empty booking list doesn't grant a slot
+by itself.
 
 **Screen checks.** Seed Box has no UI tests. When a change alters what users see
 or do, someone tries it in the running app, which launches it (see above). The
@@ -301,3 +350,17 @@ on macOS Sequoia 15.8.3, on an Intel Mac where possible.
 
 The selected local tools are a dated snapshot. The other toolchain settings
 follow the shared latest-stable policy. Handle upgrades as separate tasks.
+
+### Where the tools are
+
+Checked on 2026-12-21. Ryan does any step that needs a password or a sign-in.
+
+| Tool | Where it is | If it goes missing |
+| --- | --- | --- |
+| Xcode: `xcodebuild`, `swift`, `git`, `notarytool`, `stapler` and the macOS SDK | `/Applications/Xcode.app`, from the Mac App Store. `xcode-select -p` prints `/Applications/Xcode.app/Contents/Developer`, and `xcrun --find <tool>` prints a tool's path. | Reinstall Xcode from the App Store and open it once. If `xcode-select -p` prints another path, run `sudo xcode-select --switch /Applications/Xcode.app`. |
+| GitHub CLI: `gh` | `/opt/local/bin/gh`, from MacPorts, already signed in. | `sudo port install gh`, then `gh auth login`. |
+| Sparkle's `generate_appcast`, `generate_keys` and `sign_update`, for GitHub releases only | Nowhere until they are needed. `Docs/Release.md` › Get Sparkle's tools downloads the pinned version into a new temporary folder and sets `$SPARKLE_BIN` to it. | Run those commands again. Never use a copy left by an older build or another app. |
+| Everything else the checks and `Scripts/release-zip.zsh` run, such as `zsh`, `plutil`, `PlistBuddy`, `codesign`, `spctl`, `security` and `ditto` | Part of macOS, in `/bin`, `/usr/bin`, `/usr/libexec` and `/usr/sbin`. | Reinstall or update macOS. |
+
+`Package.resolved` in `SeedBox.xcodeproj` pins ZIPFoundation and Sparkle, and
+Xcode downloads both when it builds.

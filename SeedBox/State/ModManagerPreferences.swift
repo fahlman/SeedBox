@@ -16,7 +16,7 @@ struct ModManagerPreferences {
         static let announcedLogSessionDate = "announcedLogSessionDate"
     }
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults) {
         self.defaults = defaults
     }
 

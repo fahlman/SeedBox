@@ -21,7 +21,7 @@ final class MenuBarCompanionState {
         }
     }
 
-    init(defaults: UserDefaults = .standard) {
+    init(defaults: UserDefaults) {
         self.defaults = defaults
         isEnabled = defaults.bool(forKey: Self.enabledDefaultsKey)
     }

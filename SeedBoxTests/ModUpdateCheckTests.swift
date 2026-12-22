@@ -97,9 +97,9 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
             try writeManifest(name: modName, to: modURL, version: "1.2.3")
         }
 
-        let viewModel = ModManagerViewModel(
+        let viewModel = makeViewModel(
+            for: install,
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -144,9 +144,9 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL)
 
-        let viewModel = ModManagerViewModel(
+        let viewModel = makeViewModel(
+            for: install,
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -175,9 +175,9 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL, version: "1.2.3")
 
-        let viewModel = ModManagerViewModel(
+        let viewModel = makeViewModel(
+            for: install,
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -197,9 +197,9 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL)
 
-        let viewModel = ModManagerViewModel(
+        let viewModel = makeViewModel(
+            for: install,
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -221,9 +221,9 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL)
 
-        let viewModel = ModManagerViewModel(
+        let viewModel = makeViewModel(
+            for: install,
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -244,9 +244,9 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         let modURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
         try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL)
-        let viewModel = ModManagerViewModel(
+        let viewModel = makeViewModel(
+            for: install,
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -280,9 +280,9 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         let modURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
         try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL, version: "1.0.0")
-        let viewModel = ModManagerViewModel(
+        let viewModel = makeViewModel(
+            for: install,
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -342,9 +342,9 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
             uniqueID: "SMAPI.ConsoleCommands"
         )
 
-        let viewModel = ModManagerViewModel(
+        let viewModel = makeViewModel(
+            for: install,
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -379,9 +379,9 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL)
 
-        let viewModel = ModManagerViewModel(
+        let viewModel = makeViewModel(
+            for: install,
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -417,9 +417,9 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
             uniqueID: "SMAPI.SaveBackup"
         )
 
-        let viewModel = ModManagerViewModel(
+        let viewModel = makeViewModel(
+            for: install,
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)
@@ -452,9 +452,9 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
             contentPackForUniqueID: "Pathoschild.ContentPatcher"
         )
 
-        let viewModel = ModManagerViewModel(
+        let viewModel = makeViewModel(
+            for: install,
             defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL,
             updateChecker: checker
         )
         await viewModel.chooseModsFolder(install.modDirectoryURL)

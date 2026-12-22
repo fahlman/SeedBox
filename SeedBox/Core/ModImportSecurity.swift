@@ -274,11 +274,12 @@ enum ModImportSecurity {
     }
 
     static func removeAbandonedExtractionDirectories(
+        in temporaryDirectory: URL,
         now: Date = Date(),
         fileManager: FileManager = .default
     ) {
         SecureTemporaryWorkspace.removeAbandonedDirectories(
-            in: fileManager.temporaryDirectory,
+            in: temporaryDirectory,
             prefix: extractionDirectoryPrefix,
             markerFileName: extractionMarkerFileName,
             olderThan: abandonedExtractionAge,

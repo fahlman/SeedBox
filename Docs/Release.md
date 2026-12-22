@@ -60,7 +60,8 @@ across all distribution channels.
 Before archiving for release, the person making the release updates
 `MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `SeedBox.xcodeproj` for all
 Seed Box app configurations, including both configurations of the
-`Seed Box Direct` target. The version bump should be its own commit or an
+`Seed Box Direct` target. Leave out `Debug Tests`, which only hosts the tests.
+The version bump should be its own commit or an
 obvious part of the release-preparation commit. Sparkle compares
 `CURRENT_PROJECT_VERSION` (`CFBundleVersion`) to decide whether a GitHub
 download is out of date, so it must increase with every published direct
@@ -314,8 +315,8 @@ The full release flow verifies:
   mach-lookup exception;
 - the Steam build omits the App Sandbox entitlement and unnecessary hardened
   runtime exception entitlements;
-- direct Downloads folder access is absent because imports use user-selected
-  file access;
+- no build has a Downloads folder entitlement, because imports use
+  user-selected file access;
 - debug signing entitlements are absent;
 - the executable is universal (`arm64` and `x86_64`), and each architecture's
   own signature passes the entitlement checks above;

@@ -11,22 +11,22 @@ struct SMAPIModUpdateClient: ModUpdateChecking {
     private let responseByteLimit: Int
 
     init(
-        session: URLSession? = nil,
+        session: URLSession,
         maximumResponseByteCount: Int = SMAPIModUpdateClient.maximumResponseByteCount
     ) {
+        self.session = session
         responseByteLimit = maximumResponseByteCount
-        if let session {
-            self.session = session
-            return
-        }
+    }
 
+    /// Sends requests to the real service.
+    static func live() -> SMAPIModUpdateClient {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.timeoutIntervalForRequest = 15
         configuration.timeoutIntervalForResource = 30
         configuration.httpAdditionalHeaders = [
             "User-Agent": "SeedBox/\(Bundle.main.shortVersionText) (macOS)"
         ]
-        self.session = URLSession(configuration: configuration)
+        return SMAPIModUpdateClient(session: URLSession(configuration: configuration))
     }
 
     /// The SMAPI version assumed when none can be detected from the Mods

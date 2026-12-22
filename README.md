@@ -4,6 +4,9 @@ Seed Box is a native SwiftUI macOS app for managing Stardew Valley mods and
 mod sets. It manages the selected Stardew Valley `Mods` folder; it does not
 launch the game.
 
+Seed Box is an independent app. It is not affiliated with or endorsed by
+ConcernedApe, SMAPI, Nexus Mods, Steam, GOG or Apple.
+
 ## Download and Install
 
 1. Download the Seed Box ZIP from the

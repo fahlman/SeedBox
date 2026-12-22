@@ -153,12 +153,8 @@ extension ModManagerService {
                     continue
                 }
 
-                var resultingURL: NSURL?
-                try FileManager.default.trashItem(
-                    at: sourceURL,
-                    resultingItemURL: &resultingURL
-                )
-                result.movedURLs.append((resultingURL as URL?) ?? sourceURL)
+                let trashedURL = try sourceFileTrash.moveToTrash(sourceURL)
+                result.movedURLs.append(trashedURL ?? sourceURL)
             } catch {
                 result.failures.append(
                     SourceTrashFailure(

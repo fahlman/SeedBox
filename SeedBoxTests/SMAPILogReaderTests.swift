@@ -117,10 +117,7 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
             encoding: .utf8
         )
 
-        let viewModel = ModManagerViewModel(
-            defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
-        )
+        let viewModel = makeViewModel(for: install, defaults: defaults)
         await viewModel.chooseModsFolder(install.modDirectoryURL)
         XCTAssertFalse(viewModel.state.hasSMAPILogFolderAccess)
 
@@ -163,18 +160,12 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         """.write(to: logURL, atomically: true, encoding: .utf8)
 
         // First app session grants both folders.
-        let setupViewModel = ModManagerViewModel(
-            defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
-        )
+        let setupViewModel = makeViewModel(for: install, defaults: defaults)
         await setupViewModel.chooseModsFolder(install.modDirectoryURL)
         await setupViewModel.chooseSMAPILogFolder(logFolderURL)
 
         // A fresh launch announces the problematic session.
-        let firstLaunch = ModManagerViewModel(
-            defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
-        )
+        let firstLaunch = makeViewModel(for: install, defaults: defaults)
         await firstLaunch.refresh()
 
         let notice = try XCTUnwrap(firstLaunch.state.pendingLastSessionNotice)
@@ -185,10 +176,7 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         XCTAssertNil(firstLaunch.state.pendingLastSessionNotice)
 
         // The same session is never announced again on later launches.
-        let secondLaunch = ModManagerViewModel(
-            defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
-        )
+        let secondLaunch = makeViewModel(for: install, defaults: defaults)
         await secondLaunch.refresh()
         XCTAssertNil(secondLaunch.state.pendingLastSessionNotice)
 
@@ -198,10 +186,7 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         [13:00:04 ERROR SMAPI]       - Broken Mod 1.2.3 because it's no longer compatible.
         """.write(to: logURL, atomically: true, encoding: .utf8)
 
-        let thirdLaunch = ModManagerViewModel(
-            defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
-        )
+        let thirdLaunch = makeViewModel(for: install, defaults: defaults)
         await thirdLaunch.refresh()
         let newNotice = try XCTUnwrap(thirdLaunch.state.pendingLastSessionNotice)
         XCTAssertEqual(newNotice.skippedModCount, 1)
@@ -222,10 +207,7 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
             .write(to: logURL, atomically: true, encoding: .utf8)
 
         // Seed Box launches and stays open; the clean log announces nothing.
-        let viewModel = ModManagerViewModel(
-            defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
-        )
+        let viewModel = makeViewModel(for: install, defaults: defaults)
         await viewModel.chooseModsFolder(install.modDirectoryURL)
         await viewModel.chooseSMAPILogFolder(logFolderURL)
         await viewModel.refresh()
@@ -283,17 +265,11 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
                 encoding: .utf8
             )
 
-        let setupViewModel = ModManagerViewModel(
-            defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
-        )
+        let setupViewModel = makeViewModel(for: install, defaults: defaults)
         await setupViewModel.chooseModsFolder(install.modDirectoryURL)
         await setupViewModel.chooseSMAPILogFolder(logFolderURL)
 
-        let launch = ModManagerViewModel(
-            defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
-        )
+        let launch = makeViewModel(for: install, defaults: defaults)
         await launch.refresh()
 
         XCTAssertNil(launch.state.pendingLastSessionNotice)
@@ -305,10 +281,7 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         let emptyFolderURL = temporaryDirectory.appendingPathComponent("Empty", isDirectory: true)
         try FileManager.default.createDirectory(at: emptyFolderURL, withIntermediateDirectories: true)
 
-        let viewModel = ModManagerViewModel(
-            defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
-        )
+        let viewModel = makeViewModel(for: install, defaults: defaults)
         await viewModel.chooseModsFolder(install.modDirectoryURL)
 
         await viewModel.chooseSMAPILogFolder(emptyFolderURL)

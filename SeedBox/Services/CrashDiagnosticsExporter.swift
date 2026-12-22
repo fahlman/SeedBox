@@ -87,14 +87,14 @@ enum CrashDiagnosticsExporter {
     }
 
     static func diagnosticPayloadCount(
-        in diagnosticsDirectory: URL = CrashDiagnosticsCollector.defaultDiagnosticsDirectory(),
+        in diagnosticsDirectory: URL,
         fileManager: FileManager = .default
     ) -> Int {
         (try? diagnosticPayloadURLs(in: diagnosticsDirectory, fileManager: fileManager).count) ?? 0
     }
 
     static func diagnosticPayloadURLs(
-        in diagnosticsDirectory: URL = CrashDiagnosticsCollector.defaultDiagnosticsDirectory(),
+        in diagnosticsDirectory: URL,
         fileManager: FileManager = .default
     ) throws -> [URL] {
         guard fileManager.directoryExists(at: diagnosticsDirectory) else {
@@ -126,7 +126,7 @@ enum CrashDiagnosticsExporter {
     }
 
     static func diagnosticSummary(
-        in diagnosticsDirectory: URL = CrashDiagnosticsCollector.defaultDiagnosticsDirectory(),
+        in diagnosticsDirectory: URL,
         fileManager: FileManager = .default
     ) -> CrashDiagnosticsSummary {
         guard let payloadURLs = try? diagnosticPayloadURLs(
@@ -153,21 +153,19 @@ enum CrashDiagnosticsExporter {
 
     @discardableResult
     static func exportArchive(
-        from diagnosticsDirectory: URL = CrashDiagnosticsCollector.defaultDiagnosticsDirectory(),
+        from diagnosticsDirectory: URL,
         to destinationURL: URL,
+        temporaryDirectory: URL,
         context: CrashDiagnosticsExportContext = .current(),
         generatedAt date: Date = Date(),
         fileManager: FileManager = .default,
-        limits: CrashDiagnosticsExportLimits = .standard,
-        temporaryDirectoryURL: URL? = nil
+        limits: CrashDiagnosticsExportLimits = .standard
     ) throws -> CrashDiagnosticsExportSummary {
         let payloadURLs = try diagnosticPayloadURLs(
             in: diagnosticsDirectory,
             fileManager: fileManager
         )
 
-        let temporaryDirectory = temporaryDirectoryURL
-            ?? fileManager.temporaryDirectory
         removeAbandonedStagingDirectories(
             in: temporaryDirectory,
             fileManager: fileManager

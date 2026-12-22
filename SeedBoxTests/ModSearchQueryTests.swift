@@ -4,7 +4,7 @@ import XCTest
 final class ModSearchQueryTests: SeedBoxTestCase {
     func testMatchesColumnFilters() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let smapiURL = install.modDirectoryURL.appendingPathComponent("SaveBackup")
         let contentPackURL = install.modDirectoryURL.appendingPathComponent(".ExamplePack")
 
@@ -45,7 +45,7 @@ final class ModSearchQueryTests: SeedBoxTestCase {
 
     func testMatchesDependencyFilters() throws {
         let modsDirectory = try makeModsDirectory()
-        let install = StardewInstall(modsDirectory: modsDirectory)
+        let install = makeInstall(modsDirectory: modsDirectory)
         let contentPatcherURL = install.modDirectoryURL.appendingPathComponent(".ContentPatcher")
         let expandedURL = install.modDirectoryURL.appendingPathComponent("StardewValleyExpanded")
 
