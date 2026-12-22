@@ -110,10 +110,6 @@ struct ModManagerPresentationState {
         )
     }
 
-    var selectedLibraryItem: ModLibraryItem? {
-        librarySelection.item(in: filterContext)
-    }
-
     var builtInSmartModSetItems: [ModLibraryItem] {
         ModLibrarySelection.builtInSmartItems(in: filterContext)
     }

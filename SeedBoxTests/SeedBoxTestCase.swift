@@ -148,6 +148,18 @@ class SeedBoxTestCase: XCTestCase {
         )
     }
 
+    /// Reads the stored Mod Sets the way the app does, and expects no problems.
+    func loadModSets(
+        in install: StardewInstall,
+        mods: [ModInfo],
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws -> [ModSet] {
+        let result = try ModSetStore.loadSets(install: install, currentMods: mods)
+        XCTAssertEqual(result.issues, [], file: file, line: line)
+        return result.sets
+    }
+
     func modEnabledStates(in mods: [ModInfo]) -> [String: Bool] {
         Dictionary(uniqueKeysWithValues: mods.map { ($0.displayName, $0.isEnabled) })
     }

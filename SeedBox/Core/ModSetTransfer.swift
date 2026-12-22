@@ -28,16 +28,6 @@ enum ModSetTransfer {
         try SeedBoxSetCodec.encode(exportDocument(for: set, mods: mods, in: allSets))
     }
 
-    /// Writes a set to a `.seedboxset` file at `url`.
-    static func write(
-        _ set: ModSet,
-        mods: [ModInfo],
-        in allSets: [ModSet],
-        to url: URL
-    ) throws {
-        try exportData(for: set, mods: mods, in: allSets).write(to: url, options: .atomic)
-    }
-
     /// Reads and validates a `.seedboxset` file, returning a Mod Set ready to
     /// add alongside `existingSets` (fresh id, non-colliding name). The set is
     /// not saved or applied here.

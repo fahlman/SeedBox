@@ -55,22 +55,6 @@ enum ModSetStore {
         install: StardewInstall,
         currentMods: [ModInfo],
         fileManager: FileManager = .default
-    ) throws -> [ModSet] {
-        let result = try loadSetsWithIssues(
-            install: install,
-            currentMods: currentMods,
-            fileManager: fileManager
-        )
-        if let issue = result.issues.first {
-            throw issue
-        }
-        return result.sets
-    }
-
-    static func loadSetsWithIssues(
-        install: StardewInstall,
-        currentMods: [ModInfo],
-        fileManager: FileManager = .default
     ) throws -> ModSetLoadResult {
         try createStoreDirectoryIfNeeded(install: install, fileManager: fileManager)
 

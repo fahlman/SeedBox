@@ -373,31 +373,6 @@ enum AppStrings {
         static let unknownAuthor = String(localized: "Unknown author")
         static let unknownVersion = String(localized: "Unknown version")
 
-        static func contentPackFor(_ dependencyID: String) -> String {
-            String(localized: "For \(dependencyID)")
-        }
-
-        static func dependencyMetadata(requiredCount: Int, optionalCount: Int) -> String {
-            switch (requiredCount, optionalCount) {
-            case (1, 1):
-                return String(localized: "1 required + 1 optional dep")
-            case (1, _):
-                return String(localized: "1 required + \(optionalCount) optional deps")
-            case (_, 1):
-                return String(localized: "\(requiredCount) required + 1 optional dep")
-            default:
-                return String(localized: "\(requiredCount) required + \(optionalCount) optional deps")
-            }
-        }
-
-        static func requiredDependencyMetadata(count: Int) -> String {
-            String(localized: "\(count) required deps")
-        }
-
-        static func optionalDependencyMetadata(count: Int) -> String {
-            String(localized: "\(count) optional deps")
-        }
-
         static func missingRequiredDependencies(_ summary: String) -> String {
             String(localized: "Missing required: \(summary)")
         }

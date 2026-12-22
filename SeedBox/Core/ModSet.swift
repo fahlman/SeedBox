@@ -45,11 +45,6 @@ struct ModSet: Identifiable, Equatable, Sendable {
         Set(enabledFolderNames.map(\.normalizedFolderToken))
     }
 
-    /// Whether this set declares a parent to inherit from.
-    var hasParent: Bool {
-        parentID != nil
-    }
-
     var isUserEditable: Bool {
         isEditable
     }

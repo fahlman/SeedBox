@@ -86,13 +86,6 @@ enum CrashDiagnosticsExporter {
         return "Seed Box Diagnostics \(formatter.string(from: date)).zip"
     }
 
-    static func diagnosticPayloadCount(
-        in diagnosticsDirectory: URL,
-        fileManager: FileManager = .default
-    ) -> Int {
-        (try? diagnosticPayloadURLs(in: diagnosticsDirectory, fileManager: fileManager).count) ?? 0
-    }
-
     static func diagnosticPayloadURLs(
         in diagnosticsDirectory: URL,
         fileManager: FileManager = .default

@@ -27,7 +27,7 @@ final class ModSetTransferTests: SeedBoxTestCase {
         let set = ModSet(id: "favorites", name: "Favorites", disabledFolderNames: ["ContentPatcher"])
         let url = temporaryDirectory.appendingPathComponent("Favorites.seedboxset")
 
-        try ModSetTransfer.write(set, mods: mods, in: [set], to: url)
+        try ModSetTransfer.exportData(for: set, mods: mods, in: [set]).write(to: url)
 
         // Importing alongside an existing same-named set avoids the collision.
         let existing = [ModSet(id: "other", name: "Favorites", disabledFolderNames: [])]
@@ -151,24 +151,24 @@ final class ModSetTransferTests: SeedBoxTestCase {
         try makeInstalledMod(name: "Bravo", in: install)
         let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
         let url = temporaryDirectory.appendingPathComponent("Shared.seedboxset")
-        try ModSetTransfer.write(
-            ModSet(id: "shared", name: "Shared", disabledFolderNames: ["Alpha", "NotHere"]),
+        try ModSetTransfer.exportData(
+            for: ModSet(id: "shared", name: "Shared", disabledFolderNames: ["Alpha", "NotHere"]),
             mods: viewModel.state.mods,
-            in: [],
-            to: url
+            in: []
         )
+        .write(to: url)
         await viewModel.importModSet(fromFileAt: url)
         let importedID = viewModel.state.selectedModSetID
         func importedChoices() -> [String]? {
             viewModel.state.modSets.first { $0.id == importedID }?.disabledFolderNames
         }
-        XCTAssertFalse(viewModel.state.modSetSelection.selectedSetIsApplied)
+        XCTAssertNotEqual(viewModel.state.appliedModSetID, viewModel.state.selectedModSetID)
 
         // Turning off one mod adds that choice and keeps the imported ones.
         let bravo = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "Bravo" })
         await viewModel.setMod(bravo, enabled: false)
         XCTAssertEqual(importedChoices(), ["Alpha", "Bravo", "NotHere"])
-        XCTAssertFalse(viewModel.state.modSetSelection.selectedSetIsApplied)
+        XCTAssertNotEqual(viewModel.state.appliedModSetID, viewModel.state.selectedModSetID)
 
         await viewModel.selectModSet(id: ModSetStore.allSetID)
         XCTAssertEqual(importedChoices(), ["Alpha", "Bravo", "NotHere"])

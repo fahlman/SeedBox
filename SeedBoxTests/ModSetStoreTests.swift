@@ -24,7 +24,7 @@ final class ModSetStoreTests: SeedBoxTestCase {
         )
 
         let mods = try ModLibrary.scan(install: install)
-        let sets = try ModSetStore.loadSets(install: install, currentMods: mods)
+        let sets = try loadModSets(in: install, mods: mods)
 
         XCTAssertEqual(sets.map(\.name), [
             ModSetStore.allSetName,
@@ -85,7 +85,7 @@ final class ModSetStoreTests: SeedBoxTestCase {
         )
 
         let mods = try ModLibrary.scan(install: install)
-        let sets = try ModSetStore.loadSets(install: install, currentMods: mods)
+        let sets = try loadModSets(in: install, mods: mods)
 
         let defaultSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.defaultSetID })
         XCTAssertEqual(defaultSet.disabledFolderNames, ["ContentPatcher"])
@@ -110,7 +110,7 @@ final class ModSetStoreTests: SeedBoxTestCase {
         )
 
         let mods = try ModLibrary.scan(install: install)
-        let sets = try ModSetStore.loadSets(install: install, currentMods: mods)
+        let sets = try loadModSets(in: install, mods: mods)
 
         let defaultSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.defaultSetID })
         XCTAssertEqual(defaultSet.disabledFolderNames, ["ContentPatcher"])
@@ -143,7 +143,7 @@ final class ModSetStoreTests: SeedBoxTestCase {
         )
 
         let mods = try ModLibrary.scan(install: install)
-        let sets = try ModSetStore.loadSets(install: install, currentMods: mods)
+        let sets = try loadModSets(in: install, mods: mods)
 
         let savedSet = try XCTUnwrap(sets.first { $0.id == "saved-set" })
         XCTAssertEqual(savedSet.name, "My Saved Mods")
@@ -162,7 +162,7 @@ final class ModSetStoreTests: SeedBoxTestCase {
         try writeManifest(name: "Content Patcher", to: contentPatcherURL)
 
         var mods = try ModLibrary.scan(install: install)
-        var sets = try ModSetStore.loadSets(install: install, currentMods: mods)
+        var sets = try loadModSets(in: install, mods: mods)
         var allSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.allSetID })
         var defaultSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.defaultSetID })
         var noneSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.noneSetID })
@@ -174,7 +174,7 @@ final class ModSetStoreTests: SeedBoxTestCase {
         try writeManifest(name: "Save Backup", to: saveBackupURL)
 
         mods = try ModLibrary.scan(install: install)
-        sets = try ModSetStore.loadSets(install: install, currentMods: mods)
+        sets = try loadModSets(in: install, mods: mods)
         allSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.allSetID })
         defaultSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.defaultSetID })
         noneSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.noneSetID })
@@ -191,7 +191,7 @@ final class ModSetStoreTests: SeedBoxTestCase {
         try writeManifest(name: "Content Patcher", to: modURL)
 
         let mods = try ModLibrary.scan(install: install)
-        let loadedSets = try ModSetStore.loadSets(install: install, currentMods: mods)
+        let loadedSets = try loadModSets(in: install, mods: mods)
         let sourceSet = ModSetStore.snapshotSet(
             id: "current",
             name: AppStrings.ModSetNames.current,
@@ -205,7 +205,7 @@ final class ModSetStoreTests: SeedBoxTestCase {
 
         try ModSetStore.saveSet(userSet, install: install)
 
-        let reloadedSets = try ModSetStore.loadSets(install: install, currentMods: mods)
+        let reloadedSets = try loadModSets(in: install, mods: mods)
         let savedSet = try XCTUnwrap(reloadedSets.first(where: { $0.id == userSet.id }))
         XCTAssertEqual(savedSet.name, "Stardew Valley Expanded")
         XCTAssertTrue(savedSet.isUserEditable)
@@ -222,7 +222,7 @@ final class ModSetStoreTests: SeedBoxTestCase {
             install: install
         )
 
-        let sets = try ModSetStore.loadSets(install: install, currentMods: [])
+        let sets = try loadModSets(in: install, mods: [])
 
         let allSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.allSetID })
         XCTAssertFalse(allSet.isUserEditable)
@@ -259,7 +259,7 @@ final class ModSetStoreTests: SeedBoxTestCase {
         )
 
         let mods = try ModLibrary.scan(install: install)
-        let sets = try ModSetStore.loadSets(install: install, currentMods: mods)
+        let sets = try loadModSets(in: install, mods: mods)
 
         let defaultSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.defaultSetID })
         XCTAssertFalse(defaultSet.isUserEditable)
@@ -278,12 +278,12 @@ final class ModSetStoreTests: SeedBoxTestCase {
         try writeManifest(name: "Content Patcher", to: modURL)
 
         let mods = try ModLibrary.scan(install: install)
-        let sets = try ModSetStore.loadSets(install: install, currentMods: mods)
+        let sets = try loadModSets(in: install, mods: mods)
         let allSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.allSetID })
 
         try ModSetStore.deleteSet(allSet, install: install)
 
-        let reloadedSets = try ModSetStore.loadSets(install: install, currentMods: mods)
+        let reloadedSets = try loadModSets(in: install, mods: mods)
         XCTAssertFalse(reloadedSets.contains { $0.id == ModSetStore.allSetID })
     }
 
@@ -318,7 +318,7 @@ final class ModSetStoreTests: SeedBoxTestCase {
         try makeInstalledMod(name: "Content Patcher", in: install)
 
         let mods = try ModLibrary.scan(install: install)
-        let loadedSets = try ModSetStore.loadSets(install: install, currentMods: mods)
+        let loadedSets = try loadModSets(in: install, mods: mods)
         let defaultSet = try XCTUnwrap(loadedSets.first { $0.id == ModSetStore.defaultSetID })
 
         XCTAssertThrowsError(
@@ -399,7 +399,7 @@ final class ModSetStoreTests: SeedBoxTestCase {
             .appendingPathComponent("mismatched.plist")
         try mismatchedData.write(to: mismatchedURL, options: .atomic)
 
-        let result = try ModSetStore.loadSetsWithIssues(
+        let result = try ModSetStore.loadSets(
             install: install,
             currentMods: []
         )
@@ -407,9 +407,6 @@ final class ModSetStoreTests: SeedBoxTestCase {
         XCTAssertEqual(result.sets.map(\.id), ["valid-set"])
         XCTAssertEqual(result.issues.map(\.fileName), ["mismatched.plist"])
         XCTAssertTrue(FileManager.default.fileExists(atPath: mismatchedURL.path))
-        XCTAssertThrowsError(
-            try ModSetStore.loadSets(install: install, currentMods: [])
-        )
     }
 
     private func writeStoredModSet(

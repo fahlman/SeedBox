@@ -15,7 +15,6 @@ final class ModSetInheritanceTests: SeedBoxTestCase {
 
         XCTAssertEqual(resolved.disabledFolderTokens, ["alpha", "bravo", "charlie"])
         XCTAssertEqual(resolved.appliedAncestorIDs, ["A", "B"])
-        XCTAssertTrue(resolved.isInherited)
         XCTAssertFalse(resolved.hasInheritanceCycle)
         XCTAssertFalse(resolved.hasMissingParent)
     }
@@ -27,8 +26,6 @@ final class ModSetInheritanceTests: SeedBoxTestCase {
 
         XCTAssertEqual(resolved.disabledFolderTokens, ["alpha"])
         XCTAssertEqual(resolved.appliedAncestorIDs, [])
-        XCTAssertFalse(resolved.isInherited)
-        XCTAssertEqual(resolved.inheritedDisabledTokens, [])
     }
 
     // MARK: - Child overrides
@@ -41,7 +38,6 @@ final class ModSetInheritanceTests: SeedBoxTestCase {
 
         // Child re-enables alpha but keeps the inherited bravo disable.
         XCTAssertEqual(resolved.disabledFolderTokens, ["bravo"])
-        XCTAssertEqual(resolved.inheritedDisabledTokens, ["alpha", "bravo"])
     }
 
     func testChildDisablesModEnabledByParent() throws {
@@ -71,7 +67,7 @@ final class ModSetInheritanceTests: SeedBoxTestCase {
         )
     }
 
-    func testInheritedAndOverriddenStateFlagsPerMod() throws {
+    func testAChildSetsChoicesWinOverItsBase() throws {
         let install = try makeInstall()
         try makeInstalledMod(name: "Alpha", in: install, folderName: "Alpha")
         try makeInstalledMod(name: "Bravo", in: install, folderName: "Bravo")
@@ -85,17 +81,12 @@ final class ModSetInheritanceTests: SeedBoxTestCase {
 
         let bravo = try XCTUnwrap(modByFolder["Bravo"])
         XCTAssertFalse(resolved.isEnabled(bravo))
-        XCTAssertTrue(resolved.isInheritedState(for: bravo))
-        XCTAssertFalse(resolved.overridesInheritedState(for: bravo))
 
         let alpha = try XCTUnwrap(modByFolder["Alpha"])
         XCTAssertTrue(resolved.isEnabled(alpha))
-        XCTAssertFalse(resolved.isInheritedState(for: alpha))
-        XCTAssertTrue(resolved.overridesInheritedState(for: alpha))
 
         let charlie = try XCTUnwrap(modByFolder["Charlie"])
         XCTAssertFalse(resolved.isEnabled(charlie))
-        XCTAssertFalse(resolved.isInheritedState(for: charlie))
     }
 
     // MARK: - Cycles
@@ -456,7 +447,7 @@ final class ModSetInheritanceTests: SeedBoxTestCase {
         try ModSetStore.saveSet(parent, install: install)
         try ModSetStore.saveSet(child, install: install)
 
-        let reloaded = try ModSetStore.loadSets(install: install, currentMods: [])
+        let reloaded = try loadModSets(in: install, mods: [])
         let reloadedChild = try XCTUnwrap(reloaded.first { $0.id == "child" })
         XCTAssertEqual(reloadedChild.parentID, "parent")
         XCTAssertEqual(reloadedChild.enabledFolderNames, ["Alpha"])

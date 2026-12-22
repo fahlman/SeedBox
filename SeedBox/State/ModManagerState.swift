@@ -125,8 +125,7 @@ struct ModManagerState: Equatable, Sendable {
     var modSetSelection: ModSetSelectionState {
         ModSetSelectionState(
             sets: modSets,
-            selectedSetID: selectedModSetID,
-            appliedSetID: appliedModSetID
+            selectedSetID: selectedModSetID
         )
     }
 
@@ -384,7 +383,6 @@ enum ModManagerReadiness: Equatable, Sendable {
 struct ModSetSelectionState: Equatable, Sendable {
     var sets: [ModSet]
     var selectedSetID: String
-    var appliedSetID: String?
 
     var selectedSet: ModSet? {
         sets.first { $0.id == selectedSetID }
@@ -392,10 +390,6 @@ struct ModSetSelectionState: Equatable, Sendable {
 
     var selectedSetName: String {
         selectedSet?.name ?? AppStrings.App.name
-    }
-
-    var selectedSetIsApplied: Bool {
-        selectedSetID == appliedSetID
     }
 
     var selectedSetCanBeEdited: Bool {

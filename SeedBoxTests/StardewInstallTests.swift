@@ -47,8 +47,10 @@ final class StardewInstallTests: SeedBoxTestCase {
         )
 
         XCTAssertEqual(
-            StardewInstall.defaultAuditLogURL(
-                applicationSupportDirectory: applicationSupportDirectory
+            StardewInstall.auditLogURL(
+                forModSetDirectory: StardewInstall.defaultModSetDirectory(
+                    applicationSupportDirectory: applicationSupportDirectory
+                )
             )
             .path,
             "/Users/example/Library/Application Support/Seed Box/Audit Log.plist"
@@ -62,8 +64,10 @@ final class StardewInstallTests: SeedBoxTestCase {
         )
 
         XCTAssertEqual(
-            StardewInstall.defaultSmartModSetStoreURL(
-                applicationSupportDirectory: applicationSupportDirectory
+            StardewInstall.smartModSetStoreURL(
+                forModSetDirectory: StardewInstall.defaultModSetDirectory(
+                    applicationSupportDirectory: applicationSupportDirectory
+                )
             )
             .path,
             "/Users/example/Library/Application Support/Seed Box/Smart Mod Sets.plist"
@@ -94,64 +98,24 @@ final class StardewInstallTests: SeedBoxTestCase {
         )
     }
 
-    func testKnownDefaultModsDirectoryDetectionIsFalseWhenNeitherExists() {
+    func testDefaultPathPrefersAnExistingModsFolder() throws {
         let home = temporaryDirectory.appendingPathComponent("Home", isDirectory: true)
         let applicationsDirectory = temporaryDirectory.appendingPathComponent("Applications", isDirectory: true)
-
-        XCTAssertFalse(
-            StardewInstall.hasAnyKnownDefaultModsDirectory(
-                homeDirectory: home,
-                applicationsDirectory: applicationsDirectory
-            )
-        )
-    }
-
-    func testKnownDefaultModsDirectoryDetectionFindsSteamMods() throws {
-        let home = temporaryDirectory.appendingPathComponent("Home", isDirectory: true)
-        let applicationsDirectory = temporaryDirectory.appendingPathComponent("Applications", isDirectory: true)
-        let steamModsDirectory = home
-            .appendingPathComponent("Library")
-            .appendingPathComponent("Application Support")
-            .appendingPathComponent("Steam")
-            .appendingPathComponent("steamapps")
-            .appendingPathComponent("common")
-            .appendingPathComponent("Stardew Valley")
-            .appendingPathComponent("Contents")
-            .appendingPathComponent("MacOS")
-            .appendingPathComponent("Mods")
-
-        try FileManager.default.createDirectory(
-            at: steamModsDirectory,
-            withIntermediateDirectories: true
-        )
-
-        XCTAssertTrue(
-            StardewInstall.hasAnyKnownDefaultModsDirectory(
-                homeDirectory: home,
-                applicationsDirectory: applicationsDirectory
-            )
-        )
-    }
-
-    func testKnownDefaultModsDirectoryDetectionFindsGOGMods() throws {
-        let home = temporaryDirectory.appendingPathComponent("Home", isDirectory: true)
-        let applicationsDirectory = temporaryDirectory.appendingPathComponent("Applications", isDirectory: true)
+        let steamGameFolder = "Library/Application Support/Steam/steamapps/common/Stardew Valley/Contents/MacOS"
         let gogModsDirectory = applicationsDirectory
-            .appendingPathComponent("Stardew Valley.app")
-            .appendingPathComponent("Contents")
-            .appendingPathComponent("MacOS")
-            .appendingPathComponent("Mods")
+            .appendingPathComponent("Stardew Valley.app/Contents/MacOS/Mods", isDirectory: true)
 
-        try FileManager.default.createDirectory(
-            at: gogModsDirectory,
-            withIntermediateDirectories: true
-        )
+        for folder in [home.appendingPathComponent(steamGameFolder, isDirectory: true), gogModsDirectory] {
+            try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        }
 
-        XCTAssertTrue(
-            StardewInstall.hasAnyKnownDefaultModsDirectory(
+        XCTAssertEqual(
+            StardewInstall.defaultModsDirectory(
                 homeDirectory: home,
                 applicationsDirectory: applicationsDirectory
             )
+            .path,
+            gogModsDirectory.path
         )
     }
 

@@ -300,11 +300,12 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         XCTAssertEqual(presentationState.librarySelection, .userSmart(smartModSet.id))
         XCTAssertEqual(presentationState.librarySelection.userSmartModSetID, smartModSet.id)
         XCTAssertEqual(presentationState.filteredMods.map(\.displayName), ["Farm Visuals"])
-        XCTAssertEqual(presentationState.selectedLibraryItem?.title, "Farm Mods")
-        XCTAssertEqual(presentationState.selectedLibraryItem?.systemImage, "leaf")
-        XCTAssertEqual(presentationState.selectedLibraryItem?.count, 1)
-        XCTAssertEqual(presentationState.selectedLibraryItem?.kind, .userSmartModSet)
-        XCTAssertEqual(presentationState.selectedLibraryItem?.isUserEditable, true)
+        let item = try XCTUnwrap(presentationState.userSmartModSetItems.first)
+        XCTAssertEqual(item.title, "Farm Mods")
+        XCTAssertEqual(item.systemImage, "leaf")
+        XCTAssertEqual(item.count, 1)
+        XCTAssertEqual(item.kind, .userSmartModSet)
+        XCTAssertTrue(item.isUserEditable)
         XCTAssertFalse(presentationState.canShowDisplayedModStates)
         XCTAssertFalse(presentationState.canEditDisplayedModStates)
     }
@@ -351,7 +352,6 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         )
 
         XCTAssertEqual(presentationState.librarySelection, .modSet(ModSetStore.defaultSetID))
-        XCTAssertEqual(presentationState.selectedLibraryItem?.kind, .modSet)
     }
 
     func testModSetSelectionIsKeptUntilTheSetsAreRead() throws {

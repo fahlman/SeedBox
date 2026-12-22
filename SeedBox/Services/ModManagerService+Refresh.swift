@@ -84,7 +84,7 @@ extension ModManagerService {
         }
 
         do {
-            let loadResult = try ModSetStore.loadSetsWithIssues(
+            let loadResult = try ModSetStore.loadSets(
                 install: install(for: state),
                 currentMods: state.mods
             )

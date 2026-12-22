@@ -122,10 +122,6 @@ struct ModInfo: Identifiable, Equatable, Sendable {
         .uniquedByNormalizedDependencyID()
     }
 
-    var requiredDependencyIDs: [String] {
-        requiredDependencyRequirements.map(\.uniqueID)
-    }
-
     var missingRequiredDependencyIDs: [String] {
         missingRequiredDependencies.map(\.requirement.uniqueID)
     }
@@ -192,36 +188,6 @@ struct ModInfo: Identifiable, Equatable, Sendable {
             seen.insert(site)
             return true
         }
-    }
-
-    var manifestMetadataText: String? {
-        var segments: [String] = []
-
-        if let contentPackFor = manifest?.contentPackFor?.uniqueID?.trimmedNonEmpty {
-            segments.append(AppStrings.Mods.contentPackFor(contentPackFor))
-        }
-
-        if let dependencies = manifest?.dependencies, !dependencies.isEmpty {
-            let requiredCount = dependencies.filter { $0.isRequired != false }.count
-            let optionalCount = dependencies.filter { $0.isRequired == false }.count
-
-            if requiredCount > 0 && optionalCount > 0 {
-                segments.append(AppStrings.Mods.dependencyMetadata(
-                    requiredCount: requiredCount,
-                    optionalCount: optionalCount
-                ))
-            } else if requiredCount > 0 {
-                segments.append(AppStrings.Mods.requiredDependencyMetadata(count: requiredCount))
-            } else {
-                segments.append(AppStrings.Mods.optionalDependencyMetadata(count: optionalCount))
-            }
-        }
-
-        guard !segments.isEmpty else {
-            return nil
-        }
-
-        return segments.joined(separator: " • ")
     }
 
     var hasMissingRequiredDependencies: Bool {

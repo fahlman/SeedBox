@@ -42,9 +42,6 @@ final class LocalizationCatalogTests: XCTestCase {
         "The file is larger than the %lld-byte safety limit.",
         // The code has a separate text for one.
         "%lld archived mods, %@",
-        "%lld required + %lld optional deps",
-        "%lld required + 1 optional dep",
-        "1 required + %lld optional deps",
         "Applying %@ will leave %lld mods with missing required dependencies. Apply anyway?\n\n%@",
         "Delete %lld Archived Mods Permanently?",
         "Deleted %lld archived mods.",

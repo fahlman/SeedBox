@@ -182,7 +182,7 @@ final class ModSetInheritanceWorkflowTests: SeedBoxTestCase {
         install: StardewInstall,
         mods: [ModInfo]
     ) throws -> ModSet {
-        let sets = try ModSetStore.loadSets(install: install, currentMods: mods)
+        let sets = try loadModSets(in: install, mods: mods)
         return try XCTUnwrap(sets.first { $0.id == id })
     }
 }

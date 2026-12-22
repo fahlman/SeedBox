@@ -20,13 +20,14 @@ final class ModImportPreviewSessionTests: SeedBoxTestCase {
             )
         )
 
-        await session.discard()
-        await session.discard()
+        let cleanup = try XCTUnwrap(session.discardInBackground())
+        XCTAssertNil(session.discardInBackground())
+        await cleanup.value
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: extractionDirectory.path))
     }
 
-    func testTakingPreviewTransfersCleanupResponsibility() async throws {
+    func testTakingPreviewTransfersCleanupResponsibility() throws {
         let extractionDirectory = temporaryDirectory.appendingPathComponent("extracted", isDirectory: true)
         try FileManager.default.createDirectory(
             at: extractionDirectory,
@@ -43,7 +44,7 @@ final class ModImportPreviewSessionTests: SeedBoxTestCase {
 
         let preview = try XCTUnwrap(session.takeForInstallation())
         XCTAssertNil(session.takeForInstallation())
-        await session.discard()
+        XCTAssertNil(session.discardInBackground())
         XCTAssertTrue(FileManager.default.fileExists(atPath: extractionDirectory.path))
 
         ModLibrary.discardImportPreview(preview)

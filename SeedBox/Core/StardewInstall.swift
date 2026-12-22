@@ -36,32 +36,6 @@ struct StardewInstall: Equatable, Sendable {
             .appendingPathComponent(modSetFolderName, isDirectory: true)
     }
 
-    static func defaultAuditLogURL(
-        applicationSupportDirectory: URL = FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        ).first ?? FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library", isDirectory: true)
-            .appendingPathComponent("Application Support", isDirectory: true)
-    ) -> URL {
-        applicationSupportDirectory
-            .appendingPathComponent(applicationSupportFolderName, isDirectory: true)
-            .appendingPathComponent(auditLogFileName)
-    }
-
-    static func defaultSmartModSetStoreURL(
-        applicationSupportDirectory: URL = FileManager.default.urls(
-            for: .applicationSupportDirectory,
-            in: .userDomainMask
-        ).first ?? FileManager.default.homeDirectoryForCurrentUser
-            .appendingPathComponent("Library", isDirectory: true)
-            .appendingPathComponent("Application Support", isDirectory: true)
-    ) -> URL {
-        applicationSupportDirectory
-            .appendingPathComponent(applicationSupportFolderName, isDirectory: true)
-            .appendingPathComponent(smartModSetFileName)
-    }
-
     static func auditLogURL(forModSetDirectory modSetDirectory: URL) -> URL {
         modSetDirectory
             .standardizedFileURL
@@ -98,19 +72,6 @@ struct StardewInstall: Equatable, Sendable {
             .appendingPathComponent(modFolderName)
 
         return [steamModsDirectory, gogModsDirectory]
-    }
-
-    static func hasAnyKnownDefaultModsDirectory(
-        homeDirectory: URL,
-        applicationsDirectory: URL,
-        fileManager: FileManager = .default
-    ) -> Bool {
-        knownDefaultModsDirectories(
-            homeDirectory: homeDirectory,
-            applicationsDirectory: applicationsDirectory
-        ).contains { candidate in
-            fileManager.directoryExists(at: candidate)
-        }
     }
 
     static func defaultModsDirectory(

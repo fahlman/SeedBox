@@ -74,7 +74,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         XCTAssertEqual(manifest.dependencies?.first?.uniqueID, "AnotherMod.UniqueID")
         XCTAssertEqual(manifest.dependencies?.first?.isRequired, true)
         XCTAssertEqual(mod.typeText, "Content Patcher")
-        XCTAssertEqual(mod.manifestMetadataText, "For Pathoschild.ContentPatcher • 1 required + 1 optional dep")
     }
 
     func testDisplaysUpdateSourcesFromManifestUpdateKeys() throws {
@@ -134,7 +133,6 @@ final class ModLibraryTests: SeedBoxTestCase {
             }
         )
 
-        XCTAssertEqual(mod.manifestMetadataText, "1 required + 1 optional dep")
         XCTAssertEqual(mod.missingRequiredDependencyIDs, ["Framework.RequiredByDefault"])
         XCTAssertEqual(mod.missingOptionalDependencyIDs, ["Framework.Optional"])
     }
@@ -1717,10 +1715,10 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
 
         XCTAssertThrowsError(
-            try ModInstallSourceResolver.resolve(
-                from: zipURL,
+            try ModInstallSourceResolver.resolveAll(
+                from: [zipURL],
                 temporaryDirectory: temporaryDirectory,
-                limits: limits
+                sourceLimits: limits
             )
         ) { error in
             XCTAssertEqual(
@@ -1749,10 +1747,10 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
 
         XCTAssertThrowsError(
-            try ModInstallSourceResolver.resolve(
-                from: zipURL,
+            try ModInstallSourceResolver.resolveAll(
+                from: [zipURL],
                 temporaryDirectory: temporaryDirectory,
-                limits: limits
+                sourceLimits: limits
             )
         ) { error in
             XCTAssertEqual(
@@ -1781,8 +1779,8 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
 
         XCTAssertThrowsError(
-            try ModInstallSourceResolver.resolve(
-                from: packageURL,
+            try ModInstallSourceResolver.resolveAll(
+                from: [packageURL],
                 temporaryDirectory: temporaryDirectory
             )
         ) { error in
@@ -1813,8 +1811,8 @@ final class ModLibraryTests: SeedBoxTestCase {
         let extractionDirectoriesBefore = extractedArchiveDirectoryNames()
 
         XCTAssertThrowsError(
-            try ModInstallSourceResolver.resolve(
-                from: zipURL,
+            try ModInstallSourceResolver.resolveAll(
+                from: [zipURL],
                 temporaryDirectory: temporaryDirectory
             )
         ) { error in
@@ -1843,10 +1841,10 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
 
         XCTAssertThrowsError(
-            try ModInstallSourceResolver.resolve(
-                from: packageURL,
+            try ModInstallSourceResolver.resolveAll(
+                from: [packageURL],
                 temporaryDirectory: temporaryDirectory,
-                limits: limits
+                sourceLimits: limits
             )
         ) { error in
             XCTAssertEqual(

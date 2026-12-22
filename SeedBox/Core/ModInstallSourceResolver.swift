@@ -73,24 +73,6 @@ enum ModInstallSourceResolver {
         return resolvedSources
     }
 
-    static func resolve(
-        from sourceURL: URL,
-        temporaryDirectory: URL,
-        limits: ModArchiveExtractionLimits = .standard,
-        fileManager: FileManager = .default
-    ) throws -> ModInstallSource {
-        ModImportSecurity.removeAbandonedExtractionDirectories(
-            in: temporaryDirectory,
-            fileManager: fileManager
-        )
-        return try resolveSource(
-            from: sourceURL,
-            temporaryDirectory: temporaryDirectory,
-            limits: limits,
-            fileManager: fileManager
-        )
-    }
-
     private static func resolveSource(
         from sourceURL: URL,
         temporaryDirectory: URL,

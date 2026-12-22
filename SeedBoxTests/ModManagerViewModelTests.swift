@@ -86,7 +86,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         XCTAssertEqual(viewModel.state.readiness, .ready)
         XCTAssertEqual(viewModel.state.modSetSelection.selectedSetID, ModSetStore.defaultSetID)
-        XCTAssertTrue(viewModel.state.modSetSelection.selectedSetIsApplied)
+        XCTAssertEqual(viewModel.state.appliedModSetID, viewModel.state.selectedModSetID)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Console Commands": true,
             "Save Backup": true
@@ -95,7 +95,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         await viewModel.createModSet(named: "All Disabled")
         let allDisabledSetID = viewModel.state.selectedModSetID
         XCTAssertEqual(viewModel.state.modSetSelection.selectedSet?.name, "All Disabled")
-        XCTAssertTrue(viewModel.state.modSetSelection.selectedSetIsApplied)
+        XCTAssertEqual(viewModel.state.appliedModSetID, viewModel.state.selectedModSetID)
 
         let consoleCommands = try XCTUnwrap(
             viewModel.state.mods.first { $0.displayName == "Console Commands" }
@@ -111,21 +111,21 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
             "Console Commands": false,
             "Save Backup": false
         ])
-        XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, allDisabledSetID)
+        XCTAssertEqual(viewModel.state.appliedModSetID, allDisabledSetID)
 
         await viewModel.selectModSet(id: ModSetStore.defaultSetID)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Console Commands": true,
             "Save Backup": true
         ])
-        XCTAssertTrue(viewModel.state.modSetSelection.selectedSetIsApplied)
+        XCTAssertEqual(viewModel.state.appliedModSetID, viewModel.state.selectedModSetID)
 
         await viewModel.selectModSet(id: allDisabledSetID)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Console Commands": false,
             "Save Backup": false
         ])
-        XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, allDisabledSetID)
+        XCTAssertEqual(viewModel.state.appliedModSetID, allDisabledSetID)
     }
 
     func testUserCreatedSetSavesManualChangesInRealTime() async throws {
@@ -138,7 +138,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         await viewModel.createModSet(named: "Personal")
         let personalSetID = viewModel.state.selectedModSetID
 
-        XCTAssertTrue(viewModel.state.modSetSelection.selectedSetIsApplied)
+        XCTAssertEqual(viewModel.state.appliedModSetID, viewModel.state.selectedModSetID)
         XCTAssertTrue(viewModel.state.modSetSelection.selectedSetCanBeEdited)
         XCTAssertTrue(viewModel.state.modSetSelection.selectedSetCanBeDeleted)
         XCTAssertEqual(viewModel.state.modSetSelection.selectedSet?.name, "Personal")
@@ -148,22 +148,19 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         )
         await viewModel.setMod(consoleCommands, enabled: false)
 
-        XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, personalSetID)
-        XCTAssertTrue(viewModel.state.modSetSelection.selectedSetIsApplied)
+        XCTAssertEqual(viewModel.state.appliedModSetID, personalSetID)
+        XCTAssertEqual(viewModel.state.appliedModSetID, viewModel.state.selectedModSetID)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Console Commands": false
         ])
 
-        let reloadedSets = try ModSetStore.loadSets(
-            install: install,
-            currentMods: viewModel.state.mods
-        )
+        let reloadedSets = try loadModSets(in: install, mods: viewModel.state.mods)
         let personalSet = try XCTUnwrap(reloadedSets.first { $0.id == personalSetID })
         XCTAssertEqual(personalSet.disabledFolderNames, ["ConsoleCommands"])
 
         await viewModel.selectModSet(id: personalSetID)
-        XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, personalSetID)
-        XCTAssertTrue(viewModel.state.modSetSelection.selectedSetIsApplied)
+        XCTAssertEqual(viewModel.state.appliedModSetID, personalSetID)
+        XCTAssertEqual(viewModel.state.appliedModSetID, viewModel.state.selectedModSetID)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Console Commands": false
         ])
@@ -174,8 +171,8 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
             selectedModSetID: personalSetID
         )
         await restoredViewModel.refresh()
-        XCTAssertEqual(restoredViewModel.state.modSetSelection.appliedSetID, personalSetID)
-        XCTAssertTrue(restoredViewModel.state.modSetSelection.selectedSetIsApplied)
+        XCTAssertEqual(restoredViewModel.state.appliedModSetID, personalSetID)
+        XCTAssertEqual(restoredViewModel.state.appliedModSetID, restoredViewModel.state.selectedModSetID)
         XCTAssertEqual(modEnabledStates(in: restoredViewModel.state.mods), [
             "Console Commands": false
         ])
@@ -201,7 +198,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
 
         await viewModel.selectModSet(id: ModSetStore.noneSetID)
-        XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, ModSetStore.noneSetID)
+        XCTAssertEqual(viewModel.state.appliedModSetID, ModSetStore.noneSetID)
         XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeEdited)
         XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeDeleted)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
@@ -211,7 +208,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         ])
 
         await viewModel.selectModSet(id: ModSetStore.defaultSetID)
-        XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, ModSetStore.defaultSetID)
+        XCTAssertEqual(viewModel.state.appliedModSetID, ModSetStore.defaultSetID)
         XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeEdited)
         XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeDeleted)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
@@ -221,7 +218,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         ])
 
         await viewModel.selectModSet(id: ModSetStore.allSetID)
-        XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, ModSetStore.allSetID)
+        XCTAssertEqual(viewModel.state.appliedModSetID, ModSetStore.allSetID)
         XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeEdited)
         XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeDeleted)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
@@ -275,7 +272,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         await viewModel.setMod(consoleCommands, enabled: false)
         await addMods(from: [newModSourceURL], to: viewModel)
 
-        XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, favoritesSetID)
+        XCTAssertEqual(viewModel.state.appliedModSetID, favoritesSetID)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Console Commands": false,
             "New Mod": true
@@ -293,10 +290,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
             )
         )
 
-        let reloadedSets = try ModSetStore.loadSets(
-            install: install,
-            currentMods: viewModel.state.mods
-        )
+        let reloadedSets = try loadModSets(in: install, mods: viewModel.state.mods)
         let favoritesSet = try XCTUnwrap(reloadedSets.first { $0.id == favoritesSetID })
         XCTAssertEqual(favoritesSet.disabledFolderNames, ["ConsoleCommands"])
     }
@@ -560,7 +554,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         await viewModel.selectModSet(id: ModSetStore.noneSetID)
         await addMods(from: [newModSourceURL], to: viewModel)
 
-        XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, ModSetStore.noneSetID)
+        XCTAssertEqual(viewModel.state.appliedModSetID, ModSetStore.noneSetID)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Console Commands": false,
             "New Mod": false
@@ -599,7 +593,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         await viewModel.selectModSet(id: ModSetStore.defaultSetID)
         await addMods(from: [newModSourceURL], to: viewModel)
 
-        XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, ModSetStore.defaultSetID)
+        XCTAssertEqual(viewModel.state.appliedModSetID, ModSetStore.defaultSetID)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Console Commands": true,
             "New Mod": false
@@ -989,7 +983,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         )
         await restoredViewModel.refresh()
 
-        XCTAssertEqual(restoredViewModel.state.modSetSelection.appliedSetID, favoritesSetID)
+        XCTAssertEqual(restoredViewModel.state.appliedModSetID, favoritesSetID)
         XCTAssertEqual(modEnabledStates(in: restoredViewModel.state.mods), [
             "Console Commands": false,
             "New Mod": true
@@ -1033,7 +1027,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         )
         await restoredViewModel.refresh()
 
-        XCTAssertEqual(restoredViewModel.state.modSetSelection.appliedSetID, ModSetStore.noneSetID)
+        XCTAssertEqual(restoredViewModel.state.appliedModSetID, ModSetStore.noneSetID)
         XCTAssertEqual(modEnabledStates(in: restoredViewModel.state.mods), [
             "Console Commands": false,
             "New Mod": false
@@ -1106,8 +1100,8 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
             "Console Commands": false,
             "Save Backup": false
         ])
-        XCTAssertFalse(viewModel.state.modSetSelection.selectedSetIsApplied)
-        XCTAssertNil(viewModel.state.modSetSelection.appliedSetID)
+        XCTAssertNotEqual(viewModel.state.appliedModSetID, viewModel.state.selectedModSetID)
+        XCTAssertNil(viewModel.state.appliedModSetID)
         XCTAssertEqual(
             viewModel.state.statusLineMessage,
             "Deleted mod set All Disabled."
@@ -1363,7 +1357,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         let (reconciledState, didObserveExternalChange) = await service.reconcileObservedModsFolderChange()
 
         XCTAssertTrue(didObserveExternalChange)
-        XCTAssertEqual(reconciledState.modSetSelection.appliedSetID, favoritesSetID)
+        XCTAssertEqual(reconciledState.appliedModSetID, favoritesSetID)
         XCTAssertEqual(modEnabledStates(in: reconciledState.mods), [
             "Console Commands": false,
             "New Mod": true
@@ -1403,7 +1397,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         )
         await viewModel.refresh()
 
-        XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, favoritesSetID)
+        XCTAssertEqual(viewModel.state.appliedModSetID, favoritesSetID)
         let bravo = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "Bravo" })
         await viewModel.setMod(bravo, enabled: false)
         XCTAssertEqual(
@@ -1415,7 +1409,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         try makeInstalledMod(name: "Alpha", in: install)
         await viewModel.refresh()
 
-        XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, favoritesSetID)
+        XCTAssertEqual(viewModel.state.appliedModSetID, favoritesSetID)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Alpha": false,
             "Bravo": false
@@ -1535,7 +1529,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
             "Console Commands": false,
             "New Mod": false
         ])
-        XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, ModSetStore.noneSetID)
+        XCTAssertEqual(viewModel.state.appliedModSetID, ModSetStore.noneSetID)
         XCTAssertEqual(viewModel.state.auditTrail.recentEntries.last?.action, .modsAdded)
     }
 
@@ -1554,7 +1548,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         let (reconciledState, didObserveExternalChange) = await service.reconcileObservedModsFolderChange()
 
         XCTAssertTrue(didObserveExternalChange)
-        XCTAssertEqual(reconciledState.modSetSelection.appliedSetID, ModSetStore.noneSetID)
+        XCTAssertEqual(reconciledState.appliedModSetID, ModSetStore.noneSetID)
         XCTAssertEqual(modEnabledStates(in: reconciledState.mods), [
             "Console Commands": false,
             "New Mod": false

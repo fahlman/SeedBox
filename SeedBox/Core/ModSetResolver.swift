@@ -4,11 +4,6 @@ struct ResolvedModSet: Equatable, Sendable {
     var set: ModSet
     var disabledFolderTokens: Set<String>
 
-    /// Disabled tokens contributed purely by inherited ancestors, before this
-    /// set's own choices were layered on top. Useful for distinguishing
-    /// inherited state from this set's own overrides.
-    var inheritedDisabledTokens: Set<String>
-
     /// Ancestor set IDs that were actually applied beneath this set, ordered
     /// root → nearest parent. Empty when the set has no usable parent.
     var appliedAncestorIDs: [String]
@@ -24,46 +19,19 @@ struct ResolvedModSet: Equatable, Sendable {
     init(
         set: ModSet,
         disabledFolderTokens: Set<String>,
-        inheritedDisabledTokens: Set<String> = [],
         appliedAncestorIDs: [String] = [],
         hasMissingParent: Bool = false,
         hasInheritanceCycle: Bool = false
     ) {
         self.set = set
         self.disabledFolderTokens = disabledFolderTokens
-        self.inheritedDisabledTokens = inheritedDisabledTokens
         self.appliedAncestorIDs = appliedAncestorIDs
         self.hasMissingParent = hasMissingParent
         self.hasInheritanceCycle = hasInheritanceCycle
     }
 
-    /// Whether this set actually inherited from one or more ancestors.
-    var isInherited: Bool {
-        !appliedAncestorIDs.isEmpty
-    }
-
     func isEnabled(_ mod: ModInfo) -> Bool {
         !disabledFolderTokens.contains(mod.enabledFolderName.normalizedFolderToken)
-    }
-
-    /// Whether the given mod's resolved state came from an ancestor rather than
-    /// this set's own choices.
-    func isInheritedState(for mod: ModInfo) -> Bool {
-        let token = mod.enabledFolderName.normalizedFolderToken
-        let ownDisabled = set.disabledFolderTokens.contains(token)
-        let ownEnabled = set.enabledFolderTokens.contains(token)
-        return !ownDisabled && !ownEnabled && inheritedDisabledTokens.contains(token)
-    }
-
-    /// Whether this set explicitly overrode the inherited state for the mod
-    /// (re-enabled something a parent disabled, or vice versa).
-    func overridesInheritedState(for mod: ModInfo) -> Bool {
-        let token = mod.enabledFolderName.normalizedFolderToken
-        let inheritedDisabled = inheritedDisabledTokens.contains(token)
-        let resolvedDisabled = disabledFolderTokens.contains(token)
-        let touchedByOwnChoice = set.disabledFolderTokens.contains(token)
-            || set.enabledFolderTokens.contains(token)
-        return touchedByOwnChoice && inheritedDisabled != resolvedDisabled
     }
 }
 
@@ -84,11 +52,7 @@ enum ModSetResolver {
         let chain = resolvedChain.chain
 
         var disabled: Set<String> = []
-        var inheritedDisabled: Set<String> = []
-        for (index, node) in chain.enumerated() {
-            if index == chain.count - 1 {
-                inheritedDisabled = disabled
-            }
+        for node in chain {
             disabled.formUnion(node.disabledFolderTokens)
             disabled.subtract(node.enabledFolderTokens)
         }
@@ -96,7 +60,6 @@ enum ModSetResolver {
         return ResolvedModSet(
             set: set,
             disabledFolderTokens: disabled,
-            inheritedDisabledTokens: inheritedDisabled,
             appliedAncestorIDs: chain.dropLast().map(\.id),
             hasMissingParent: resolvedChain.hasMissingParent,
             hasInheritanceCycle: resolvedChain.hasCycle

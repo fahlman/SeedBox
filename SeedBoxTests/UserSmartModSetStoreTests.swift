@@ -135,7 +135,7 @@ final class UserSmartModSetStoreTests: SeedBoxTestCase {
         let install = try makeInstall()
         let modURL = try makeInstalledMod(name: "Content Patcher", in: install)
         let mods = try ModLibrary.scan(install: install)
-        let loadedSets = try ModSetStore.loadSets(install: install, currentMods: mods)
+        let loadedSets = try loadModSets(in: install, mods: mods)
         let sourceSet = ModSetStore.snapshotSet(
             id: "current",
             name: AppStrings.ModSetNames.current,
@@ -175,7 +175,7 @@ final class UserSmartModSetStoreTests: SeedBoxTestCase {
             )
         )
 
-        let reloadedSets = try ModSetStore.loadSets(install: install, currentMods: mods)
+        let reloadedSets = try loadModSets(in: install, mods: mods)
         XCTAssertNotNil(reloadedSets.first { $0.id == regularSet.id })
     }
 

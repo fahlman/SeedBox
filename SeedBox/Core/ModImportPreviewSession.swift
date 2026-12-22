@@ -24,26 +24,17 @@ final class ModImportPreviewSession: Identifiable, @unchecked Sendable {
         relinquishPreview()
     }
 
-    /// Removes temporary files without blocking the caller.
-    func discardInBackground() {
+    /// Removes temporary files without blocking the caller. Returns the work, or
+    /// nil if this session no longer owns any files.
+    @discardableResult
+    func discardInBackground() -> Task<Void, Never>? {
         guard let preview = relinquishPreview() else {
-            return
+            return nil
         }
 
-        Task.detached(priority: .utility) {
+        return Task.detached(priority: .utility) {
             ModLibrary.discardImportPreview(preview)
         }
-    }
-
-    /// Removes temporary files and waits until cleanup has finished.
-    func discard() async {
-        guard let preview = relinquishPreview() else {
-            return
-        }
-
-        await Task.detached(priority: .utility) {
-            ModLibrary.discardImportPreview(preview)
-        }.value
     }
 
     deinit {
