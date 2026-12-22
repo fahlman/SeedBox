@@ -26,6 +26,12 @@ final class HelpViewTests: XCTestCase {
         XCTAssertTrue(topics.allSatisfy { !$0.systemImage.isEmpty })
     }
 
+    func testHelpSaysHowLongRestoreHistoryKeepsCopies() throws {
+        let topic = try XCTUnwrap(HelpView.topics.first { $0.id == "restore-history" })
+
+        XCTAssertTrue(topic.body.contains("\(ArchiveSettings.defaultRetentionDays)"))
+    }
+
     func testHelpSaysHowFarBackTheRecentListsGo() throws {
         let topic = try XCTUnwrap(HelpView.topics.first { $0.id == "adding-mods" })
 

@@ -1089,7 +1089,7 @@ enum AppStrings {
         static let updatesTitle = String(localized: "Updates")
         static let updatesBody = String(localized: "Seed Box compares your installed mods against smapi.io when update checks are enabled. Available updates appear in the Updates column and in each mod's details. Seed Box checks; you choose what to download and install.")
         static let restoreHistoryTitle = String(localized: "Restore History")
-        static let restoreHistoryBody = String(localized: "When Seed Box deletes, updates, or replaces a mod, it archives the previous copy in Restore History. Search or filter archives, restore a previous version, reveal the archive folder, or permanently remove archived copies you no longer need.")
+        static let restoreHistoryBody = String(localized: "When Seed Box deletes, updates, or replaces a mod, it archives the previous copy in Restore History. Search or filter archives, restore a previous version, reveal the archive folder, or permanently remove archived copies you no longer need. Seed Box keeps these copies for 30 days, unless you change that in Settings.")
         static let smapiLogTitle = String(localized: "SMAPI Logs")
         static let smapiLogBody = String(localized: "Choose SMAPI's ErrorLogs folder in Settings if you want Seed Box to read the latest game log. Seed Box uses that local log to show last-session load errors and to offer guided troubleshooting after a bad launch.")
         static let troubleshootingTitle = String(localized: "When Something Breaks")
