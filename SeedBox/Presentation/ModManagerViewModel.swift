@@ -20,7 +20,8 @@ final class ModManagerViewModel {
             folders: .live,
             folderChangeNotifier: UserNotificationModFolderChangeNotifier.shared,
             sourceFileTrash: SystemSourceFileTrash(),
-            updateChecker: SMAPIModUpdateClient.live()
+            updateChecker: SMAPIModUpdateClient.live(),
+            searchIndex: CoreSpotlightSearchIndex(index: .default())
         )
     }
 
@@ -34,6 +35,7 @@ final class ModManagerViewModel {
     @ObservationIgnored private let importPreviewCoordinator: ModImportPreviewCoordinator
     @ObservationIgnored private let folders: AppFolders
     @ObservationIgnored private let service: ModManagerService
+    @ObservationIgnored private let spotlightIndexer: SeedBoxSpotlightIndexer
     @ObservationIgnored private let undoOperationQueue = ModUndoOperationQueue()
     @ObservationIgnored private let workspacePresenter: ModManagerWorkspacePresenter
     @ObservationIgnored private var folderObservation: ModManagerFolderObservation?
@@ -45,7 +47,8 @@ final class ModManagerViewModel {
         modsFolderMonitor: ModsFolderMonitoring = ModsFolderMonitor(),
         folderChangeNotifier: ModFolderChangeNotifying,
         sourceFileTrash: SourceFileTrashing,
-        updateChecker: ModUpdateChecking
+        updateChecker: ModUpdateChecking,
+        searchIndex: any SeedBoxSearchIndexing
     ) {
         let folderAccess = SecurityScopedFolderAccess(defaults: defaults)
         let smapiLogFolderAccess = SecurityScopedFolderAccess(
@@ -72,6 +75,7 @@ final class ModManagerViewModel {
             updateChecker: updateChecker
         )
         workspacePresenter = ModManagerWorkspacePresenter(folderAccess: folderAccess)
+        spotlightIndexer = SeedBoxSpotlightIndexer(searchIndex: searchIndex)
         folderObservation = ModManagerFolderObservation(
             folderAccess: folderAccess,
             monitor: modsFolderMonitor,
@@ -473,6 +477,7 @@ final class ModManagerViewModel {
             return
         }
         state = nextState
+        spotlightIndexer.update(from: state)
         updateModsFolderMonitor()
     }
 

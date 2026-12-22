@@ -51,61 +51,52 @@ final class CoreSpotlightSearchIndex: SeedBoxSearchIndexing {
 
 /// Keeps the Core Spotlight index in sync with the local library.
 ///
+/// The view model passes it every new state, so results stay current while the
+/// main window is closed. Only a change to something searchable reaches the
+/// index.
+///
 /// Requests are coalesced and executed serially. This matters because a full
 /// refresh has two asynchronous phases (delete, then index); allowing refreshes
 /// to overlap can let an older delete erase a newer index.
 @MainActor
 final class SeedBoxSpotlightIndexer {
-    static let shared = SeedBoxSpotlightIndexer(
-        searchIndex: CoreSpotlightSearchIndex(index: .default())
-    )
-
-    private enum Request {
-        case replace([SeedBoxEntity])
-        case clear
-    }
-
     private let searchIndex: any SeedBoxSearchIndexing
-    private var pendingRequest: Request?
+    /// What the index holds once the worker is done, or nil when that isn't
+    /// known: before the first update, and after one that failed.
+    private var latestEntities: [SeedBoxEntity]?
+    private var pendingEntities: [SeedBoxEntity]?
     private var worker: Task<Void, Never>?
 
     init(searchIndex: any SeedBoxSearchIndexing) {
         self.searchIndex = searchIndex
     }
 
-    static func reindex(from state: ModManagerState) {
-        guard state.hasSavedFolderAccess else {
-            shared.enqueue(.clear)
+    func update(from state: ModManagerState) {
+        guard
+            let entities = Self.searchableEntities(in: state),
+            entities != latestEntities
+        else {
             return
         }
 
-        shared.enqueue(
-            .replace(
-                SeedBoxEntityCatalog.entities(from: state, on: .spotlight)
-            )
-        )
+        reindex(entities)
     }
 
-    static func clear() {
-        shared.enqueue(.clear)
+    /// Nil while the mods aren't loaded, which leaves the index as it is.
+    /// Otherwise every launch, and every failed read, would empty it.
+    private static func searchableEntities(in state: ModManagerState) -> [SeedBoxEntity]? {
+        guard state.hasSavedFolderAccess else {
+            return []
+        }
+        guard state.hasLoadedMods else {
+            return nil
+        }
+        return SeedBoxEntityCatalog.entities(from: state, on: .spotlight)
     }
 
     func reindex(_ entities: [SeedBoxEntity]) {
-        enqueue(.replace(entities))
-    }
-
-    func clear() {
-        enqueue(.clear)
-    }
-
-    func waitUntilIdle() async {
-        while let worker {
-            await worker.value
-        }
-    }
-
-    private func enqueue(_ request: Request) {
-        pendingRequest = request
+        latestEntities = entities
+        pendingEntities = entities
         guard worker == nil else {
             return
         }
@@ -115,24 +106,27 @@ final class SeedBoxSpotlightIndexer {
         }
     }
 
+    func waitUntilIdle() async {
+        while let worker {
+            await worker.value
+        }
+    }
+
     private func drainRequests() async {
-        while let request = pendingRequest {
-            pendingRequest = nil
+        while let entities = pendingEntities {
+            pendingEntities = nil
 
             do {
                 try await searchIndex.deleteSeedBoxItems()
             } catch {
                 AppLog.spotlight.error("Could not clear the Seed Box Spotlight index: \(error)")
+                tryAgainWithNextState()
                 continue
             }
 
             // A newer snapshot arrived while deletion was running. Skip
             // indexing the obsolete one and immediately process the latest.
-            guard pendingRequest == nil else {
-                continue
-            }
-
-            guard case .replace(let entities) = request, !entities.isEmpty else {
+            guard pendingEntities == nil, !entities.isEmpty else {
                 continue
             }
 
@@ -140,9 +134,16 @@ final class SeedBoxSpotlightIndexer {
                 try await searchIndex.index(entities)
             } catch {
                 AppLog.spotlight.error("Could not update the Seed Box Spotlight index: \(error)")
+                tryAgainWithNextState()
             }
         }
 
         worker = nil
+    }
+
+    private func tryAgainWithNextState() {
+        if pendingEntities == nil {
+            latestEntities = nil
+        }
     }
 }

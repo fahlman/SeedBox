@@ -41,6 +41,77 @@ final class SeedBoxSpotlightIndexTests: SeedBoxTestCase {
         XCTAssertEqual(searchIndex.indexedEntityIDs, [["seedbox:mod:new"]])
     }
 
+    func testIndexFollowsTheLibraryWithoutAWindow() async throws {
+        let install = try makeInstall()
+        let modURL = try makeInstalledMod(name: "Content Patcher", in: install)
+        let searchIndex = SpySearchIndex()
+        let viewModel = makeViewModel(
+            for: install,
+            defaults: try makeIsolatedUserDefaults(),
+            searchIndex: searchIndex
+        )
+
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        try await waitUntil { searchIndex.modSubtitles.count == 1 }
+        XCTAssertTrue(searchIndex.modSubtitles[0].contains("1.2.3"))
+        let indexedVersions = searchIndex.versions.count
+
+        // Turning a mod off changes nothing that Spotlight shows.
+        let mod = try XCTUnwrap(viewModel.state.mods.first)
+        await viewModel.setMod(mod, enabled: false)
+        await viewModel.setMod(mod, enabled: true)
+
+        // An update keeps the mod's folder, and so its identity.
+        try writeManifest(name: "Content Patcher", to: modURL, version: "2.0.0")
+        await viewModel.refresh()
+        try await waitUntil { searchIndex.modSubtitles.first?.contains("2.0.0") == true }
+        XCTAssertEqual(searchIndex.versions.count, indexedVersions + 1)
+    }
+
+    func testIndexIsEmptiedWithoutFolderAccessButNotBeforeTheModsAreLoaded() async throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Content Patcher", in: install)
+        let defaults = try makeIsolatedUserDefaults()
+        let searchIndex = SpySearchIndex()
+        let viewModel = makeViewModel(for: install, defaults: defaults, searchIndex: searchIndex)
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        try await waitUntil { searchIndex.modSubtitles.count == 1 }
+
+        let indexer = SeedBoxSpotlightIndexer(searchIndex: searchIndex)
+        let indexedVersions = searchIndex.versions.count
+        var state = viewModel.state
+        state.hasLoadedMods = false
+        indexer.update(from: state)
+        await indexer.waitUntilIdle()
+        XCTAssertEqual(searchIndex.versions.count, indexedVersions)
+
+        state.hasSavedFolderAccess = false
+        indexer.update(from: state)
+        await indexer.waitUntilIdle()
+        XCTAssertEqual(searchIndex.versions.last, [])
+    }
+
+    func testAFailedUpdateIsTriedAgainWithTheNextState() async throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Content Patcher", in: install)
+        let viewModel = await makeReadyViewModel(
+            for: install,
+            defaults: try makeIsolatedUserDefaults()
+        )
+        let searchIndex = SpySearchIndex()
+        let indexer = SeedBoxSpotlightIndexer(searchIndex: searchIndex)
+
+        searchIndex.failsToDelete = true
+        indexer.update(from: viewModel.state)
+        await indexer.waitUntilIdle()
+        XCTAssertTrue(searchIndex.versions.isEmpty)
+
+        searchIndex.failsToDelete = false
+        indexer.update(from: viewModel.state)
+        await indexer.waitUntilIdle()
+        XCTAssertEqual(searchIndex.modSubtitles.count, 1)
+    }
+
     private func makeEntity(id: String, title: String) -> SeedBoxEntity {
         SeedBoxEntity(
             kind: .mod,

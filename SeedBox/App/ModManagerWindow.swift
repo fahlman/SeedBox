@@ -23,12 +23,6 @@ struct ModManagerWindow: View {
             await restoreWindowStateIfNeeded()
             await viewModel.refresh()
             synchronizeLibrarySelectionWithAvailableItems()
-            SeedBoxSpotlightIndexer.reindex(from: viewModel.state)
-        }
-        .onChange(of: viewModel.state.mods.map(\.id)) {
-            // Reindex only when mods are added or removed (id is stable across
-            // enable/disable), not on every toggle.
-            SeedBoxSpotlightIndexer.reindex(from: viewModel.state)
         }
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
             openSpotlightResult(activity)
@@ -48,11 +42,9 @@ struct ModManagerWindow: View {
         }
         .onChange(of: viewModel.state.modSets) {
             synchronizeLibrarySelectionWithAvailableItems()
-            SeedBoxSpotlightIndexer.reindex(from: viewModel.state)
         }
         .onChange(of: viewModel.state.userSmartModSets) {
             synchronizeLibrarySelectionWithAvailableItems()
-            SeedBoxSpotlightIndexer.reindex(from: viewModel.state)
         }
         .onChange(of: selectedLibraryItemID) {
             selectedModIDs = []

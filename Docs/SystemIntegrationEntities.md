@@ -59,7 +59,8 @@ and permission checks.
 ## Consumers
 
 - **Spotlight** (`SeedBoxSpotlightIndexer`) indexes entities on the `spotlight`
-  surface and renders them via `SeedBoxSpotlightIndex`.
+  surface and renders them via `SeedBoxSpotlightIndex`. The view model passes it
+  every new state, so the index follows changes with no window open.
 - **App Shortcuts** list Smart Mod Sets from the catalog, on the `shortcuts`
   surface. Mod Sets have their own `ModSetEntity`, made from the app's Mod Sets
   with the same raw id, and it opens a set by the same route.

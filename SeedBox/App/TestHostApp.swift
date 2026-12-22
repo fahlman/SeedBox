@@ -61,7 +61,8 @@ struct TestHostApp: App {
             modsFolderMonitor: modsFolderMonitor,
             folderChangeNotifier: services,
             sourceFileTrash: services,
-            updateChecker: services
+            updateChecker: services,
+            searchIndex: RefusingSearchIndex()
         )
     }
 
@@ -69,6 +70,18 @@ struct TestHostApp: App {
         Settings {
             EmptyView()
         }
+    }
+}
+
+/// Refuses to change what Spotlight finds.
+@MainActor
+final class RefusingSearchIndex: SeedBoxSearchIndexing {
+    func deleteSeedBoxItems() async throws {
+        throw CocoaError(.featureUnsupported)
+    }
+
+    func index(_ entities: [SeedBoxEntity]) async throws {
+        throw CocoaError(.featureUnsupported)
     }
 }
 

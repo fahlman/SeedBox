@@ -222,7 +222,8 @@ class SeedBoxTestCase: XCTestCase {
         selectedModSetID: String = ModSetStore.defaultSetID,
         modsFolderMonitor: ModsFolderMonitoring = ModsFolderMonitor(),
         folderChangeNotifier: ModFolderChangeNotifying = SpyModFolderChangeNotifier(),
-        updateChecker: ModUpdateChecking = UnexpectedModUpdateChecker()
+        updateChecker: ModUpdateChecking = UnexpectedModUpdateChecker(),
+        searchIndex: any SeedBoxSearchIndexing = SpySearchIndex()
     ) -> ModManagerViewModel {
         ModManagerViewModel(
             defaults: defaults,
@@ -231,7 +232,8 @@ class SeedBoxTestCase: XCTestCase {
             modsFolderMonitor: modsFolderMonitor,
             folderChangeNotifier: folderChangeNotifier,
             sourceFileTrash: makeSourceFileTrash(),
-            updateChecker: updateChecker
+            updateChecker: updateChecker,
+            searchIndex: searchIndex
         )
     }
 
@@ -362,6 +364,29 @@ private struct TemporarySourceFileTrash: SourceFileTrashing {
         )
         try FileManager.default.moveItem(at: url, to: trashedURL)
         return trashedURL
+    }
+}
+
+/// Stands in for Spotlight and remembers each version of the index.
+@MainActor
+final class SpySearchIndex: SeedBoxSearchIndexing {
+    private(set) var versions: [[SeedBoxEntity]] = []
+    var failsToDelete = false
+
+    func deleteSeedBoxItems() async throws {
+        if failsToDelete {
+            throw CocoaError(.featureUnsupported)
+        }
+        versions.append([])
+    }
+
+    func index(_ entities: [SeedBoxEntity]) async throws {
+        versions[versions.count - 1] = entities
+    }
+
+    /// What Spotlight shows under the name of each mod in the index now.
+    var modSubtitles: [String] {
+        versions.last?.filter { $0.kind == .mod }.compactMap(\.subtitle) ?? []
     }
 }
 
