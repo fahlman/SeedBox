@@ -139,7 +139,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         let personalSetID = viewModel.state.selectedModSetID
 
         XCTAssertTrue(viewModel.state.modSetSelection.selectedSetIsApplied)
-        XCTAssertTrue(viewModel.state.modSetSelection.selectedSetCanBeRenamed)
+        XCTAssertTrue(viewModel.state.modSetSelection.selectedSetCanBeEdited)
         XCTAssertTrue(viewModel.state.modSetSelection.selectedSetCanBeDeleted)
         XCTAssertEqual(viewModel.state.modSetSelection.selectedSet?.name, "Personal")
 
@@ -202,7 +202,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         await viewModel.selectModSet(id: ModSetStore.noneSetID)
         XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, ModSetStore.noneSetID)
-        XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeRenamed)
+        XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeEdited)
         XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeDeleted)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Content Patcher": false,
@@ -212,7 +212,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         await viewModel.selectModSet(id: ModSetStore.defaultSetID)
         XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, ModSetStore.defaultSetID)
-        XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeRenamed)
+        XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeEdited)
         XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeDeleted)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Content Patcher": false,
@@ -222,7 +222,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         await viewModel.selectModSet(id: ModSetStore.allSetID)
         XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, ModSetStore.allSetID)
-        XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeRenamed)
+        XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeEdited)
         XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeDeleted)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Content Patcher": true,
@@ -231,7 +231,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         ])
     }
 
-    func testAppProvidedModSetsCannotBeRenamedOrDeletedThroughViewModel() async throws {
+    func testAppProvidedModSetsCannotBeEditedOrDeletedThroughViewModel() async throws {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()
 
@@ -246,8 +246,11 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         await viewModel.selectModSet(id: ModSetStore.defaultSetID)
         let defaultSet = try XCTUnwrap(viewModel.state.modSetSelection.selectedSet)
 
-        await viewModel.renameSelectedModSet(to: "Renamed")
-        XCTAssertEqual(viewModel.state.modSetSelection.selectedSet?.name, ModSetStore.defaultSetName)
+        await viewModel.updateModSet(
+            id: defaultSet.id,
+            to: ModSetDetails(name: "Renamed", parentID: ModSetStore.noneSetID)
+        )
+        XCTAssertEqual(viewModel.state.modSetSelection.selectedSet, defaultSet)
 
         await viewModel.deleteModSet(defaultSet)
         XCTAssertTrue(viewModel.state.modSets.contains { $0.id == ModSetStore.defaultSetID })
@@ -1056,7 +1059,10 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
         await viewModel.createModSet(named: "Favorites")
-        await viewModel.renameSelectedModSet(to: "Keepers")
+        await viewModel.updateModSet(
+            id: viewModel.state.selectedModSetID,
+            to: ModSetDetails(name: "Keepers")
+        )
         await viewModel.addMods(from: [newModSourceURL])
 
         let newMod = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "New Mod" })

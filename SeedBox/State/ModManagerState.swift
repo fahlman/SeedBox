@@ -392,11 +392,11 @@ struct ModSetSelectionState: Equatable, Sendable {
         selectedSetID == appliedSetID
     }
 
-    var selectedSetCanBeRenamed: Bool {
+    var selectedSetCanBeEdited: Bool {
         guard let selectedSet else {
             return false
         }
-        return selectedSet.isUserRenamable
+        return selectedSet.isUserEditable
     }
 
     var selectedSetCanBeDeleted: Bool {
@@ -406,8 +406,8 @@ struct ModSetSelectionState: Equatable, Sendable {
         return selectedSet.isUserDeletable
     }
 
-    var selectedRenamableSet: ModSet? {
-        guard selectedSetCanBeRenamed else {
+    var selectedEditableSet: ModSet? {
+        guard selectedSetCanBeEdited else {
             return nil
         }
         return selectedSet

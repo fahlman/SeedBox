@@ -12,7 +12,7 @@ enum ModManagerCommand {
     case importModSet
     case pruneExpiredArchives
     case refreshModsFolder
-    case renameModSet
+    case editModSet
     case restorePreviousVersion
     case revealArchivedModsFolder
     case revealModsFolder
@@ -56,7 +56,7 @@ enum ModManagerCommand {
             "archivebox"
         case .refreshModsFolder:
             "arrow.clockwise"
-        case .renameModSet:
+        case .editModSet:
             "pencil"
         case .restorePreviousVersion:
             "arrow.uturn.backward"
@@ -97,7 +97,7 @@ enum ModManagerCommand {
             Shortcut("p", modifiers: [.command, .option])
         case .refreshModsFolder:
             Shortcut("r", modifiers: [.command])
-        case .renameModSet:
+        case .editModSet:
             Shortcut(.return, modifiers: [])
         case .restorePreviousVersion:
             Shortcut("r", modifiers: [.command, .option])
@@ -149,8 +149,8 @@ enum ModManagerCommand {
             AppStrings.Commands.pruneExpiredArchives
         case .refreshModsFolder:
             AppStrings.Commands.refreshModsFolder
-        case .renameModSet:
-            AppStrings.Commands.renameModSet
+        case .editModSet:
+            AppStrings.Commands.editModSet
         case .restorePreviousVersion:
             AppStrings.Commands.restorePreviousVersion
         case .revealArchivedModsFolder:
@@ -192,8 +192,8 @@ enum ModManagerCommand {
             state.canManageMods && state.selectedSet != nil
         case .pruneExpiredArchives:
             state.canPruneExpiredArchives
-        case .renameModSet:
-            state.canManageMods && state.selectedRenamableSet != nil
+        case .editModSet:
+            state.canManageMods && state.selectedEditableSet != nil
         case .restorePreviousVersion:
             state.canRestorePreviousVersion
         case .revealArchivedModsFolder:
@@ -245,8 +245,8 @@ enum ModManagerCommand {
             actions.pruneExpiredArchives()
         case .refreshModsFolder:
             actions.refresh()
-        case .renameModSet:
-            actions.renameSelectedModSet()
+        case .editModSet:
+            actions.editSelectedModSet()
         case .restorePreviousVersion:
             actions.restorePreviousVersion()
         case .revealArchivedModsFolder:

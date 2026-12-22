@@ -169,8 +169,8 @@ struct ModManagerPresentationState {
         return context.state(for: mod) == .overridden
     }
 
-    var selectedRenamableSet: ModSet? {
-        guard let selectedSet, selectedSet.isUserRenamable else {
+    var selectedEditableSet: ModSet? {
+        guard let selectedSet, selectedSet.isUserEditable else {
             return nil
         }
 
@@ -260,24 +260,10 @@ struct ModManagerPresentationState {
     }
 
     /// Mod Sets eligible to serve as a base (parent) for a set being created or
-    /// edited, sorted for display. Excludes the set itself and any choice that
-    /// would create an inheritance cycle. Smart Mod Sets live in a separate
-    /// store and are never included.
+    /// edited, sorted for display. Smart Mod Sets live in a separate store and
+    /// are never included.
     func availableBaseSets(forEditing editingSetID: String?) -> [ModSet] {
-        state.modSets
-            .filter { candidate in
-                guard let editingSetID else {
-                    return true
-                }
-                guard candidate.id != editingSetID else {
-                    return false
-                }
-                return !ModSetResolver.wouldCreateCycle(
-                    assigning: candidate.id,
-                    to: editingSetID,
-                    in: state.modSets
-                )
-            }
+        ModSetResolver.availableBaseSets(for: editingSetID, in: state.modSets)
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 

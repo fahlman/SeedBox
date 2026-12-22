@@ -42,7 +42,7 @@ extension ModManagerView {
             showModInspector: showModInspector,
             createModSet: createModSet,
             duplicateSelectedModSet: duplicateSelectedModSet,
-            renameSelectedModSet: renameSelectedModSet,
+            editSelectedModSet: editSelectedModSet,
             deleteSelectedModSet: requestDeleteSelectedModSet,
             compareSelectedModSet: compareSelectedModSet,
             revealModsFolder: viewModel.revealModsFolder,
@@ -348,12 +348,12 @@ extension ModManagerView {
         presentation.sheet = .modSetEditor(.duplicate(selectedSet))
     }
 
-    func renameSelectedModSet() {
-        guard let selectedSet = presentationState.selectedRenamableSet else {
+    func editSelectedModSet() {
+        guard let selectedSet = presentationState.selectedEditableSet else {
             return
         }
 
-        presentation.sheet = .modSetEditor(.rename(selectedSet))
+        presentation.sheet = .modSetEditor(.edit(selectedSet))
     }
 
     func requestDeleteSelectedModSet() {
@@ -485,10 +485,13 @@ extension ModManagerView {
         }
     }
 
-    func commitModSetEditor(mode: ModSetEditorMode, name: String, parentID: String?) async {
+    func commitModSetEditor(mode: ModSetEditorMode, details: ModSetDetails) async {
         switch mode {
         case .create:
-            if let newSet = await viewModel.createModSet(named: name, parentID: parentID),
+            if let newSet = await viewModel.createModSet(
+                named: details.name,
+                parentID: details.parentID
+            ),
                let undoManager {
                 ModUndoRegistrar.registerModSetExistence(
                     in: undoManager,
@@ -500,8 +503,8 @@ extension ModManagerView {
             }
         case .duplicate:
             if let newSet = await viewModel.duplicateSelectedModSet(
-                named: name,
-                parentID: parentID
+                named: details.name,
+                parentID: details.parentID
             ),
                let undoManager {
                 ModUndoRegistrar.registerModSetExistence(
@@ -512,19 +515,19 @@ extension ModManagerView {
                     actionName: AppStrings.Undo.duplicateModSet
                 )
             }
-        case .rename(let set):
-            let didRename = await viewModel.renameModSet(
+        case .edit(let set):
+            let didEdit = await viewModel.updateModSet(
                 id: set.id,
-                to: name,
-                ifNamed: set.name
+                to: details,
+                ifCurrently: set.details
             )
-            if didRename, let undoManager {
-                ModUndoRegistrar.registerModSetRename(
+            if didEdit, let undoManager {
+                ModUndoRegistrar.registerModSetEdit(
                     in: undoManager,
                     viewModel: viewModel,
                     setID: set.id,
-                    previousName: set.name,
-                    newName: name
+                    previousDetails: set.details,
+                    newDetails: details
                 )
             }
         }

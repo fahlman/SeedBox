@@ -7,7 +7,7 @@ final class ModManagerCommandTests: XCTestCase {
         let expectedIcons: [(ModManagerCommand, String)] = [
             (.createModSet, "folder.badge.plus"),
             (.duplicateModSet, "doc.on.doc"),
-            (.renameModSet, "pencil"),
+            (.editModSet, "pencil"),
             (.deleteModSet, "folder.badge.minus"),
             (.compareModSet, "rectangle.split.2x1"),
             (.showProblems, "exclamationmark.triangle"),
@@ -60,7 +60,7 @@ final class ModManagerCommandTests: XCTestCase {
         assertShortcut(.duplicateModSet, "d", [.command])
         assertShortcut(.deleteModSet, .delete, [.command, .shift])
         assertShortcut(.deleteSelectedMod, .delete, [.command])
-        assertShortcut(.renameModSet, .return, [])
+        assertShortcut(.editModSet, .return, [])
         assertShortcut(.showModInspector, "i", [.command])
     }
 

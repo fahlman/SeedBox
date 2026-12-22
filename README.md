@@ -85,6 +85,11 @@ Included sets cannot be edited, renamed, or deleted. User-created sets can be
 created, duplicated, renamed, deleted, and updated in real time while active.
 When a user-created set is active, mod state changes are saved back to that set.
 
+A user-created set can have a base set. It then follows its base's choices
+except where it makes its own. The base can be chosen when the set is created or
+duplicated and changed or removed later with Edit Mod Set. Changing the base
+keeps every installed mod on or off as it is.
+
 Applying a set updates the physical mod folders in the selected `Mods` folder.
 
 ## Dependency Handling
