@@ -486,6 +486,7 @@ extension ModManagerView {
     }
 
     func commitModSetEditor(mode: ModSetEditorMode, details: ModSetDetails) async {
+        presentation.dismissSheet()
         switch mode {
         case .create:
             if let newSet = await viewModel.createModSet(
@@ -531,7 +532,6 @@ extension ModManagerView {
                 )
             }
         }
-        presentation.dismissSheet()
     }
 
     func removeSelectedModID(_ id: String) {

@@ -307,8 +307,8 @@ final class ModManagerViewModel {
         commit(await service.startBisection())
     }
 
-    func recordBisectionResult(problemOccurred: Bool) async {
-        commit(await service.recordBisectionResult(problemOccurred: problemOccurred))
+    func recordBisectionResult(problemOccurred: Bool, forStep step: Int) async {
+        commit(await service.recordBisectionResult(problemOccurred: problemOccurred, forStep: step))
     }
 
     func cancelBisection() async {

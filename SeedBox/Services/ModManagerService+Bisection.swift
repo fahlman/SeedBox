@@ -60,10 +60,14 @@ extension ModManagerService {
         }
     }
 
-    func recordBisectionResult(problemOccurred: Bool) -> ModManagerState {
+    /// Narrows the search with the result of the test at `step`. A result for
+    /// any other step is ignored: it repeats an answer the search has already
+    /// used, and the mods it would judge were never tested.
+    func recordBisectionResult(problemOccurred: Bool, forStep step: Int) -> ModManagerState {
         var nextState = state
         guard guardCanManageMods(in: &nextState),
-              let session = nextState.bisectionSession
+              let session = nextState.bisectionSession,
+              session.step == step
         else {
             return commit(nextState)
         }

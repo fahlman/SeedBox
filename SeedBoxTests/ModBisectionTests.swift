@@ -170,14 +170,14 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         ])
 
         // Problem persists with only Alpha+Bravo: suspect those, test Alpha alone.
-        await viewModel.recordBisectionResult(problemOccurred: true)
+        await viewModel.recordBisectionResult(problemOccurred: true, forStep: 1)
         XCTAssertEqual(viewModel.state.bisectionSession?.testingTokens, ["alpha"])
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Alpha": true, "Bravo": false, "Charlie": false, "Delta": false
         ])
 
         // Problem gone with Alpha alone: Bravo is the culprit.
-        await viewModel.recordBisectionResult(problemOccurred: false)
+        await viewModel.recordBisectionResult(problemOccurred: false, forStep: 2)
 
         XCTAssertNil(viewModel.state.bisectionSession)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
@@ -187,6 +187,26 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         let auditEntry = try XCTUnwrap(viewModel.state.auditTrail.recentEntries.last)
         XCTAssertEqual(auditEntry.action, .problemSearch)
         XCTAssertEqual(auditEntry.details["event"], "finished")
+    }
+
+    func testRepeatingAnAnswerDoesNotAnswerTheNextTest() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        for modName in ["Alpha", "Bravo", "Charlie", "Delta"] {
+            try makeInstalledMod(name: modName, in: install)
+        }
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        await viewModel.startBisection()
+        await viewModel.recordBisectionResult(problemOccurred: true, forStep: 1)
+        let secondTest = try XCTUnwrap(viewModel.state.bisectionSession)
+        XCTAssertEqual(secondTest.step, 2)
+
+        await viewModel.recordBisectionResult(problemOccurred: true, forStep: 1)
+
+        XCTAssertEqual(viewModel.state.bisectionSession, secondTest)
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
+            "Alpha": true, "Bravo": false, "Charlie": false, "Delta": false
+        ])
     }
 
     func testTestConfigurationsCarryRequiredDependencies() async throws {
@@ -268,7 +288,7 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
             ["Charlie"]
         )
 
-        await viewModel.recordBisectionResult(problemOccurred: true)
+        await viewModel.recordBisectionResult(problemOccurred: true, forStep: 1)
 
         XCTAssertNil(viewModel.state.bisectionSession)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [

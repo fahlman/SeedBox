@@ -118,7 +118,10 @@ extension ModManagerView {
                     activityStatus: presentationState.state.activityStatus,
                     reportResult: { problemOccurred in
                         Task {
-                            await viewModel.recordBisectionResult(problemOccurred: problemOccurred)
+                            await viewModel.recordBisectionResult(
+                                problemOccurred: problemOccurred,
+                                forStep: session.step
+                            )
                         }
                     },
                     cancel: {

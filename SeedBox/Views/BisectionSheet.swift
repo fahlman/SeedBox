@@ -1,3 +1,4 @@
+import AppKit
 import SwiftUI
 
 /// Guides the halve-and-test search for a problem mod across game launches.
@@ -91,13 +92,13 @@ struct BisectionSheet: View {
                 Spacer()
 
                 Button {
-                    reportResult(false)
+                    report(problemOccurred: false)
                 } label: {
                     Label(AppStrings.Bisection.problemGone, systemImage: "checkmark.circle")
                 }
 
                 Button {
-                    reportResult(true)
+                    report(problemOccurred: true)
                 } label: {
                     Label(AppStrings.Bisection.problemStillHappens, systemImage: "exclamationmark.triangle")
                 }
@@ -106,6 +107,31 @@ struct BisectionSheet: View {
         }
         .padding(24)
         .frame(minWidth: 560)
+    }
+
+    /// The next test appears under the same buttons, so the second click of a
+    /// double-click or a held Return key would answer a test nobody ran.
+    private func report(problemOccurred: Bool) {
+        guard !isRepeatedPress else {
+            return
+        }
+        reportResult(problemOccurred)
+    }
+
+    /// SwiftUI has nothing like `NSButton.ignoresMultiClick`, so this reads the
+    /// event that pressed the button.
+    private var isRepeatedPress: Bool {
+        guard let event = NSApplication.shared.currentEvent else {
+            return false
+        }
+        switch event.type {
+        case .leftMouseDown, .leftMouseUp:
+            return event.clickCount > 1
+        case .keyDown:
+            return event.isARepeat
+        default:
+            return false
+        }
     }
 
     private func labeledSection(
