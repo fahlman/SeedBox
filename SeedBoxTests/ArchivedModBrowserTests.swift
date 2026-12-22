@@ -20,22 +20,40 @@ final class ArchivedModBrowserTests: XCTestCase {
         let archivedMods = [deleted, updated]
 
         XCTAssertEqual(
-            ArchivedModBrowser
-                .filteredArchivedMods(archivedMods, searchText: "pathos 1.0", reasonFilter: .deleted)
+            ArchivedModBrowser(searchText: "pathos 1.0", reasonFilter: .deleted)
+                .visibleMods(in: archivedMods)
                 .map(\.folderName),
             ["ContentPatcher"]
         )
         XCTAssertEqual(
-            ArchivedModBrowser
-                .filteredArchivedMods(archivedMods, searchText: "farm", reasonFilter: .all)
+            ArchivedModBrowser(searchText: "farm", reasonFilter: .all)
+                .visibleMods(in: archivedMods)
                 .map(\.folderName),
             ["FarmExpansion"]
         )
         XCTAssertTrue(
-            ArchivedModBrowser
-                .filteredArchivedMods(archivedMods, searchText: "content", reasonFilter: .updated)
+            ArchivedModBrowser(searchText: "content", reasonFilter: .updated)
+                .visibleMods(in: archivedMods)
                 .isEmpty
         )
+    }
+
+    func testSelectionLeavesOutModsThatAreNotShown() {
+        let archivedMods = ["Alpha", "Bravo"].map { name in
+            makeArchivedMod(
+                name: name,
+                author: "Example Author",
+                version: "1.0.0",
+                folderName: name,
+                reason: .deleted
+            )
+        }
+        var browser = ArchivedModBrowser(selectedArchiveIDs: Set(archivedMods.map(\.id)))
+        XCTAssertEqual(browser.selectedMods(in: archivedMods), archivedMods)
+
+        browser.searchText = "bravo"
+
+        XCTAssertEqual(browser.selectedMods(in: archivedMods).map(\.folderName), ["Bravo"])
     }
 
     private func makeArchivedMod(

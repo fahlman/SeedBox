@@ -10,12 +10,8 @@ struct RestoreHistorySheet: View {
     var pruneExpiredArchives: () -> Void
     var close: () -> Void
 
-    @State private var searchText = ""
-    @State private var reasonFilter = ArchivedModReasonFilter.all
-    @State private var selectedArchiveIDs = Set<ArchivedModInfo.ID>()
+    @State private var browser = ArchivedModBrowser()
     @State private var previewedFileURL: URL?
-    @State private var pendingDelete = [ArchivedModInfo]()
-    @State private var isConfirmingDelete = false
 
     var body: some View {
         VStack(alignment: .leading, spacing: 16) {
@@ -30,7 +26,7 @@ struct RestoreHistorySheet: View {
             } else {
                 archiveControls
 
-                if filteredArchivedMods.isEmpty {
+                if visibleMods.isEmpty {
                     ContentUnavailableView(
                         AppStrings.RestoreHistory.noMatchingArchivedMods,
                         systemImage: "magnifyingglass"
@@ -38,16 +34,13 @@ struct RestoreHistorySheet: View {
                     .frame(minHeight: 320)
                 } else {
                     ArchivedModsTable(
-                        archivedMods: filteredArchivedMods,
+                        archivedMods: visibleMods,
                         currentMods: currentMods,
                         showsReasonColumn: true,
-                        selectedArchiveIDs: $selectedArchiveIDs,
+                        selectedArchiveIDs: $browser.selectedArchiveIDs,
                         previewedFileURL: $previewedFileURL
                     )
                     .frame(minHeight: 260)
-                    .onChange(of: filteredArchivedMods.map(\.id)) {
-                        selectedArchiveIDs.formIntersection(Set(filteredArchivedMods.map(\.id)))
-                    }
 
                     comparisonSection
                 }
@@ -57,22 +50,6 @@ struct RestoreHistorySheet: View {
         }
         .padding(24)
         .frame(minWidth: 780, minHeight: 520)
-        .confirmationDialog(
-            AppStrings.RestoreHistory.deleteConfirmationTitle(count: pendingDelete.count),
-            isPresented: $isConfirmingDelete,
-            titleVisibility: .visible
-        ) {
-            Button(AppStrings.RestoreHistory.deletePermanently, role: .destructive) {
-                deletePermanently(pendingDelete)
-                pendingDelete = []
-            }
-
-            Button(AppStrings.Common.cancel, role: .cancel) {
-                pendingDelete = []
-            }
-        } message: {
-            Text(AppStrings.RestoreHistory.deleteConfirmationMessage(count: pendingDelete.count))
-        }
     }
 
     private var header: some View {
@@ -92,11 +69,11 @@ struct RestoreHistorySheet: View {
 
     private var archiveControls: some View {
         HStack(spacing: 12) {
-            TextField(AppStrings.RestoreHistory.searchPlaceholder, text: $searchText)
+            TextField(AppStrings.RestoreHistory.searchPlaceholder, text: $browser.searchText)
                 .textFieldStyle(.roundedBorder)
                 .frame(minWidth: 220)
 
-            Picker(AppStrings.RestoreHistory.reasonColumn, selection: $reasonFilter) {
+            Picker(AppStrings.RestoreHistory.reasonColumn, selection: $browser.reasonFilter) {
                 ForEach(ArchivedModReasonFilter.allCases) { filter in
                     Text(filter.title)
                         .tag(filter)
@@ -108,7 +85,7 @@ struct RestoreHistorySheet: View {
             Spacer()
 
             Text(AppStrings.RestoreHistory.filteredSummary(
-                count: filteredArchivedMods.count,
+                count: visibleMods.count,
                 total: archivedMods.count
             ))
             .foregroundStyle(.secondary)
@@ -117,33 +94,14 @@ struct RestoreHistorySheet: View {
 
     private var footer: some View {
         HStack {
-            Button {
-                restore(selectedArchivedMods)
-            } label: {
-                Label(AppStrings.RestoreHistory.restore, systemImage: "arrow.uturn.backward")
-            }
-            .disabled(selectedArchivedMods.isEmpty)
-
-            Button(role: .destructive) {
-                pendingDelete = selectedArchivedMods
-                isConfirmingDelete = true
-            } label: {
-                Label(AppStrings.RestoreHistory.deletePermanently, systemImage: "trash")
-            }
-            .disabled(selectedArchivedMods.isEmpty)
-
-            Button {
-                revealInFinder()
-            } label: {
-                Label(AppStrings.RestoreHistory.revealInFinder, systemImage: "eye")
-            }
-
-            Button {
-                pruneExpiredArchives()
-            } label: {
-                Label(AppStrings.RestoreHistory.pruneExpiredArchives, systemImage: "archivebox")
-            }
-            .disabled(archiveSummary.archivedModCount == 0)
+            ArchivedModActions(
+                selectedMods: selectedArchivedMods,
+                hasArchivedMods: archiveSummary.archivedModCount > 0,
+                restore: restore,
+                deletePermanently: deletePermanently,
+                revealInFinder: revealInFinder,
+                pruneExpiredArchives: pruneExpiredArchives
+            )
 
             Spacer()
 
@@ -263,15 +221,11 @@ struct RestoreHistorySheet: View {
         }
     }
 
-    private var filteredArchivedMods: [ArchivedModInfo] {
-        ArchivedModBrowser.filteredArchivedMods(
-            archivedMods,
-            searchText: searchText,
-            reasonFilter: reasonFilter
-        )
+    private var visibleMods: [ArchivedModInfo] {
+        browser.visibleMods(in: archivedMods)
     }
 
     private var selectedArchivedMods: [ArchivedModInfo] {
-        filteredArchivedMods.filter { selectedArchiveIDs.contains($0.id) }
+        browser.selectedMods(in: archivedMods)
     }
 }

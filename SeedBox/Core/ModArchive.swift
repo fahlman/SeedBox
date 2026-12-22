@@ -51,13 +51,9 @@ private final class CachedArchiveSummary {
     }
 }
 
-struct ModArchiveMovePlan {
+private struct ModArchiveMovePlan {
     var containerURL: URL
     var operations: [FileMoveOperation]
-
-    var destinationURLs: [URL] {
-        operations.map(\.destinationURL)
-    }
 }
 
 enum ModArchive {
@@ -115,37 +111,66 @@ enum ModArchive {
             context: transactionContext,
             fileManager: fileManager
         )
-        let plan = try prepareArchiveMoves(
-            for: sourceURLs,
+        let archivedURLs = try archive(
+            sourceURLs,
+            thenPerforming: [],
             in: resolvedArchiveDirectory,
+            reason: reason,
+            date: date,
+            context: transactionContext,
+            fileManager: fileManager
+        )
+        return sourceURLs.compactMap { archivedURLs[$0] }
+    }
+
+    /// Archives the folders at `sourceURLs`, then makes `moves`, which can put
+    /// other folders in their place. If any of it fails, every folder goes back.
+    ///
+    /// Returns where each of `sourceURLs` went. Call
+    /// `FileMoveTransaction.recoverIfNeeded` before working out the moves.
+    static func archive(
+        _ sourceURLs: [URL],
+        thenPerforming moves: [FileMoveOperation],
+        in archiveDirectory: URL,
+        reason: ModArchiveReason,
+        date: Date = Date(),
+        context: FileMoveTransactionContext,
+        fileManager: FileManager = .default,
+        moveItem: ((URL, URL) throws -> Void)? = nil
+    ) throws -> [URL: URL] {
+        let plan = try sourceURLs.isEmpty ? nil : prepareArchiveMoves(
+            for: sourceURLs,
+            in: archiveDirectory,
             reason: reason,
             date: date,
             fileManager: fileManager
         )
+        let archiveMoves = plan?.operations ?? []
         do {
             try FileMoveTransaction.perform(
-                plan.operations,
-                context: transactionContext,
-                fileManager: fileManager
+                archiveMoves + moves,
+                context: context,
+                fileManager: fileManager,
+                moveItem: moveItem
             )
         } catch {
-            removeContainerIfEmpty(plan.containerURL, fileManager: fileManager)
+            if let plan {
+                removeContainerIfEmpty(plan.containerURL, fileManager: fileManager)
+            }
             throw error
         }
-        return plan.destinationURLs
+        return Dictionary(
+            uniqueKeysWithValues: archiveMoves.map { ($0.sourceURL, $0.destinationURL) }
+        )
     }
 
-    static func prepareArchiveMoves(
+    private static func prepareArchiveMoves(
         for sourceURLs: [URL],
         in archiveDirectory: URL,
         reason: ModArchiveReason,
-        date: Date = Date(),
-        fileManager: FileManager = .default
+        date: Date,
+        fileManager: FileManager
     ) throws -> ModArchiveMovePlan {
-        guard !sourceURLs.isEmpty else {
-            throw CocoaError(.fileWriteUnknown)
-        }
-
         try prepareArchiveDirectory(archiveDirectory, fileManager: fileManager)
         let containerURL = try createArchiveContainer(
             in: archiveDirectory,
@@ -544,6 +569,9 @@ enum ModArchive {
         return fallbackURL
     }
 
+    /// Deletes an archive container that no longer holds any mods. Its metadata
+    /// file alone doesn't keep it. Callers check first that the container is
+    /// inside the archive.
     static func removeContainerIfEmpty(
         _ containerURL: URL,
         fileManager: FileManager

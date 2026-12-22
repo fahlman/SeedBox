@@ -67,6 +67,9 @@ struct ArchivedModsTable: View {
             // mod may have just been restored or deleted.
             previewedFileURL = nil
         }
+        .onChange(of: archivedMods.map(\.id)) { _, archiveIDs in
+            selectedArchiveIDs.formIntersection(archiveIDs)
+        }
     }
 
     private func onlyMod(in archiveIDs: Set<ArchivedModInfo.ID>) -> ArchivedModInfo? {

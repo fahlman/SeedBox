@@ -406,48 +406,24 @@ enum ModLibrary {
             )
         }
 
-        let currentURLs = restorePlans.compactMap { $0.currentURL }
-        let currentArchivePlan = try currentURLs.isEmpty
-            ? nil
-            : ModArchive.prepareArchiveMoves(
-                for: currentURLs,
-                in: resolvedArchiveDirectory,
-                reason: .updated,
-                fileManager: fileManager
-            )
-        let archivedCurrentURLsBySourcePath = Dictionary(
-            uniqueKeysWithValues: (currentArchivePlan?.operations ?? []).map {
-                ($0.sourceURL.standardizedFileURL.path, $0.destinationURL)
-            }
-        )
-        let restoreOperations = restorePlans.map {
-            FileMoveOperation(
-                sourceURL: $0.archivedMod.url,
-                destinationURL: $0.destinationURL
-            )
-        }
-
-        do {
-            try FileMoveTransaction.perform(
-                (currentArchivePlan?.operations ?? []) + restoreOperations,
-                context: transactionContext,
-                fileManager: fileManager,
-                moveItem: moveItem
-            )
-        } catch {
-            if let currentArchivePlan {
-                ModArchive.removeContainerIfEmpty(
-                    currentArchivePlan.containerURL,
-                    fileManager: fileManager
+        let archivedCurrentURLs = try ModArchive.archive(
+            restorePlans.compactMap(\.currentURL),
+            thenPerforming: restorePlans.map {
+                FileMoveOperation(
+                    sourceURL: $0.archivedMod.url,
+                    destinationURL: $0.destinationURL
                 )
-            }
-            throw error
-        }
+            },
+            in: resolvedArchiveDirectory,
+            reason: .updated,
+            context: transactionContext,
+            fileManager: fileManager,
+            moveItem: moveItem
+        )
 
         for plan in restorePlans {
-            removeEmptyArchiveContainerIfNeeded(
+            ModArchive.removeContainerIfEmpty(
                 plan.archivedMod.containerURL,
-                archiveDirectory: resolvedArchiveDirectory,
                 fileManager: fileManager
             )
         }
@@ -456,9 +432,7 @@ enum ModLibrary {
             RestoredModResult(
                 sourceURL: plan.archivedMod.url,
                 destinationURL: plan.destinationURL,
-                archivedCurrentURL: plan.currentURL.flatMap {
-                    archivedCurrentURLsBySourcePath[$0.standardizedFileURL.path]
-                },
+                archivedCurrentURL: plan.currentURL.flatMap { archivedCurrentURLs[$0] },
                 displayName: plan.archivedMod.displayName,
                 version: plan.archivedMod.manifest?.version?.trimmedNonEmpty
             )
@@ -495,9 +469,8 @@ enum ModLibrary {
 
             try fileManager.removeItem(at: archivedMod.url)
             deletedCount += 1
-            removeEmptyArchiveContainerIfNeeded(
+            ModArchive.removeContainerIfEmpty(
                 archivedMod.containerURL,
-                archiveDirectory: archiveDirectory,
                 fileManager: fileManager
             )
         }
@@ -542,25 +515,4 @@ enum ModLibrary {
             return disambiguatedMod
         }
     }
-
-    private static func removeEmptyArchiveContainerIfNeeded(
-        _ containerURL: URL,
-        archiveDirectory: URL,
-        fileManager: FileManager
-    ) {
-        guard containerURL.deletingLastPathComponent().standardizedFileURL == archiveDirectory.standardizedFileURL,
-              let children = try? fileManager.contentsOfDirectory(
-                at: containerURL,
-                includingPropertiesForKeys: nil
-              ),
-              // The metadata sidecar doesn't keep a container alive once its
-              // last archived mod is restored.
-              !children.contains(where: { fileManager.directoryExists(at: $0) })
-        else {
-            return
-        }
-
-        try? fileManager.removeItem(at: containerURL)
-    }
-
 }

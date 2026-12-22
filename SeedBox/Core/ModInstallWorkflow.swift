@@ -192,63 +192,30 @@ enum ModInstallWorkflow {
                     destinationURL: destinationURL,
                     existingMod: existingMod,
                     replacementKind: replacementKind,
-                    configOutcome: configOutcome,
-                    archivedURL: nil
+                    configOutcome: configOutcome
                 )
             )
         }
 
-        let existingURLs = stagedOperations.compactMap { $0.existingMod?.url }
-        let archivePlan = try existingURLs.isEmpty
-            ? nil
-            : ModArchive.prepareArchiveMoves(
-                for: existingURLs,
-                in: resolvedArchiveDirectory,
-                reason: .updated,
-                fileManager: fileManager
-            )
-        let archiveURLsBySourcePath = Dictionary(
-            uniqueKeysWithValues: (archivePlan?.operations ?? []).map {
-                ($0.sourceURL.standardizedFileURL.path, $0.destinationURL)
-            }
+        let archivedURLs = try ModArchive.archive(
+            stagedOperations.compactMap { $0.existingMod?.url },
+            thenPerforming: stagedOperations.map {
+                FileMoveOperation(
+                    sourceURL: $0.stagedURL,
+                    destinationURL: $0.destinationURL
+                )
+            },
+            in: resolvedArchiveDirectory,
+            reason: .updated,
+            context: transactionContext,
+            fileManager: fileManager,
+            moveItem: moveItem
         )
-        for index in stagedOperations.indices {
-            guard let existingURL = stagedOperations[index].existingMod?.url else {
-                continue
-            }
-            guard let archivedURL = archiveURLsBySourcePath[existingURL.standardizedFileURL.path] else {
-                throw CocoaError(.fileWriteUnknown)
-            }
-            stagedOperations[index].archivedURL = archivedURL
-        }
-
-        let installMoves = stagedOperations.map {
-            FileMoveOperation(
-                sourceURL: $0.stagedURL,
-                destinationURL: $0.destinationURL
-            )
-        }
-        do {
-            try FileMoveTransaction.perform(
-                (archivePlan?.operations ?? []) + installMoves,
-                context: transactionContext,
-                fileManager: fileManager,
-                moveItem: moveItem
-            )
-        } catch {
-            if let archivePlan {
-                ModArchive.removeContainerIfEmpty(
-                    archivePlan.containerURL,
-                    fileManager: fileManager
-                )
-            }
-            throw error
-        }
 
         for operation in stagedOperations {
             if let existingMod = operation.existingMod,
                let replacementKind = operation.replacementKind,
-               let archivedURL = operation.archivedURL {
+               let archivedURL = archivedURLs[existingMod.url] {
                 result.updated.append(
                     UpdatedModResult(
                         sourceURL: operation.candidate.sourceURL,
@@ -416,7 +383,6 @@ enum ModInstallWorkflow {
         var existingMod: InstalledModLocation?
         var replacementKind: ModReplacementKind?
         var configOutcome: ConfigPreservationOutcome
-        var archivedURL: URL?
     }
 
     static func removeAbandonedStagingDirectories(

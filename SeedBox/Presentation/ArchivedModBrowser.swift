@@ -30,12 +30,19 @@ enum ArchivedModReasonFilter: String, CaseIterable, Identifiable, Sendable {
     }
 }
 
-enum ArchivedModBrowser {
-    static func filteredArchivedMods(
-        _ archivedMods: [ArchivedModInfo],
-        searchText: String,
-        reasonFilter: ArchivedModReasonFilter
-    ) -> [ArchivedModInfo] {
+/// What the person looks for and selects in a list of archived mods.
+struct ArchivedModBrowser {
+    var searchText = ""
+    var reasonFilter = ArchivedModReasonFilter.all
+    var selectedArchiveIDs = Set<ArchivedModInfo.ID>()
+
+    /// The selected mods that the search and filter still show, so a button
+    /// never acts on a mod that is out of sight.
+    func selectedMods(in archivedMods: [ArchivedModInfo]) -> [ArchivedModInfo] {
+        visibleMods(in: archivedMods).filter { selectedArchiveIDs.contains($0.id) }
+    }
+
+    func visibleMods(in archivedMods: [ArchivedModInfo]) -> [ArchivedModInfo] {
         let terms = searchText
             .split(whereSeparator: \.isWhitespace)
             .map { String($0).lowercased() }
