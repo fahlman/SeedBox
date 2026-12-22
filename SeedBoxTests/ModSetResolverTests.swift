@@ -9,7 +9,7 @@ final class ModSetResolverTests: SeedBoxTestCase {
             disabledFolderNames: [" .ContentPatcher ", "contentpatcher", ".SaveBackup"],
         )
 
-        let resolvedSet = ModSetResolver.resolve(set)
+        let resolvedSet = ModSetResolver.resolve(set, in: [set])
 
         XCTAssertEqual(resolvedSet.disabledFolderTokens, [
             "contentpatcher",
@@ -29,6 +29,6 @@ final class ModSetResolverTests: SeedBoxTestCase {
             disabledFolderNames: ["ContentPatcher"],
         )
 
-        XCTAssertFalse(ModSetResolver.resolve(set).isEnabled(mod))
+        XCTAssertFalse(ModSetResolver.isEnabled(mod, applying: set, in: [set]))
     }
 }

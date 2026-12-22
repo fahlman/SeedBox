@@ -349,7 +349,7 @@ final class ModSetStoreTests: SeedBoxTestCase {
             disabledFolderNames: ["ContentPatcher"]
         )
 
-        _ = try ModSetStore.applySet(setToApply, install: install)
+        _ = try ModSetStore.applySet(setToApply, in: [setToApply], install: install)
 
         let modsAfterApply = try ModLibrary.scan(install: install)
         let statusByFolder = Dictionary(

@@ -144,7 +144,7 @@ enum ModManagerInsights {
     static func comparison(
         for set: ModSet,
         currentMods: [ModInfo],
-        in allSets: [ModSet] = []
+        in allSets: [ModSet]
     ) -> ModSetComparison {
         let resolvedSet = ModSetResolver.resolve(set, in: allSets)
         let differences = currentMods.compactMap { mod -> ModSetDifference? in

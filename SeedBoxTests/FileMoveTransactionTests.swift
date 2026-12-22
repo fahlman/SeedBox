@@ -440,6 +440,7 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
         XCTAssertThrowsError(
             try ModSetStore.applySet(
                 set,
+                in: [set],
                 install: install,
                 moveItem: { sourceURL, destinationURL in
                     moveCount += 1

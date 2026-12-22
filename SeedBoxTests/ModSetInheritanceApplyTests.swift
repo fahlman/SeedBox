@@ -76,10 +76,6 @@ final class ModSetInheritanceApplyTests: SeedBoxTestCase {
         // required dependency unsatisfied.
         let chainIssues = graph.issues(applying: child, in: [parent, child])
         XCTAssertEqual(chainIssues.map(\.modName), ["Addon"])
-
-        // Resolving the child in isolation ignores the inherited disable, so no
-        // issue is detected — confirming the chain is what surfaces it.
-        XCTAssertTrue(graph.issues(applying: child).isEmpty)
     }
 
     func testComparisonReflectsResolvedChain() throws {
@@ -98,10 +94,6 @@ final class ModSetInheritanceApplyTests: SeedBoxTestCase {
         )
         XCTAssertEqual(chainComparison.differences.map(\.mod.enabledFolderName), ["Framework"])
         XCTAssertEqual(chainComparison.differences.first?.change, .disable)
-
-        // Without the chain the inherited disable is invisible.
-        let isolatedComparison = ModManagerInsights.comparison(for: child, currentMods: mods)
-        XCTAssertTrue(isolatedComparison.differences.isEmpty)
     }
 
     private func enabledStatesByFolder(in install: StardewInstall) -> [String: Bool] {

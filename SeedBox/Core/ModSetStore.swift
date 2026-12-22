@@ -167,7 +167,7 @@ enum ModSetStore {
     @discardableResult
     static func applySet(
         _ set: ModSet,
-        in allSets: [ModSet] = [],
+        in allSets: [ModSet],
         install: StardewInstall,
         fileManager: FileManager = .default,
         moveItem: ((URL, URL) throws -> Void)? = nil
@@ -175,7 +175,7 @@ enum ModSetStore {
         let mods = try ModLibrary.scan(install: install, fileManager: fileManager)
         // Resolve the full inheritance chain before touching files so the Mods
         // folder reflects the fully resolved state, not just this set's own
-        // choices. Passing the set in isolation falls back to its own choices.
+        // choices.
         let resolvedSet = ModSetResolver.resolve(set, in: allSets)
 
         let changes = try ModLibrary.applyEnabledStates(

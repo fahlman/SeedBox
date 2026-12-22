@@ -68,17 +68,6 @@ struct ResolvedModSet: Equatable, Sendable {
 }
 
 enum ModSetResolver {
-    /// Resolves a single set in isolation, ignoring any declared parent.
-    ///
-    /// Used where a set's own choices are all that matter and no parent
-    /// context is available. To resolve inheritance, use ``resolve(_:in:)``.
-    static func resolve(_ set: ModSet) -> ResolvedModSet {
-        ResolvedModSet(
-            set: set,
-            disabledFolderTokens: set.disabledFolderTokens
-        )
-    }
-
     /// Resolves a set against the full collection of known sets, applying its
     /// inheritance chain.
     ///
@@ -182,33 +171,8 @@ enum ModSetResolver {
         return (chain, hasMissingParent, hasCycle)
     }
 
-    static func isEnabled(_ mod: ModInfo, applying set: ModSet) -> Bool {
-        resolve(set).isEnabled(mod)
-    }
-
     static func isEnabled(_ mod: ModInfo, applying set: ModSet, in allSets: [ModSet]) -> Bool {
         resolve(set, in: allSets).isEnabled(mod)
-    }
-
-    /// The ancestor chain for a set, ordered nearest parent → root.
-    ///
-    /// Stops at a missing parent and breaks cycles, so the returned IDs are
-    /// always finite and free of repeats.
-    static func ancestorIDs(of set: ModSet, in allSets: [ModSet]) -> [String] {
-        let lookup = Dictionary(
-            allSets.map { ($0.id, $0) },
-            uniquingKeysWith: { existing, _ in existing }
-        )
-
-        var ancestors: [String] = []
-        var visited: Set<String> = [set.id]
-        var parentID = set.parentID
-        while let id = parentID, let parent = lookup[id], !visited.contains(id) {
-            ancestors.append(id)
-            visited.insert(id)
-            parentID = parent.parentID
-        }
-        return ancestors
     }
 
     /// Whether assigning `parentID` to the set identified by `childID` would
@@ -228,7 +192,8 @@ enum ModSetResolver {
         }
         // The assignment is a cycle iff the child is already an ancestor of the
         // proposed parent.
-        return ancestorIDs(of: proposedParent, in: allSets).contains(childID)
+        return orderedChain(for: proposedParent, in: allSets).chain
+            .contains { $0.id == childID }
     }
 
     /// The sets that can serve as a base for the set identified by `setID`, or

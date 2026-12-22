@@ -180,15 +180,11 @@ final class ModLibraryTests: SeedBoxTestCase {
             ]
         )
 
-        let mod = try XCTUnwrap(
-            ModLibrary.scan(install: install).first(where: { $0.folderName == ".PackA" })
-        )
+        let mods = try ModLibrary.scan(install: install)
+        let mod = try XCTUnwrap(mods.first(where: { $0.folderName == ".PackA" }))
 
         XCTAssertEqual(
-            ModDependencyPreflight.missingRequiredDependencyIDsIfEnabled(
-                mod,
-                among: try ModLibrary.scan(install: install)
-            ),
+            ModDependencyGraph(mods: mods).requiredIssuesIfEnabled(mod).map(\.requirement.uniqueID),
             ["Framework.Required"]
         )
     }
@@ -221,11 +217,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
 
         XCTAssertEqual(
-            ModDependencyPreflight.enabledDependentsIfDisabled(
-                dependency,
-                among: mods
-            )
-            .map(\.displayName),
+            ModDependencyGraph(mods: mods).enabledDependentsIfDisabled(dependency).map(\.displayName),
             ["Pack A"]
         )
     }
@@ -256,11 +248,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
 
         XCTAssertEqual(
-            ModDependencyPreflight.enabledDependentsIfDisabled(
-                contentPatcher,
-                among: mods
-            )
-            .map(\.displayName),
+            ModDependencyGraph(mods: mods).enabledDependentsIfDisabled(contentPatcher).map(\.displayName),
             ["Stardew Valley Expanded"]
         )
     }
@@ -287,14 +275,13 @@ final class ModLibraryTests: SeedBoxTestCase {
             uniqueID: "Framework.Required"
         )
 
-        let issues = ModDependencyPreflight.issues(
-            applying: ModSet(
-                id: "broken",
-                name: "Broken",
-                disabledFolderNames: ["FrameworkRequired"],
-            ),
-            to: try ModLibrary.scan(install: install)
+        let set = ModSet(
+            id: "broken",
+            name: "Broken",
+            disabledFolderNames: ["FrameworkRequired"]
         )
+        let mods = try ModLibrary.scan(install: install)
+        let issues = ModDependencyGraph(mods: mods).issues(applying: set, in: [set])
 
         XCTAssertEqual(issues.map(\.modName), ["Pack A"])
         XCTAssertEqual(issues.first?.missingRequiredDependencyIDs, ["Framework.Required"])
@@ -1541,7 +1528,7 @@ final class ModLibraryTests: SeedBoxTestCase {
             disabledFolderNames: ["EnabledMod"],
         )
 
-        let comparison = ModManagerInsights.comparison(for: set, currentMods: mods)
+        let comparison = ModManagerInsights.comparison(for: set, currentMods: mods, in: [set])
 
         XCTAssertEqual(comparison.enableCount, 1)
         XCTAssertEqual(comparison.disableCount, 1)

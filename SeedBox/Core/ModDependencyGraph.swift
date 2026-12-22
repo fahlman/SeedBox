@@ -325,15 +325,11 @@ struct ModDependencyGraph: Sendable {
         }
     }
 
-    func issues(applying set: ModSet) -> [ModDependencyIssue] {
-        issues(applying: ModSetResolver.resolve(set))
-    }
-
     func issues(applying set: ModSet, in allSets: [ModSet]) -> [ModDependencyIssue] {
         issues(applying: ModSetResolver.resolve(set, in: allSets))
     }
 
-    func issues(applying resolvedSet: ResolvedModSet) -> [ModDependencyIssue] {
+    private func issues(applying resolvedSet: ResolvedModSet) -> [ModDependencyIssue] {
         let enabledModIDs = Set(mods.filter(resolvedSet.isEnabled).map(\.id))
 
         return mods
