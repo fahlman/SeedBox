@@ -1,6 +1,71 @@
 {
   "sourceLanguage" : "en",
   "strings" : {
+    "A change in another Mods folder was interrupted, and %@ may be the only copy of that mod. Choose that folder again first, so Seed Box can undo the change." : {
+      "comment" : "Shown when an archived mod can't be deleted. The placeholder is the mod's name. \"That folder\" is the other Mods folder.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Änderung in einem anderen Mods-Ordner wurde unterbrochen, und %@ ist möglicherweise die einzige Kopie dieses Mods. Wähle zuerst jenen Ordner wieder aus, damit Seed Box die Änderung rückgängig machen kann."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A change in another Mods folder was interrupted, and %@ may be the only copy of that mod. Choose that folder again first, so Seed Box can undo the change."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se interrumpió un cambio en otra carpeta Mods y %@ puede ser la única copia de ese mod. Primero vuelve a elegir esa carpeta para que Seed Box pueda deshacer el cambio."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une modification dans un autre dossier Mods a été interrompue et %@ est peut-être la seule copie de ce mod. Choisissez d’abord à nouveau ce dossier pour que Seed Box puisse annuler la modification."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una modifica in un’altra cartella Mods è stata interrotta e %@ potrebbe essere l’unica copia di quella mod. Scegli prima di nuovo quella cartella, così Seed Box può annullare la modifica."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のModsフォルダでの変更が中断されたため、%@はそのMODの唯一のコピーかもしれません。Seed Boxが変更を元に戻せるように、先にそのフォルダをもう一度選択してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 Mods 폴더의 변경이 중단되었으며, %@이(가) 해당 모드의 유일한 사본일 수 있습니다. Seed Box가 변경을 되돌릴 수 있도록 먼저 그 폴더를 다시 선택하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een wijziging in een andere Mods-map is onderbroken en %@ is mogelijk de enige kopie van die mod. Kies eerst die map opnieuw, zodat Seed Box de wijziging ongedaan kan maken."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma alteração em outra pasta Mods foi interrompida, e %@ pode ser a única cópia desse mod. Primeiro escolha essa pasta novamente para que o Seed Box possa desfazer a alteração."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "另一个 Mods 文件夹中的更改被中断，%@ 可能是该模组的唯一副本。请先重新选择那个文件夹，以便 Seed Box 撤销该更改。"
+          }
+        }
+      }
+    },
     "This folder was left over when adding mods, and Seed Box couldn't delete it. To delete it in Finder, press Shift-Command-Period to show hidden files." : {
       "comment" : "Shown in Problems for a working folder in Mods that Seed Box made while adding mods and couldn't delete afterwards. Finder is the macOS app. The folder is hidden there until the person presses the three keys, written as symbols in the translations.",
       "localizations" : {
