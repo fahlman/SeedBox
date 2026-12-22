@@ -71,10 +71,14 @@ enum ModSetStore {
             install: install,
             fileManager: fileManager
         )
-        if result.sets.isEmpty {
-            result.sets = starterSets(from: currentMods)
-            for set in result.sets {
+        for set in appProvidedSets(from: currentMods) where !result.sets.contains(where: { $0.id == set.id }) {
+            result.sets.append(set)
+            do {
                 try saveSet(set, install: install, fileManager: fileManager)
+            } catch {
+                result.issues.append(
+                    ModSetLoadIssue(fileName: "\(set.id).plist", reason: error.localizedDescription)
+                )
             }
         }
 
@@ -254,6 +258,9 @@ enum ModSetStore {
                     enabledFolderNames: normalizeFolderNames(stored.enabledFolderNames ?? [])
                 )
                 set = appProvidedSet(for: set.id, currentMods: currentMods) ?? set
+                // The set can be used even if it can't be saved, as when the disk
+                // is full. What is saved below is worked out again on every load.
+                sets.append(set)
 
                 if stored.isEditable == nil
                     || stored.isEditable != set.isEditable
@@ -263,7 +270,6 @@ enum ModSetStore {
                     || set.enabledFolderNames != normalizeFolderNames(stored.enabledFolderNames ?? []) {
                     try saveSet(set, install: install, fileManager: fileManager)
                 }
-                sets.append(set)
             } catch {
                 issues.append(
                     ModSetLoadIssue(
@@ -277,7 +283,7 @@ enum ModSetStore {
         return ModSetLoadResult(sets: sets, issues: issues)
     }
 
-    private static func starterSets(from mods: [ModInfo]) -> [ModSet] {
+    private static func appProvidedSets(from mods: [ModInfo]) -> [ModSet] {
         [
             allStarterSet(),
             defaultStarterSet(from: mods),

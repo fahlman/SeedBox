@@ -110,6 +110,61 @@ final class ModSetStoreTests: SeedBoxTestCase {
         XCTAssertEqual(defaultSet.disabledFolderNames, ["ContentPatcher"])
     }
 
+    /// The Default and None sets are saved again whenever the mods change. When
+    /// that fails, as on a full disk, they must not disappear.
+    func testASetThatCannotBeSavedStaysInTheList() throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Automate", in: install)
+        let setIDs = try loadModSets(in: install, mods: ModLibrary.scan(install: install)).map(\.id)
+        try makeInstalledMod(name: "Chests", in: install)
+        func setPermissions(_ permissions: Int) throws {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: permissions],
+                ofItemAtPath: install.modSetDirectoryURL.path
+            )
+        }
+        try setPermissions(0o500)
+        defer {
+            try? setPermissions(0o755)
+        }
+
+        let result = try ModSetStore.loadSets(
+            install: install,
+            currentMods: ModLibrary.scan(install: install)
+        )
+
+        XCTAssertEqual(result.sets.map(\.id), setIDs)
+        let defaultSet = try XCTUnwrap(result.sets.first { $0.id == ModSetStore.defaultSetID })
+        XCTAssertEqual(defaultSet.disabledFolderNames, ["Automate", "Chests"])
+        XCTAssertEqual(result.issues.count, 2)
+    }
+
+    /// All, Default, and None are made on the first start. That can fail for some
+    /// of them, or for all.
+    func testMissingAppProvidedSetsAreListedAndMadeLater() throws {
+        let install = try makeInstall()
+        try writeStoredModSet(name: "My Saved Mods", disabledFolderNames: [], isEditable: true, install: install)
+        let setIDs = [ModSetStore.allSetID, ModSetStore.defaultSetID, "saved-set", ModSetStore.noneSetID]
+        func setPermissions(_ permissions: Int) throws {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: permissions],
+                ofItemAtPath: install.modSetDirectoryURL.path
+            )
+        }
+        try setPermissions(0o500)
+        defer {
+            try? setPermissions(0o755)
+        }
+
+        let result = try ModSetStore.loadSets(install: install, currentMods: [])
+        XCTAssertEqual(result.sets.map(\.id), setIDs)
+        XCTAssertEqual(result.issues.map(\.fileName), ["all.plist", "default.plist", "none.plist"])
+
+        try setPermissions(0o755)
+        XCTAssertEqual(try loadModSets(in: install, mods: []).map(\.id), setIDs)
+        XCTAssertNoThrow(try storedModSetPayload(id: ModSetStore.defaultSetID, install: install))
+    }
+
     func testLoadsStoredUserSetWithoutChangingNameOrContents() throws {
         let install = try makeInstall()
         try makeInstalledMod(
@@ -394,7 +449,10 @@ final class ModSetStoreTests: SeedBoxTestCase {
             currentMods: []
         )
 
-        XCTAssertEqual(result.sets.map(\.id), ["valid-set"])
+        XCTAssertEqual(
+            result.sets.map(\.id),
+            [ModSetStore.allSetID, ModSetStore.defaultSetID, ModSetStore.noneSetID, "valid-set"]
+        )
         XCTAssertEqual(result.issues.map(\.fileName), ["mismatched.plist"])
         XCTAssertTrue(FileManager.default.fileExists(atPath: mismatchedURL.path))
     }
