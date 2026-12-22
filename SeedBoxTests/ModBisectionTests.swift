@@ -79,7 +79,7 @@ final class ModBisectionTests: XCTestCase {
         XCTAssertEqual(presentation.remainingSuspectNames, ["Alpha", "Bravo"])
         XCTAssertTrue(presentation.nextAction.contains("Launch Stardew Valley"))
         XCTAssertTrue(presentation.endingExplanation.contains("left disabled"))
-        XCTAssertTrue(presentation.safetyNote.contains("restores your original"))
+        XCTAssertTrue(presentation.safetyNote.contains("go back to how they were"))
     }
 
     func testPresentationFallsBackToTokenForMissingModName() {

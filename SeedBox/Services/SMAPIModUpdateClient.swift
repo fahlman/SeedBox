@@ -184,9 +184,9 @@ enum ModUpdateCheckError: Error, Equatable, LocalizedError, Sendable {
     var errorDescription: String? {
         switch self {
         case .httpStatus(let statusCode):
-            "SMAPI update service returned HTTP \(statusCode)."
+            String(localized: "SMAPI update service returned HTTP \(statusCode).")
         case .responseTooLarge:
-            "SMAPI update service returned more data than Seed Box can process safely."
+            String(localized: "SMAPI update service returned more data than Seed Box can process safely.")
         }
     }
 }

@@ -40,7 +40,7 @@ struct FileMoveTransactionError: Error, LocalizedError, Sendable {
 
         return [
             primaryErrorDescription,
-            "Seed Box could not completely restore the previous folder state:",
+            String(localized: "Seed Box could not completely restore the previous folder state:"),
             rollbackErrorDescriptions.joined(separator: "\n")
         ]
         .joined(separator: "\n")
@@ -60,21 +60,21 @@ enum FileMoveTransactionSecurityError: Error, Equatable, LocalizedError, Sendabl
     var errorDescription: String? {
         switch self {
         case .invalidJournal:
-            "Seed Box found an invalid interrupted file operation."
+            String(localized: "Seed Box found an invalid interrupted file operation.")
         case .journalTooLarge:
-            "Seed Box refused an unexpectedly large interrupted file operation."
+            String(localized: "Seed Box refused an unexpectedly large interrupted file operation.")
         case .tooManyOperations:
-            "Seed Box refused an interrupted file operation with too many changes."
+            String(localized: "Seed Box refused an interrupted file operation with too many changes.")
         case .rootsDoNotMatch:
-            "Seed Box refused an interrupted file operation for a different Mods folder."
+            String(localized: "Seed Box refused an interrupted file operation for a different Mods folder.")
         case .operationOutsideApprovedFolders:
-            "Seed Box refused a file operation outside its approved Mods and archive folders."
+            String(localized: "Seed Box refused a file operation outside its approved Mods and archive folders.")
         case .symbolicLinkEndpoint:
-            "Seed Box refused a file operation through a symbolic link."
+            String(localized: "Seed Box refused a file operation through a symbolic link.")
         case .nonDirectoryEndpoint:
-            "Seed Box refused a file operation that did not reference a mod folder."
+            String(localized: "Seed Box refused a file operation that did not reference a mod folder.")
         case .fileIdentityChanged:
-            "Seed Box stopped because a mod folder changed during the file operation."
+            String(localized: "Seed Box stopped because a mod folder changed during the file operation.")
         }
     }
 }
