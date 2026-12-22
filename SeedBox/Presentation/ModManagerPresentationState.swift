@@ -201,8 +201,14 @@ struct ModManagerPresentationState {
         !state.auditTrail.recentEntries.isEmpty
     }
 
+    /// The sets that come with Seed Box follow the installed mods. Before those
+    /// are read, such a set, or one based on it, seems to have every mod on.
     var canCompareSelectedModSet: Bool {
-        selectedSet != nil && canManageMods
+        selectedSet != nil && canManageMods && state.hasLoadedMods
+    }
+
+    var canExportSelectedModSet: Bool {
+        canCompareSelectedModSet
     }
 
     var canPruneExpiredArchives: Bool {

@@ -1481,6 +1481,113 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         XCTAssertNil(viewModel.state.appliedModSetID)
     }
 
+    /// After a failed read no mods are listed. The sets must not be made, applied,
+    /// or exported as if none were installed.
+    func testModSetsAreNotUsedWithoutTheModsThatAFailedReadLeftOut() async throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Console Commands", in: install)
+        try makeInstalledMod(name: "Automate", in: install)
+        try makeInstalledMod(name: "Chests", in: install, enabled: false)
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        func setPermissions(_ permissions: Int) throws {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: permissions],
+                ofItemAtPath: install.modDirectoryURL.path
+            )
+        }
+        func failToReadTheMods() async throws {
+            try setPermissions(0o000)
+            await viewModel.refreshAfterActivation()
+            XCTAssertFalse(viewModel.state.hasLoadedMods)
+        }
+        defer {
+            try? setPermissions(0o755)
+        }
+
+        try await failToReadTheMods()
+        let setIDs = viewModel.state.modSets.map(\.id)
+        let unmadeSet = await viewModel.createModSet(named: "Unmade")
+        XCTAssertNil(unmadeSet)
+        XCTAssertEqual(viewModel.state.modSets.map(\.id), setIDs)
+        XCTAssertEqual(viewModel.state.activityStatus?.severity, .error)
+        XCTAssertNil(try viewModel.exportableSelectedModSet())
+
+        try setPermissions(0o755)
+        let currentSet = await viewModel.createModSet(named: "Current")
+        XCTAssertEqual(currentSet?.disabledFolderNames, ["Chests"])
+
+        try await failToReadTheMods()
+        try setPermissions(0o755)
+        await viewModel.selectModSet(id: ModSetStore.defaultSetID)
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
+            "Automate": false,
+            "Chests": false,
+            "Console Commands": true
+        ])
+        XCTAssertEqual(viewModel.state.appliedModSetID, ModSetStore.defaultSetID)
+
+        try await failToReadTheMods()
+        try setPermissions(0o755)
+        let copiedSet = await viewModel.duplicateSelectedModSet(named: "Copy of Default")
+        XCTAssertEqual(copiedSet?.disabledFolderNames, ["Automate", "Chests"])
+    }
+
+    /// What a change did is told by comparing the lists before and after it.
+    func testChangesAreToldApartFromWhatAFailedReadLeftOut() async throws {
+        let install = try makeInstall()
+        let modURL = try makeInstalledMod(name: "Alpha", in: install, version: "1.0.0")
+        _ = try ModArchive.archive(modURL, into: install, reason: .updated)
+        try makeInstalledMod(name: "Alpha", in: install, version: "2.0.0")
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        let archivedMod = try XCTUnwrap(viewModel.state.archivedMods.first)
+        func setPermissions(_ permissions: Int, of url: URL) throws {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: permissions],
+                ofItemAtPath: url.path
+            )
+        }
+        defer {
+            try? setPermissions(0o755, of: install.modDirectoryURL)
+            try? setPermissions(0o755, of: install.modSetDirectoryURL)
+        }
+
+        try setPermissions(0o000, of: install.modDirectoryURL)
+        await viewModel.refreshAfterActivation()
+        let modsMessage = viewModel.state.statusLineMessage
+        try setPermissions(0o000, of: install.modSetDirectoryURL)
+        await viewModel.createModSet(named: "Unmade")
+        XCTAssertFalse(modsMessage.isEmpty)
+        XCTAssertEqual(viewModel.state.statusLineMessage, modsMessage)
+        XCTAssertTrue(viewModel.state.modSets.isEmpty)
+
+        try setPermissions(0o755, of: install.modSetDirectoryURL)
+        try setPermissions(0o755, of: install.modDirectoryURL)
+        let addedSet = await viewModel.createModSet(named: "Winter")
+        XCTAssertEqual(addedSet?.name, "Winter")
+
+        // Undo deletes what restoring added, but the mod was already installed.
+        try setPermissions(0o000, of: install.modDirectoryURL)
+        await viewModel.refreshAfterActivation()
+        try setPermissions(0o755, of: install.modDirectoryURL)
+        let addedMods = await viewModel.restoreArchivedMods([archivedMod])
+        XCTAssertTrue(addedMods.isEmpty)
+        XCTAssertEqual(viewModel.state.mods.map(\.versionText), ["1.0.0"])
+
+        // The message that a read failed goes away with the next good one.
+        let reads = [viewModel.refresh, viewModel.refreshAfterActivation]
+        for read in reads {
+            try setPermissions(0o000, of: install.modDirectoryURL)
+            await read()
+            XCTAssertEqual(viewModel.state.statusLineMessage, modsMessage)
+            try setPermissions(0o755, of: install.modDirectoryURL)
+            await read()
+            XCTAssertEqual(
+                viewModel.state.statusLineMessage,
+                AppStrings.Status.modsFolderChangedRefreshed
+            )
+        }
+    }
+
     /// The last-read mods belong to the folder they were read from.
     /// The new one's mods may not be read yet.
     func testChoosingAnotherFolderForgetsTheModsLastRead() async throws {

@@ -67,7 +67,6 @@ extension ModManagerService {
         }
 
         do {
-            try readModsForSearch(in: &nextState)
             switch ModBisection.narrowed(session, problemOccurred: problemOccurred) {
             case .continuing(var narrowedSession):
                 let enabledTokens = prepareTest(in: &narrowedSession, mods: nextState.mods)
@@ -163,10 +162,14 @@ extension ModManagerService {
         in state: ModManagerState
     ) -> ModManagerState {
         var nextState = state
+        // Without the mods, none would be turned back on, and the search would
+        // still end.
+        guard guardCanManageMods(in: &nextState) else {
+            return commit(nextState)
+        }
         let restoredTokens = Set(session.originalEnabledTokens).subtracting(disabledTokens)
 
         do {
-            try readModsForSearch(in: &nextState)
             try applyEnabledTokens(restoredTokens, movingOnTo: nil, of: session, in: &nextState)
         } catch {
             AppLog.bisection.error("Bisection step failed: \(error)")
@@ -187,24 +190,6 @@ extension ModManagerService {
             in: &nextState
         )
         return commit(nextState)
-    }
-
-    /// Reads the mods again if that failed the last time. No mod would be turned
-    /// on or off without them, and the search would still move on or end, with
-    /// the only record of how the mods were.
-    private func readModsForSearch(in state: inout ModManagerState) throws {
-        guard !state.hasLoadedMods else {
-            return
-        }
-
-        let currentInstall = install(for: state)
-        _ = try performWithFolderAccess(state: &state) {
-            try ModLibrary.scan(install: currentInstall)
-        }
-        state = refreshedState(from: state)
-        guard state.hasLoadedMods else {
-            throw CocoaError(.fileReadUnknown)
-        }
     }
 
     /// Returns the mods to turn on for the next test: the testing half plus

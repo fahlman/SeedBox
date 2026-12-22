@@ -437,10 +437,10 @@ final class ModManagerViewModel {
         await undoOperationQueue.waitUntilIdle()
     }
 
-    /// A shareable item for the selected Mod Set, or nil when none is selected,
-    /// for use with the macOS share sheet.
+    /// A shareable item for the selected Mod Set, for use with the macOS share
+    /// sheet. Nil when none is selected, or while the mods can't be read.
     func exportableSelectedModSet() throws -> ExportableModSet? {
-        guard let selectedSet = state.modSetSelection.selectedSet else {
+        guard state.hasLoadedMods, let selectedSet = state.modSetSelection.selectedSet else {
             return nil
         }
         return try ExportableModSet.make(for: selectedSet, mods: state.mods, in: state.modSets)

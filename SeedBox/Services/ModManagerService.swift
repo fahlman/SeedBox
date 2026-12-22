@@ -65,11 +65,17 @@ actor ModManagerService {
         // The scan comes first because it undoes an interrupted move, which can
         // involve archived mods.
         reloadMods(in: &nextState)
+        let isScanFailure = nextState.readiness.canManageMods && !nextState.hasLoadedMods
+        let scanFailure = isScanFailure ? nextState.activityStatus : nil
         automaticallyPruneExpiredArchivedMods(in: &nextState)
         reloadArchivedMods(in: &nextState)
         reloadModSets(in: &nextState)
         reloadAuditTrail(in: &nextState)
         reloadSMAPILogReport(in: &nextState)
+        // Without the mods nothing can be changed, so what else failed comes second.
+        if let scanFailure {
+            nextState.activityStatus = scanFailure
+        }
         return nextState
     }
 

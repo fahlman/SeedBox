@@ -154,11 +154,14 @@ extension ModManagerService {
         parentID: String? = nil,
         in state: ModManagerState
     ) -> ModManagerState {
-        guard let selectedSet = state.modSetSelection.selectedSet else {
-            return state
+        var nextState = state
+        guard guardCanManageMods(in: &nextState),
+              let selectedSet = nextState.modSetSelection.selectedSet
+        else {
+            return nextState
         }
 
-        return createModSet(named: name, from: selectedSet, parentID: parentID, in: state)
+        return createModSet(named: name, from: selectedSet, parentID: parentID, in: nextState)
     }
 
     /// Changes a Mod Set's name, its base, or both in one save. No mod folder
