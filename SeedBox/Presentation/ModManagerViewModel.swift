@@ -380,8 +380,8 @@ final class ModManagerViewModel {
     }
 
     @discardableResult
-    func restoreModSet(_ set: ModSet) async -> Bool {
-        let result = await service.restoreModSetResult(set)
+    func restoreModSet(_ set: ModSet, dependents: [ModSet]) async -> Bool {
+        let result = await service.restoreModSetResult(set, dependents: dependents)
         commit(result.state)
         return result.value
     }

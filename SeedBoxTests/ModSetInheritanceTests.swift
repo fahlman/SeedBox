@@ -275,6 +275,75 @@ final class ModSetInheritanceTests: SeedBoxTestCase {
         XCTAssertEqual(rebased.enabledFolderNames, ["Bravo"])
     }
 
+    // MARK: - Deleting a base
+
+    func testDependentsKeepTheirModsWhenTheirBaseIsDeletedAndRestored() throws {
+        let root = makeSet(id: "root", disabled: ["Alpha", "Echo"])
+        let base = makeSet(id: "base", parent: "root", enabled: ["Echo"], disabled: ["Bravo"])
+        let child = makeSet(id: "child", parent: "base", enabled: ["Bravo"], disabled: ["Charlie"])
+        let sets = [root, base, child]
+
+        // Bravo and Echo aren't installed.
+        let moved = ModSetResolver.movingDependents(
+            off: base,
+            installedFolderNames: ["Alpha", "Charlie"],
+            in: sets
+        )
+
+        // Echo was on through the deleted base, so the set now turns it on
+        // itself. Alpha is still off through the root.
+        let movedChild = try XCTUnwrap(moved.first)
+        XCTAssertEqual(moved.count, 1)
+        XCTAssertEqual(movedChild.parentID, "root")
+        XCTAssertEqual(movedChild.disabledFolderNames, ["Charlie"])
+        XCTAssertEqual(movedChild.enabledFolderNames, ["Echo"])
+        XCTAssertEqual(
+            ModSetResolver.resolve(movedChild, in: [root, movedChild]).disabledFolderTokens,
+            ModSetResolver.resolve(child, in: sets).disabledFolderTokens
+        )
+
+        XCTAssertEqual(
+            ModSetResolver.movingDependents(
+                [child],
+                backTo: base,
+                installedFolderNames: ["Alpha", "Charlie"],
+                in: [root, base, movedChild]
+            ),
+            [child]
+        )
+    }
+
+    func testDependentsOfABaseWithoutAUsableBaseMoveToNone() throws {
+        let orphanedBase = makeSet(id: "base", parent: "missing", disabled: ["Alpha"])
+        let child = makeSet(id: "child", parent: "base", disabled: ["Bravo"])
+
+        let moved = ModSetResolver.movingDependents(
+            off: orphanedBase,
+            installedFolderNames: ["Alpha", "Bravo"],
+            in: [orphanedBase, child]
+        )
+
+        XCTAssertEqual(moved.map(\.parentID), [nil])
+        XCTAssertEqual(moved.map(\.disabledFolderNames), [["Alpha", "Bravo"]])
+    }
+
+    func testRestoringABaseLeavesSetsThatHaveMovedOnAlone() throws {
+        let base = makeSet(id: "base", disabled: ["Alpha"])
+        let deletedChild = makeSet(id: "deleted", parent: "base")
+        let child = makeSet(id: "child", parent: "base")
+        let other = makeSet(id: "other")
+        let childWithAnotherBase = makeSet(id: "child", parent: "other", disabled: ["Alpha"])
+
+        XCTAssertTrue(
+            ModSetResolver.movingDependents(
+                [deletedChild, child],
+                backTo: base,
+                installedFolderNames: ["Alpha"],
+                in: [base, other, childWithAnotherBase]
+            ).isEmpty
+        )
+    }
+
     // MARK: - Recording changes
 
     func testRecordingChangesKeepsEveryOtherChoice() throws {

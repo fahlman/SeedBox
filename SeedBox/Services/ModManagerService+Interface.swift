@@ -462,13 +462,16 @@ extension ModManagerService {
         )
     }
 
-    func restoreModSet(_ set: ModSet) -> ModManagerState {
-        commit(restoreModSet(set, in: state))
+    func restoreModSet(_ set: ModSet, dependents: [ModSet]) -> ModManagerState {
+        commit(restoreModSet(set, dependents: dependents, in: state))
     }
 
-    func restoreModSetResult(_ set: ModSet) -> ModManagerServiceResult<Bool> {
+    func restoreModSetResult(
+        _ set: ModSet,
+        dependents: [ModSet]
+    ) -> ModManagerServiceResult<Bool> {
         let existed = state.modSets.contains { $0.id == set.id }
-        let nextState = restoreModSet(set)
+        let nextState = restoreModSet(set, dependents: dependents)
         return ModManagerServiceResult(
             state: nextState,
             value: !existed && nextState.modSets.contains { $0.id == set.id }

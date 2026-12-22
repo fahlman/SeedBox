@@ -55,8 +55,6 @@ start with a baseline set and layer optional collections on top. Seed Box
 stores and resolves these chains, shows what is inherited, and lets users choose
 a Mod Set's base.
 
-- When a base is deleted, keep each dependent set's mods on or off as they were,
-  and let Undo restore the base and the links (#36).
 - Keep Saved Searches separate from inheritance because they are filters, not
   enable/disable configurations.
 

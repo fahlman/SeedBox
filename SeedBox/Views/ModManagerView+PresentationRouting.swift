@@ -181,12 +181,17 @@ extension ModManagerView {
         case .deleteModSet(let set):
             Button(AppStrings.Common.delete, role: .destructive) {
                 Task {
+                    let dependents = ModSetResolver.sets(
+                        directlyInheritingFrom: set.id,
+                        in: viewModel.state.modSets
+                    )
                     let didDelete = await viewModel.deleteModSet(set)
                     if didDelete, let undoManager {
                         ModUndoRegistrar.registerModSetExistence(
                             in: undoManager,
                             viewModel: viewModel,
                             set: set,
+                            dependents: dependents,
                             deleted: true,
                             actionName: AppStrings.Undo.deleteModSet
                         )
@@ -261,7 +266,10 @@ extension ModManagerView {
                 retentionDays: presentationState.archiveRetentionDays
             ))
         case .deleteModSet(let set):
-            Text(AppStrings.Alerts.deleteModSetMessage(set.name))
+            Text(AppStrings.Alerts.deleteModSetMessage(
+                set.name,
+                dependentNames: presentationState.dependentSetNames(of: set)
+            ))
         case .dependency(let confirmation):
             Text(confirmation.message)
         case .lastSessionNotice(let notice):

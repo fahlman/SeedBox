@@ -267,6 +267,13 @@ struct ModManagerPresentationState {
             .sorted { $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending }
     }
 
+    /// The names of the sets that use `set` as their base, sorted for display.
+    func dependentSetNames(of set: ModSet) -> [String] {
+        ModSetResolver.sets(directlyInheritingFrom: set.id, in: state.modSets)
+            .map(\.name)
+            .sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
+    }
+
     func modSetIsAlreadyApplied(_ id: String) -> Bool {
         state.selectedModSetID == id && state.appliedModSetID == id
     }

@@ -282,8 +282,18 @@ enum AppStrings {
             String(localized: "Delete \(modName)? A restorable copy will be archived for \(retentionDays) days.")
         }
 
-        static func deleteModSetMessage(_ setName: String) -> String {
-            String(localized: "Remove the saved mod set \(setName)?")
+        /// `dependentNames` are the sets that use the set as their base.
+        static func deleteModSetMessage(_ setName: String, dependentNames: [String]) -> String {
+            let question = String(localized: "Remove the saved mod set \(setName)?")
+            guard !dependentNames.isEmpty else {
+                return question
+            }
+
+            let names = Dependency.formattedList(dependentNames)
+            let consequence = dependentNames.count == 1
+                ? String(localized: "\(names) uses this set as its base. It will keep the same mods on and off.")
+                : String(localized: "\(names) use this set as their base. They will keep the same mods on and off.")
+            return "\(question)\n\n\(consequence)"
         }
     }
 

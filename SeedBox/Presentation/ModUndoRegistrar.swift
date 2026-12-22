@@ -292,10 +292,14 @@ enum ModUndoRegistrar {
     /// was deleted (undo restores it), `false` when it was created/duplicated
     /// (undo deletes it). The undo runs only when the set's presence still
     /// matches what the action produced, so a later change is not clobbered.
+    ///
+    /// `dependents` are the sets that used the set as their base before it was
+    /// deleted. Restoring it makes them use it again.
     static func registerModSetExistence(
         in undoManager: UndoManager,
         viewModel: ModManagerViewModel,
         set: ModSet,
+        dependents: [ModSet] = [],
         deleted: Bool,
         actionName: String
     ) {
@@ -310,13 +314,14 @@ enum ModUndoRegistrar {
                     in: undoManager,
                     viewModel: viewModel,
                     set: set,
+                    dependents: dependents,
                     deleted: !deleted,
                     actionName: actionName
                 )
 
                 if deleted {
                     viewModel.enqueueUndoOperation {
-                        await viewModel.restoreModSet(set)
+                        await viewModel.restoreModSet(set, dependents: dependents)
                     }
                 } else {
                     viewModel.enqueueUndoOperation {

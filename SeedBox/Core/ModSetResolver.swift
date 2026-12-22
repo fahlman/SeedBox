@@ -354,11 +354,64 @@ enum ModSetResolver {
             .intersection(installedTokens) == disabledTokens
     }
 
-    /// The sets that directly declare `parentID` as their parent.
-    ///
-    /// Useful when a parent is deleted, so callers can decide how to handle the
-    /// now-orphaned children (see missing-parent behavior).
+    /// The other sets that directly declare `parentID` as their parent.
     static func sets(directlyInheritingFrom parentID: String, in allSets: [ModSet]) -> [ModSet] {
-        allSets.filter { $0.parentID == parentID }
+        allSets.filter { $0.parentID == parentID && $0.id != parentID }
+    }
+
+    /// The sets that use `base` as their base, changed so that `base` can be
+    /// deleted while they keep the same mods on and off. They move to the base
+    /// that `base` itself has, or to none.
+    static func movingDependents(
+        off base: ModSet,
+        installedFolderNames: [String],
+        in allSets: [ModSet]
+    ) -> [ModSet] {
+        sets(directlyInheritingFrom: base.id, in: allSets).map { dependent in
+            changingBase(
+                of: dependent,
+                to: baseID(replacing: base, for: dependent, in: allSets),
+                // Folders that `base` turned on stay on, even if they aren't
+                // installed and the next base has them off.
+                installedFolderNames: installedFolderNames + base.enabledFolderNames,
+                in: allSets
+            )
+        }
+    }
+
+    /// Reverses `movingDependents` once `base` is back in `allSets`.
+    ///
+    /// `dependents` are the sets as they were before `base` was deleted. Each
+    /// keeps the mods it has on and off now, so a choice made since then isn't
+    /// lost. A set that is gone or has been given another base is left out.
+    static func movingDependents(
+        _ dependents: [ModSet],
+        backTo base: ModSet,
+        installedFolderNames: [String],
+        in allSets: [ModSet]
+    ) -> [ModSet] {
+        dependents.compactMap { dependent in
+            guard let currentSet = allSets.first(where: { $0.id == dependent.id }),
+                  currentSet.parentID == baseID(replacing: base, for: currentSet, in: allSets),
+                  !wouldCreateCycle(assigning: base.id, to: currentSet.id, in: allSets)
+            else {
+                return nil
+            }
+            return changingBase(
+                of: currentSet,
+                to: base.id,
+                installedFolderNames: installedFolderNames + dependent.enabledFolderNames,
+                in: allSets
+            )
+        }
+    }
+
+    /// The base that `set` gets when `base` is deleted from under it.
+    private static func baseID(
+        replacing base: ModSet,
+        for set: ModSet,
+        in allSets: [ModSet]
+    ) -> String? {
+        availableBaseSets(for: set.id, in: allSets).first { $0.id == base.parentID }?.id
     }
 }

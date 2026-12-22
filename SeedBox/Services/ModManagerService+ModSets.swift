@@ -307,9 +307,16 @@ extension ModManagerService {
 
     /// Restores a previously deleted (or duplicated-then-undone) Mod Set from
     /// its exact stored definition, keeping its id so inheritance references and
-    /// selection stay valid. Used by undo; it rewrites the definition only and
-    /// does not change mod folders.
-    func restoreModSet(_ set: ModSet, in state: ModManagerState) -> ModManagerState {
+    /// selection stay valid. Used by undo; it rewrites definitions only and does
+    /// not change mod folders.
+    ///
+    /// `dependents` are the sets that used it as their base when it was deleted;
+    /// they use it again.
+    func restoreModSet(
+        _ set: ModSet,
+        dependents: [ModSet],
+        in state: ModManagerState
+    ) -> ModManagerState {
         var nextState = state
         guard guardCanManageMods(in: &nextState) else {
             return nextState
@@ -317,6 +324,15 @@ extension ModManagerService {
 
         do {
             try ModSetStore.saveSet(set, install: install(for: nextState))
+            let restoredDependents = ModSetResolver.movingDependents(
+                dependents,
+                backTo: set,
+                installedFolderNames: nextState.mods.map(\.enabledFolderName),
+                in: nextState.modSets.filter { $0.id != set.id } + [set]
+            )
+            for dependent in restoredDependents {
+                try ModSetStore.saveSet(dependent, install: install(for: nextState))
+            }
             var refreshed = refreshedState(from: nextState)
             if refreshed.modSets.contains(where: { $0.id == set.id }) {
                 setSelectedModSetID(set.id, in: &refreshed)
@@ -372,6 +388,8 @@ extension ModManagerService {
         }
     }
 
+    /// Deletes a Mod Set. Sets that use it as their base keep the same mods on
+    /// and off.
     func deleteModSet(_ set: ModSet, in state: ModManagerState) -> ModManagerState {
         var nextState = state
         guard guardCanManageMods(in: &nextState) else {
@@ -381,15 +399,37 @@ extension ModManagerService {
             return nextState
         }
 
+        let dependents = ModSetResolver.sets(
+            directlyInheritingFrom: set.id,
+            in: nextState.modSets
+        )
+        let movedDependents = ModSetResolver.movingDependents(
+            off: set,
+            installedFolderNames: nextState.mods.map(\.enabledFolderName),
+            in: nextState.modSets
+        )
         do {
+            // Before the deletion, so no set is ever left with a missing base.
+            for dependent in movedDependents {
+                try ModSetStore.saveSet(dependent, install: install(for: nextState))
+            }
             try ModSetStore.deleteSet(
                 set,
                 install: install(for: nextState)
             )
         } catch {
+            // The base is still there. Sets that can't be put back on it keep
+            // the same mods on and off either way.
+            for dependent in dependents {
+                try? ModSetStore.saveSet(dependent, install: install(for: nextState))
+            }
             record(AppStrings.Status.couldNotDeleteModSet(error.localizedDescription), severity: .error, in: &nextState)
             return nextState
         }
+
+        let auditDetails: [String: String] = movedDependents.isEmpty
+            ? [:]
+            : ["dependent_set_ids": movedDependents.map(\.id).joined(separator: "\n")]
 
         guard nextState.selectedModSetID == set.id else {
             if nextState.appliedModSetID == set.id {
@@ -398,7 +438,7 @@ extension ModManagerService {
 
             record(AppStrings.Status.deletedModSet(set.name), in: &nextState)
             var refreshedState = refreshedState(from: nextState)
-            auditDeletedModSet(set, wasSelected: false, in: &refreshedState)
+            auditDeletedModSet(set, wasSelected: false, details: auditDetails, in: &refreshedState)
             return refreshedState
         }
 
@@ -407,7 +447,7 @@ extension ModManagerService {
         nextState.appliedModSetID = nil
         record(AppStrings.Status.deletedModSet(set.name), in: &nextState)
         var refreshedState = refreshedState(from: nextState)
-        auditDeletedModSet(set, wasSelected: true, in: &refreshedState)
+        auditDeletedModSet(set, wasSelected: true, details: auditDetails, in: &refreshedState)
         return refreshedState
     }
 }

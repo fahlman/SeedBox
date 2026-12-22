@@ -283,6 +283,61 @@ final class ModUndoRegistrarTests: SeedBoxTestCase {
         try await waitUntil { !viewModel.state.modSets.contains { $0.id == favorites.id } }
     }
 
+    func testDeletingABaseSetKeepsDependentSetsAndUndoRestoresTheLink() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Alpha", in: install, folderName: "Alpha")
+        try makeInstalledMod(name: "Bravo", in: install, folderName: "Bravo")
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+
+        await viewModel.createModSet(named: "Base")
+        let alpha = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "Alpha" })
+        await viewModel.setMod(alpha, enabled: false)
+        let base = try XCTUnwrap(viewModel.state.modSetSelection.selectedSet)
+        await viewModel.createModSet(named: "Winter", parentID: base.id)
+        let winter = try XCTUnwrap(viewModel.state.modSetSelection.selectedSet)
+        XCTAssertEqual(winter.parentID, base.id)
+        XCTAssertEqual(winter.disabledFolderNames, [])
+
+        func storedWinter() -> ModSet? {
+            viewModel.state.modSets.first { $0.id == winter.id }
+        }
+        func disabledTokensInWinter() throws -> Set<String> {
+            let set = try XCTUnwrap(storedWinter())
+            return ModSetResolver.resolve(set, in: viewModel.state.modSets).disabledFolderTokens
+        }
+
+        let dependents = ModSetResolver.sets(
+            directlyInheritingFrom: base.id,
+            in: viewModel.state.modSets
+        )
+        await viewModel.deleteModSet(base)
+        XCTAssertFalse(viewModel.state.modSets.contains { $0.id == base.id })
+        XCTAssertNil(storedWinter()?.parentID)
+        XCTAssertEqual(try disabledTokensInWinter(), ["alpha"])
+        undoManager.beginUndoGrouping()
+        ModUndoRegistrar.registerModSetExistence(
+            in: undoManager,
+            viewModel: viewModel,
+            set: base,
+            dependents: dependents,
+            deleted: true,
+            actionName: AppStrings.Undo.deleteModSet
+        )
+        undoManager.endUndoGrouping()
+
+        undoManager.undo()
+        try await waitUntil { viewModel.state.modSets.contains { $0.id == base.id } }
+        XCTAssertEqual(storedWinter(), winter)
+
+        undoManager.redo()
+        try await waitUntil { !viewModel.state.modSets.contains { $0.id == base.id } }
+        XCTAssertNil(storedWinter()?.parentID)
+        XCTAssertEqual(try disabledTokensInWinter(), ["alpha"])
+    }
+
     func testUndoCreateModSetDeletesIt() async throws {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()

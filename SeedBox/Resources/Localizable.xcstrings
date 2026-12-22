@@ -1106,6 +1106,136 @@
         }
       }
     },
+    "%@ use this set as their base. They will keep the same mods on and off." : {
+      "comment" : "Second part of the question shown before deleting a mod set that several other sets use as their base. %@ is a formatted list of those sets' names; keep the placeholder intact.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ verwenden dieses Set als Basis. In ihnen bleiben dieselben Mods ein- und ausgeschaltet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ use this set as their base. They will keep the same mods on and off."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ usan este conjunto como base. Mantendrán los mismos mods activados y desactivados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ utilisent cet ensemble comme base. Ils garderont les mêmes mods activés et désactivés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ usano questo set come base. Manterranno le stesse mod attivate e disattivate."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ はこのセットをベースにしています。MODのオンとオフはそのまま変わりません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@에서 이 세트를 기준으로 사용합니다. 켜지고 꺼진 모드는 그대로 유지됩니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ gebruiken deze set als basis. Daarin blijven dezelfde mods in- en uitgeschakeld."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ usam este conjunto como base. Eles manterão os mesmos mods ativados e desativados."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 以此套装为基础。其中开启和关闭的模组将保持不变。"
+          }
+        }
+      }
+    },
+    "%@ uses this set as its base. It will keep the same mods on and off." : {
+      "comment" : "Second part of the question shown before deleting a mod set that one other set uses as its base. %@ is that set's name; keep the placeholder intact.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ verwendet dieses Set als Basis. Darin bleiben dieselben Mods ein- und ausgeschaltet."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%@ uses this set as its base. It will keep the same mods on and off."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ usa este conjunto como base. Mantendrá los mismos mods activados y desactivados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ utilise cet ensemble comme base. Il gardera les mêmes mods activés et désactivés."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ usa questo set come base. Manterrà le stesse mod attivate e disattivate."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ はこのセットをベースにしています。MODのオンとオフはそのまま変わりません。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@에서 이 세트를 기준으로 사용합니다. 켜지고 꺼진 모드는 그대로 유지됩니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ gebruikt deze set als basis. Daarin blijven dezelfde mods in- en uitgeschakeld."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ usa este conjunto como base. Ele manterá os mesmos mods ativados e desativados."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 以此套装为基础。其中开启和关闭的模组将保持不变。"
+          }
+        }
+      }
+    },
     "%lld archived mods, %@" : {
       "comment" : "Restore history summary showing archived mod count and storage size. Placeholders are archive count and formatted size.",
       "localizations" : {
