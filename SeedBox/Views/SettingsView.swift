@@ -375,12 +375,15 @@ struct SettingsView: View {
         }
 
         let context = CrashDiagnosticsExportContext.current(state: viewModel.state)
+        let temporaryDirectory = viewModel.install.temporaryDirectory
         isExportingDiagnostics = true
         Task {
             do {
                 let summary = try await Task.detached(priority: .userInitiated) {
                     try CrashDiagnosticsExporter.exportArchive(
+                        from: CrashDiagnosticsCollector.defaultDiagnosticsDirectory(),
                         to: destinationURL,
+                        temporaryDirectory: temporaryDirectory,
                         context: context
                     )
                 }.value
@@ -420,7 +423,9 @@ struct SettingsView: View {
     }
 
     private func refreshDiagnosticsSummary() {
-        diagnosticsSummary = CrashDiagnosticsExporter.diagnosticSummary()
+        diagnosticsSummary = CrashDiagnosticsExporter.diagnosticSummary(
+            in: CrashDiagnosticsCollector.defaultDiagnosticsDirectory()
+        )
     }
 
     @MainActor

@@ -6,24 +6,41 @@ import Observation
 final class ModManagerViewModel {
     /// The one production instance, shared by every scene so all windows
     /// observe the same canonical state. Tests construct isolated instances.
-    static let shared = ModManagerViewModel()
+    static let shared: ModManagerViewModel = {
+        #if SEEDBOX_TEST_HOST
+        return TestHostApp.makeSharedViewModel()
+        #else
+        return makeLive()
+        #endif
+    }()
+
+    private static func makeLive() -> ModManagerViewModel {
+        ModManagerViewModel(
+            defaults: .standard,
+            folders: .live,
+            folderChangeNotifier: UserNotificationModFolderChangeNotifier.shared,
+            sourceFileTrash: SystemSourceFileTrash(),
+            updateChecker: SMAPIModUpdateClient.live()
+        )
+    }
 
     private(set) var state: ModManagerState
 
     @ObservationIgnored private let importPreviewCoordinator: ModImportPreviewCoordinator
-    @ObservationIgnored private let modSetDirectory: URL
+    @ObservationIgnored private let folders: AppFolders
     @ObservationIgnored private let service: ModManagerService
     @ObservationIgnored private let undoOperationQueue = ModUndoOperationQueue()
     @ObservationIgnored private let workspacePresenter: ModManagerWorkspacePresenter
     @ObservationIgnored private var folderObservation: ModManagerFolderObservation?
 
     init(
-        defaults: UserDefaults = .standard,
-        modSetDirectory: URL = StardewInstall.defaultModSetDirectory(),
+        defaults: UserDefaults,
+        folders: AppFolders,
         selectedModSetID: String = ModSetStore.defaultSetID,
         modsFolderMonitor: ModsFolderMonitoring = ModsFolderMonitor(),
-        folderChangeNotifier: ModFolderChangeNotifying = UserNotificationModFolderChangeNotifier.shared,
-        updateChecker: ModUpdateChecking = SMAPIModUpdateClient()
+        folderChangeNotifier: ModFolderChangeNotifying,
+        sourceFileTrash: SourceFileTrashing,
+        updateChecker: ModUpdateChecking
     ) {
         let folderAccess = SecurityScopedFolderAccess(defaults: defaults)
         let smapiLogFolderAccess = SecurityScopedFolderAccess(
@@ -33,19 +50,20 @@ final class ModManagerViewModel {
         let preferences = ModManagerPreferences(defaults: defaults)
         let stateStore = ModManagerStateStore(
             folderAccess: folderAccess,
-            modSetDirectory: modSetDirectory,
+            folders: folders,
             preferences: preferences
         )
         let initialState = stateStore.initialState(selectedModSetID: selectedModSetID)
         state = initialState
         importPreviewCoordinator = ModImportPreviewCoordinator(folderAccess: folderAccess)
-        self.modSetDirectory = modSetDirectory
+        self.folders = folders
         service = ModManagerService(
             folderAccess: folderAccess,
             smapiLogFolderAccess: smapiLogFolderAccess,
             stateStore: stateStore,
             initialState: initialState,
-            modSetDirectory: modSetDirectory,
+            folders: folders,
+            sourceFileTrash: sourceFileTrash,
             updateChecker: updateChecker
         )
         workspacePresenter = ModManagerWorkspacePresenter(folderAccess: folderAccess)
@@ -64,10 +82,7 @@ final class ModManagerViewModel {
     }
 
     var install: StardewInstall {
-        StardewInstall(
-            modsDirectory: URL(fileURLWithPath: state.modsDirectoryPath, isDirectory: true),
-            modSetDirectory: modSetDirectory
-        )
+        folders.install(modsDirectoryPath: state.modsDirectoryPath)
     }
 
     var modFolderName: String {

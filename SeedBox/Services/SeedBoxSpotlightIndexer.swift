@@ -11,7 +11,7 @@ protocol SeedBoxSearchIndexing: AnyObject {
 final class CoreSpotlightSearchIndex: SeedBoxSearchIndexing {
     private let index: CSSearchableIndex
 
-    init(index: CSSearchableIndex = .default()) {
+    init(index: CSSearchableIndex) {
         self.index = index
     }
 
@@ -56,7 +56,9 @@ final class CoreSpotlightSearchIndex: SeedBoxSearchIndexing {
 /// to overlap can let an older delete erase a newer index.
 @MainActor
 final class SeedBoxSpotlightIndexer {
-    static let shared = SeedBoxSpotlightIndexer()
+    static let shared = SeedBoxSpotlightIndexer(
+        searchIndex: CoreSpotlightSearchIndex(index: .default())
+    )
 
     private enum Request {
         case replace([SeedBoxEntity])
@@ -67,7 +69,7 @@ final class SeedBoxSpotlightIndexer {
     private var pendingRequest: Request?
     private var worker: Task<Void, Never>?
 
-    init(searchIndex: any SeedBoxSearchIndexing = CoreSpotlightSearchIndex()) {
+    init(searchIndex: any SeedBoxSearchIndexing) {
         self.searchIndex = searchIndex
     }
 

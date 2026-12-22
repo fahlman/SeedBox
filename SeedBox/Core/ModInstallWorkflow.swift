@@ -33,6 +33,7 @@ enum ModInstallWorkflow {
 
         let installSources = try ModInstallSourceResolver.resolveAll(
             from: sourceURLs,
+            temporaryDirectory: install.temporaryDirectory,
             fileManager: fileManager
         )
         let temporaryExtractionDirectories = installSources
@@ -309,6 +310,7 @@ enum ModInstallWorkflow {
 
         let installSources = try ModInstallSourceResolver.resolveAll(
             from: sourceURLs,
+            temporaryDirectory: install.temporaryDirectory,
             fileManager: fileManager
         )
         var items: [ModImportPreviewItem] = []

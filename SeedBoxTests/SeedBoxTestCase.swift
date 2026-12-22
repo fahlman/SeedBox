@@ -1,6 +1,10 @@
 import XCTest
 @testable import SeedBox
 
+#if !SEEDBOX_TEST_HOST
+#error("Run the tests in the Debug Tests configuration. Any other one starts the real app, which opens the user's library.")
+#endif
+
 class SeedBoxTestCase: XCTestCase {
     var temporaryDirectory: URL!
 
@@ -20,7 +24,12 @@ class SeedBoxTestCase: XCTestCase {
     }
 
     func makeInstall() throws -> StardewInstall {
-        let modsDirectory = try makeModsDirectory()
+        try makeInstall(modsDirectory: makeModsDirectory())
+    }
+
+    /// An install whose archives, sets, journals, and unpacked imports all stay
+    /// in this test's temporary directory.
+    func makeInstall(modsDirectory: URL) -> StardewInstall {
         let modSetDirectory = temporaryDirectory
             .appendingPathComponent("Application Support", isDirectory: true)
             .appendingPathComponent("Seed Box", isDirectory: true)
@@ -28,8 +37,43 @@ class SeedBoxTestCase: XCTestCase {
 
         return StardewInstall(
             modsDirectory: modsDirectory,
-            modSetDirectory: modSetDirectory
+            modSetDirectory: modSetDirectory,
+            temporaryDirectory: temporaryDirectory
         )
+    }
+
+    /// The folders an app using `install` would have. Its searches for the game
+    /// find only what the test puts in its temporary directory.
+    func makeFolders(for install: StardewInstall) -> AppFolders {
+        AppFolders(
+            homeDirectory: temporaryDirectory.appendingPathComponent("Home", isDirectory: true),
+            applicationsDirectory: temporaryDirectory
+                .appendingPathComponent("Applications", isDirectory: true),
+            modSetDirectory: install.modSetDirectoryURL,
+            temporaryDirectory: install.temporaryDirectory
+        )
+    }
+
+    /// Makes a folder that holds one abandoned staging folder, old enough to be
+    /// cleaned up.
+    func makeTemporaryRoot(
+        named name: String,
+        abandonedPrefix: String,
+        markerFileName: String,
+        age: TimeInterval
+    ) throws -> (root: URL, abandoned: URL) {
+        let root = temporaryDirectory.appendingPathComponent(name, isDirectory: true)
+        try FileManager.default.createDirectory(at: root, withIntermediateDirectories: false)
+        let abandoned = try SecureTemporaryWorkspace.create(
+            in: root,
+            prefix: abandonedPrefix,
+            markerFileName: markerFileName
+        )
+        try FileManager.default.setAttributes(
+            [.modificationDate: Date().addingTimeInterval(-age)],
+            ofItemAtPath: abandoned.path
+        )
+        return (root, abandoned)
     }
 
     func makeModsDirectory() throws -> URL {
@@ -83,6 +127,22 @@ class SeedBoxTestCase: XCTestCase {
         XCTAssertEqual(
             actualURL.standardizedFileURL.resolvingSymlinksInPath().path,
             expectedURL.standardizedFileURL.resolvingSymlinksInPath().path,
+            file: file,
+            line: line
+        )
+    }
+
+    func assertIsInside(
+        _ url: URL,
+        _ directory: URL,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) {
+        let components = url.standardizedFileURL.resolvingSymlinksInPath().pathComponents
+        let parent = directory.standardizedFileURL.resolvingSymlinksInPath().pathComponents
+        XCTAssertTrue(
+            components.count > parent.count && components.starts(with: parent),
+            "\(url.path) is outside \(directory.path).",
             file: file,
             line: line
         )
@@ -153,15 +213,42 @@ class SeedBoxTestCase: XCTestCase {
         return downloadsURL
     }
 
+    /// A view model that touches nothing outside this test: no notifications,
+    /// no network, and its own Trash folder.
+    @MainActor
+    func makeViewModel(
+        for install: StardewInstall,
+        defaults: UserDefaults,
+        selectedModSetID: String = ModSetStore.defaultSetID,
+        modsFolderMonitor: ModsFolderMonitoring = ModsFolderMonitor(),
+        folderChangeNotifier: ModFolderChangeNotifying = SpyModFolderChangeNotifier(),
+        updateChecker: ModUpdateChecking = UnexpectedModUpdateChecker()
+    ) -> ModManagerViewModel {
+        ModManagerViewModel(
+            defaults: defaults,
+            folders: makeFolders(for: install),
+            selectedModSetID: selectedModSetID,
+            modsFolderMonitor: modsFolderMonitor,
+            folderChangeNotifier: folderChangeNotifier,
+            sourceFileTrash: makeSourceFileTrash(),
+            updateChecker: updateChecker
+        )
+    }
+
+    var trashDirectory: URL {
+        temporaryDirectory.appendingPathComponent("Trash", isDirectory: true)
+    }
+
+    func makeSourceFileTrash() -> SourceFileTrashing {
+        TemporarySourceFileTrash(directory: trashDirectory)
+    }
+
     @MainActor
     func makeReadyViewModel(
         for install: StardewInstall,
         defaults: UserDefaults
     ) async -> ModManagerViewModel {
-        let viewModel = ModManagerViewModel(
-            defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
-        )
+        let viewModel = makeViewModel(for: install, defaults: defaults)
         await viewModel.chooseModsFolder(install.modDirectoryURL)
         return viewModel
     }
@@ -224,5 +311,67 @@ class SeedBoxTestCase: XCTestCase {
             options: [.prettyPrinted, .sortedKeys]
         )
         try data.write(to: directoryURL.appendingPathComponent("manifest.json"))
+    }
+}
+
+/// Counts the notifications a view model asks for instead of posting them.
+final class SpyModFolderChangeNotifier: ModFolderChangeNotifying {
+    private(set) var notificationCount = 0
+
+    func notifyModsFolderChanged() {
+        notificationCount += 1
+    }
+}
+
+/// Reports changes only when a test asks it to.
+final class SpyModsFolderMonitor: ModsFolderMonitoring {
+    var onChange: (@MainActor () -> Void)?
+    private(set) var watchedPath: String?
+    private(set) var startCount = 0
+    private(set) var stopCount = 0
+
+    func startWatching(_ url: URL, securityScopedAccess: SecurityScopedAccessToken) throws {
+        watchedPath = url.standardizedFileURL.resolvingSymlinksInPath().path
+        startCount += 1
+        securityScopedAccess.stop()
+    }
+
+    func stopWatching() {
+        watchedPath = nil
+        stopCount += 1
+    }
+
+    @MainActor
+    func simulateChange() {
+        onChange?()
+    }
+}
+
+/// Stands in for the user's Trash. Each item gets its own folder, so items with
+/// the same name don't collide.
+private struct TemporarySourceFileTrash: SourceFileTrashing {
+    let directory: URL
+
+    func moveToTrash(_ url: URL) throws -> URL? {
+        let itemDirectory = directory
+            .appendingPathComponent(UUID().uuidString, isDirectory: true)
+        let trashedURL = itemDirectory.appendingPathComponent(url.lastPathComponent)
+        try FileManager.default.createDirectory(
+            at: itemDirectory,
+            withIntermediateDirectories: true
+        )
+        try FileManager.default.moveItem(at: url, to: trashedURL)
+        return trashedURL
+    }
+}
+
+/// Fails a test that checks for updates without saying what the answer is.
+struct UnexpectedModUpdateChecker: ModUpdateChecking {
+    func checkForUpdates(
+        _ queries: [ModUpdateQuery],
+        apiVersion: String?
+    ) async throws -> [ModUpdateCheckResult] {
+        XCTFail("This test did not expect a check for mod updates.")
+        throw URLError(.notConnectedToInternet)
     }
 }

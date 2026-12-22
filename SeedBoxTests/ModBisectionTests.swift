@@ -134,10 +134,7 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
             try writeManifest(name: modName, to: modURL)
         }
 
-        let viewModel = ModManagerViewModel(
-            defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
-        )
+        let viewModel = makeViewModel(for: install, defaults: defaults)
         await viewModel.chooseModsFolder(install.modDirectoryURL)
 
         await viewModel.startBisection()
@@ -185,10 +182,7 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
             try writeManifest(name: modName, to: modURL, uniqueID: "Test.\(modName)")
         }
 
-        let viewModel = ModManagerViewModel(
-            defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
-        )
+        let viewModel = makeViewModel(for: install, defaults: defaults)
         await viewModel.chooseModsFolder(install.modDirectoryURL)
 
         await viewModel.startBisection()
@@ -209,10 +203,7 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
             try writeManifest(name: modName, to: modURL)
         }
 
-        let viewModel = ModManagerViewModel(
-            defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
-        )
+        let viewModel = makeViewModel(for: install, defaults: defaults)
         await viewModel.chooseModsFolder(install.modDirectoryURL)
         let charlie = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "Charlie" })
         await viewModel.setMod(charlie, enabled: false)
@@ -237,18 +228,12 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
             try writeManifest(name: modName, to: modURL)
         }
 
-        let viewModel = ModManagerViewModel(
-            defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
-        )
+        let viewModel = makeViewModel(for: install, defaults: defaults)
         await viewModel.chooseModsFolder(install.modDirectoryURL)
         await viewModel.startBisection()
         let session = try XCTUnwrap(viewModel.state.bisectionSession)
 
-        let relaunchedViewModel = ModManagerViewModel(
-            defaults: defaults,
-            modSetDirectory: install.modSetDirectoryURL
-        )
+        let relaunchedViewModel = makeViewModel(for: install, defaults: defaults)
         await relaunchedViewModel.refresh()
 
         XCTAssertEqual(relaunchedViewModel.state.bisectionSession, session)

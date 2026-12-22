@@ -2,10 +2,7 @@ import Foundation
 
 extension ModManagerService {
     func install(for state: ModManagerState) -> StardewInstall {
-        StardewInstall(
-            modsDirectory: URL(fileURLWithPath: state.modsDirectoryPath, isDirectory: true),
-            modSetDirectory: modSetDirectory
-        )
+        folders.install(modsDirectoryPath: state.modsDirectoryPath)
     }
 
     func shouldEnableAddedMods(in state: ModManagerState) -> Bool {
