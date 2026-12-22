@@ -244,6 +244,8 @@ extension ModManagerView {
         }
     }
 
+    /// Checks for mod updates once per launch, unless the person turned checks
+    /// off in Settings.
     func syncLaunchModUpdateCheck(_ presentationState: ModManagerPresentationState) {
         guard !presentation.hasHandledLaunchModUpdateCheck,
               presentationState.state.hasLoadedMods,
@@ -257,12 +259,6 @@ extension ModManagerView {
             Task {
                 await viewModel.checkForModUpdates()
             }
-        } else {
-            guard presentation.alert == nil else {
-                presentation.hasHandledLaunchModUpdateCheck = false
-                return
-            }
-            presentation.alert = .modUpdateNetworkAccess
         }
     }
 

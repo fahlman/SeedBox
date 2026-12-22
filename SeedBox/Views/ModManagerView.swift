@@ -183,9 +183,6 @@ struct ModManagerView: View {
             .onChange(of: presentationState.state.hasLoadedMods) {
                 syncLaunchModUpdateCheck(presentationState)
             }
-            .onChange(of: presentationState.state.checksForModUpdates) {
-                syncLaunchModUpdateCheck(presentationState)
-            }
             .onAppear {
                 syncLibrarySelection(presentationState)
                 syncSourceCleanupOffer()

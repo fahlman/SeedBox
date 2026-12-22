@@ -65,7 +65,6 @@ enum ModManagerAlert: Identifiable {
     case switchModSet(ModSet)
     case dependency(DependencyConfirmation)
     case lastSessionNotice(LastSessionNotice)
-    case modUpdateNetworkAccess
     case message(MessageAlert)
 
     var id: String {
@@ -80,8 +79,6 @@ enum ModManagerAlert: Identifiable {
             return "dependency-\(confirmation.id)"
         case .lastSessionNotice(let notice):
             return "last-session-notice-\(notice.id)"
-        case .modUpdateNetworkAccess:
-            return "mod-update-network-access"
         case .message(let alert):
             return "message-\(alert.id)"
         }
@@ -99,8 +96,6 @@ enum ModManagerAlert: Identifiable {
             return confirmation.title
         case .lastSessionNotice:
             return AppStrings.Alerts.lastSessionNoticeTitle
-        case .modUpdateNetworkAccess:
-            return AppStrings.Alerts.allowModUpdateNetworkAccessTitle
         case .message(let alert):
             return alert.title
         }
