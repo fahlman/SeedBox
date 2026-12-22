@@ -270,7 +270,7 @@ final class ModSetStoreTests: SeedBoxTestCase {
         XCTAssertEqual(payload["disabledFolderNames"] as? [String], ["ContentPatcher"])
     }
 
-    func testDeletesStarterSetLikeAnyUserSet() throws {
+    func testIncludedSetsCannotBeDeleted() throws {
         let install = try makeInstall()
         let modURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
 
@@ -279,12 +279,15 @@ final class ModSetStoreTests: SeedBoxTestCase {
 
         let mods = try ModLibrary.scan(install: install)
         let sets = try loadModSets(in: install, mods: mods)
-        let allSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.allSetID })
+        XCTAssertEqual(sets.count, 3)
 
-        try ModSetStore.deleteSet(allSet, install: install)
+        for set in sets {
+            XCTAssertThrowsError(try ModSetStore.deleteSet(set, install: install)) { error in
+                XCTAssertEqual(error as? ModSetStoreError, .includedSet(set.id))
+            }
+        }
 
-        let reloadedSets = try loadModSets(in: install, mods: mods)
-        XCTAssertFalse(reloadedSets.contains { $0.id == ModSetStore.allSetID })
+        XCTAssertEqual(try loadModSets(in: install, mods: mods), sets)
     }
 
     func testRejectsDuplicateSetNamesCaseInsensitive() throws {

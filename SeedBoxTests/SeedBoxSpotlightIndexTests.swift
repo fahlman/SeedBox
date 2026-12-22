@@ -25,14 +25,14 @@ final class SeedBoxSpotlightIndexTests: SeedBoxTestCase {
         XCTAssertEqual(item.attributeSet.keywords, ["Pathoschild", "2.0.0"])
     }
 
-    func testNewerRequestSupersedesSnapshotWaitingForDeletion() async {
+    func testNewerRequestSupersedesSnapshotWaitingForDeletion() async throws {
         let searchIndex = ControlledSearchIndex()
         let indexer = SeedBoxSpotlightIndexer(searchIndex: searchIndex)
         let oldEntity = makeEntity(id: "old", title: "Old")
         let newEntity = makeEntity(id: "new", title: "New")
 
         indexer.reindex([oldEntity])
-        await searchIndex.waitForDeleteCount(1)
+        try await waitUntil { searchIndex.deleteCount == 1 }
         indexer.reindex([newEntity])
         searchIndex.releaseFirstDelete()
         await indexer.waitUntilIdle()
@@ -145,12 +145,6 @@ private final class ControlledSearchIndex: SeedBoxSearchIndexing {
 
     func index(_ entities: [SeedBoxEntity]) async throws {
         indexedEntityIDs.append(entities.map(\.systemIdentifier))
-    }
-
-    func waitForDeleteCount(_ expectedCount: Int) async {
-        while deleteCount < expectedCount {
-            await Task.yield()
-        }
     }
 
     func releaseFirstDelete() {

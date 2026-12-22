@@ -128,7 +128,7 @@ final class ModUndoRegistrarTests: SeedBoxTestCase {
 
         // Undo must not clobber the newer state; the mod stays enabled.
         undoManager.undo()
-        try await Task.sleep(nanoseconds: 200_000_000)
+        await viewModel.waitUntilUndoOperationsComplete()
         XCTAssertEqual(installedState(of: "Automate", in: viewModel), true)
         XCTAssertFalse(undoManager.canRedo)
     }

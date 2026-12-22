@@ -318,10 +318,10 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         let checkTask = Task {
             await viewModel.checkForModUpdates()
         }
-        await checker.waitForRequestCount(1)
+        try await waitUntil { checker.requestCount == 1 }
 
         await viewModel.setChecksForModUpdates(false)
-        await checker.succeedRequest(
+        checker.succeedRequest(
             0,
             with: [
                 ModUpdateCheckResult(
@@ -354,13 +354,13 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         let olderCheck = Task {
             await viewModel.checkForModUpdates()
         }
-        await checker.waitForRequestCount(1)
+        try await waitUntil { checker.requestCount == 1 }
         let newerCheck = Task {
             await viewModel.checkForModUpdates()
         }
-        await checker.waitForRequestCount(2)
+        try await waitUntil { checker.requestCount == 2 }
 
-        await checker.succeedRequest(
+        checker.succeedRequest(
             1,
             with: [
                 ModUpdateCheckResult(
@@ -371,7 +371,7 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
             ]
         )
         await newerCheck.value
-        await checker.succeedRequest(
+        checker.succeedRequest(
             0,
             with: [
                 ModUpdateCheckResult(
@@ -705,8 +705,9 @@ private final class UndeclaredOversizedResponseURLProtocol: URLProtocol, @unchec
     override func stopLoading() {}
 }
 
-private actor ControlledModUpdateChecker: ModUpdateChecking {
-    private var requestCount = 0
+@MainActor
+private final class ControlledModUpdateChecker: ModUpdateChecking {
+    private(set) var requestCount = 0
     private var pending: [Int: CheckedContinuation<[ModUpdateCheckResult], any Error>] = [:]
 
     func checkForUpdates(
@@ -717,12 +718,6 @@ private actor ControlledModUpdateChecker: ModUpdateChecking {
         requestCount += 1
         return try await withCheckedThrowingContinuation { continuation in
             pending[requestID] = continuation
-        }
-    }
-
-    func waitForRequestCount(_ expectedCount: Int) async {
-        while requestCount < expectedCount {
-            await Task.yield()
         }
     }
 

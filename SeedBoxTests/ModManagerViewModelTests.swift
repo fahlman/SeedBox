@@ -1626,8 +1626,9 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         )
         await viewModel.setMod(consoleCommands, enabled: false)
 
+        let revision = viewModel.state.revision
         monitor.simulateChange()
-        try await Task.sleep(nanoseconds: 100_000_000)
+        try await waitUntil { viewModel.state.revision > revision }
 
         XCTAssertEqual(notifier.notificationCount, 0)
     }

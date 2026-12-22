@@ -3,6 +3,7 @@ import Foundation
 enum ModSetStoreError: Error, Equatable, LocalizedError, Sendable {
     case duplicateSetName(String)
     case missingSet(String)
+    case includedSet(String)
     case invalidSetID(String)
     case storedSetIDMismatch(fileID: String, storedID: String)
 
@@ -12,6 +13,11 @@ enum ModSetStoreError: Error, Equatable, LocalizedError, Sendable {
             return AppStrings.Errors.duplicateModSetName(name)
         case .missingSet(let id):
             return AppStrings.Errors.modSetNotFound(id)
+        case .includedSet(let id):
+            return CocoaError(
+                .fileWriteNoPermission,
+                userInfo: [NSFilePathErrorKey: id]
+            ).localizedDescription
         case .invalidSetID(let id):
             return CocoaError(
                 .fileReadInvalidFileName,
@@ -139,11 +145,15 @@ enum ModSetStore {
         )
     }
 
+    /// Deletes a set's file. The sets that come with Seed Box can't be deleted.
     static func deleteSet(
         _ set: ModSet,
         install: StardewInstall,
         fileManager: FileManager = .default
     ) throws {
+        guard !appProvidedSetIDs.contains(set.id) else {
+            throw ModSetStoreError.includedSet(set.id)
+        }
         let identifier = try validatedIdentifier(set.id)
         let url = identifier.fileURL(in: install.modSetDirectoryURL)
         guard fileManager.fileExists(atPath: url.path) else {
