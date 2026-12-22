@@ -202,22 +202,52 @@ Ryan approved both of these for every app on 2026-12-21. The exact words are in
 the private record of the Claude cross-project manager, at 23:22:55 and 23:26:10
 UTC.
 
-**Creating the Sparkle key.** An agent may create Seed Box's Sparkle key without
-asking again, once, when the update feature is ready for its first release:
+**Creating the Sparkle key.** Seed Box's key is created once, ever. When the
+update feature is ready for its first release, an agent may create it without
+asking again. Only the session that owns #113, the release record, may do this.
 
-1. Check that the account has no key. This reads no secret:
+1. **Claim it.** Read all of #113, comment there that you are creating the key,
+   then read #113 again. Stop if someone else claimed it first, or if an earlier
+   claim has no recorded result. That attempt may have made a key.
+2. **Confirm that Seed Box has never had a key.** All of these must be true:
+   - #113 lists the key as not created, and nothing there says otherwise.
+   - You are on the release Mac, in Ryan's own macOS account, and the login
+     Keychain holds the Developer ID certificate above.
+   - On current `main`, `SEEDBOX_SPARKLE_PUBLIC_ED_KEY` is empty in both
+     `Seed Box Direct` configurations. This prints nothing, so no commit has
+     ever set it:
 
-   ```sh
-   security find-generic-password -s https://sparkle-project.org -a seedbox
-   ```
+     ```sh
+     git fetch origin && git log --all --oneline -G'SEEDBOX_SPARKLE_PUBLIC_ED_KEY = "?[A-Za-z0-9+/]'
+     ```
 
-   Go on only if it answers that the item could not be found. If a key exists,
-   or the answer is anything else, stop and tell Ryan.
-2. Run `generate_keys --account seedbox` as `Docs/Release.md` › Sparkle Signing
-   Key says, with no other option. It prints only the public key. Without
-   `--account`, it uses the default account and the key shared with other apps.
-3. Tell Ryan at once that the key needs a backup. Sign no update with it until
-   Ryan confirms the backup.
+   - This answers that the item could not be found. Never add `-g` or `-w`,
+     which show the private key:
+
+     ```sh
+     security find-generic-password -s https://sparkle-project.org -a seedbox
+     ```
+
+   The Keychain answer alone proves nothing: it covers only this Mac and this
+   account. Stop if it finds a key or answers anything else, or if any other
+   point is false or unclear.
+3. **Create it.** Run `generate_keys --account seedbox` as `Docs/Release.md` ›
+   Create the key says, with no other option. Without `--account`, it uses the
+   key shared with other apps. It worked only if it exits with status 0 and says
+   `A key has been generated and saved in your keychain`. If it says
+   `A pre-existing signing key was found`, it made nothing, even though it also
+   exits with 0: stop.
+4. **Record it at once.** Comment on #113 with the date, the Sparkle version, the
+   public key, and that the key has no backup yet. Tell Ryan that it needs one,
+   and link `Docs/Release.md` › Back up the key.
+
+To stop here means to run nothing more, say on #113 what you saw, without any
+secret, and tell Ryan. Never run the command a second time, even after an
+interruption. Once a key has been created, a missing key is never a reason to
+make another: only Ryan recovers it.
+
+Sign no update with the key until Ryan confirms the backup. That confirmation
+doesn't approve signing an update, which needs its own approval.
 
 Never print, export (`-x`), import (`-f`), copy, log or commit the private key,
 and never replace, delete or reuse one. Only Ryan exports, backs up or restores
