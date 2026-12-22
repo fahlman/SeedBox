@@ -1,7 +1,7 @@
 import XCTest
 @testable import SeedBox
 
-final class SeedBoxRouteTests: XCTestCase {
+final class SeedBoxRouteTests: SeedBoxTestCase {
     private let visibleMod = ModInfo(
         id: "visible-mod",
         folderName: "VisibleMod",
@@ -397,50 +397,19 @@ final class SeedBoxRouteTests: XCTestCase {
     }
 
     private func makeState(modSetInUse: String = ModSetStore.defaultSetID) -> ModManagerState {
-        let defaultSet = ModSet(
-            id: ModSetStore.defaultSetID,
-            name: ModSetStore.defaultSetName,
-            disabledFolderNames: [],
-            isEditable: false
-        )
-        let favoritesSet = ModSet(
-            id: "favorites",
-            name: "Favorites",
-            disabledFolderNames: []
-        )
-        return ModManagerState(
-            modsDirectoryPath: "/tmp/SeedBoxTests/Stardew Valley/Contents/MacOS/Mods",
-            status: InstallationStatus(
-                modDirectoryExists: true,
-                issues: []
-            ),
-            hasSavedFolderAccess: true,
+        var state = makeState(
+            install: makeInstall(modsDirectory: temporaryDirectory),
             mods: [visibleMod, hiddenFromWarningsMod],
-            invalidModFolders: [],
-            archivedMods: [],
-            archiveSummary: ModArchiveSummary(),
-            archiveSettings: ArchiveSettings(
-                automaticallyPrunesExpiredArchives: false,
-                retentionDays: ArchiveSettings.defaultRetentionDays
-            ),
-            hasLoadedMods: true,
-            modSets: [defaultSet, favoritesSet],
-            userSmartModSets: [
-                UserSmartModSet(
-                    id: "visible",
-                    name: "Visible Mods",
-                    searchText: "Visible"
-                )
+            modSets: [
+                Self.defaultModSet,
+                ModSet(id: "favorites", name: "Favorites", disabledFolderNames: [])
             ],
-            selectedModSetID: modSetInUse,
-            appliedModSetID: modSetInUse,
-            activityStatus: nil,
-            auditTrail: AuditTrailState(
-                logPath: "/tmp/SeedBoxTests/Audit Log.json",
-                entries: [],
-                lastErrorMessage: nil
-            ),
-            pendingSourceCleanupOffer: nil
+            userSmartModSets: [
+                UserSmartModSet(id: "visible", name: "Visible Mods", searchText: "Visible")
+            ]
         )
+        state.selectedModSetID = modSetInUse
+        state.appliedModSetID = modSetInUse
+        return state
     }
 }

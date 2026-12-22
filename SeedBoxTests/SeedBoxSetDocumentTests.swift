@@ -4,8 +4,8 @@ import XCTest
 final class SeedBoxSetDocumentTests: SeedBoxTestCase {
     func testExportsRegularModSetWithEnrichedMetadata() throws {
         let mods = [
-            makeMod(folder: "ContentPatcher", name: "Content Patcher", uniqueID: "Pathoschild.ContentPatcher", version: "2.0.0"),
-            makeMod(folder: "Automate", name: "Automate", uniqueID: "Pathoschild.Automate", version: "1.2.3")
+            makeMod(name: "Content Patcher", version: "2.0.0", uniqueID: "Pathoschild.ContentPatcher"),
+            makeMod(name: "Automate", version: "1.2.3", uniqueID: "Pathoschild.Automate")
         ]
 
         let document = SeedBoxSetCodec.makeDocument(
@@ -32,7 +32,7 @@ final class SeedBoxSetDocumentTests: SeedBoxTestCase {
     }
 
     func testRoundTripsThroughEncodeAndDecode() throws {
-        let mods = [makeMod(folder: "ContentPatcher", name: "Content Patcher", uniqueID: "Pathoschild.ContentPatcher", version: "2.0.0")]
+        let mods = [makeMod(name: "Content Patcher", version: "2.0.0", uniqueID: "Pathoschild.ContentPatcher")]
         let document = SeedBoxSetCodec.makeDocument(
             name: "Favorites",
             disabledFolderNames: ["ContentPatcher"],
@@ -58,7 +58,7 @@ final class SeedBoxSetDocumentTests: SeedBoxTestCase {
             let document = SeedBoxSetCodec.makeDocument(
                 name: name,
                 disabledFolderNames: [name],
-                installedMods: [makeMod(folder: name, name: name, uniqueID: name, version: "1.0.0")]
+                installedMods: [makeMod(name: name, folderName: name, uniqueID: name)]
             )
 
             let decoded = try SeedBoxSetCodec.decode(SeedBoxSetCodec.encode(document))
@@ -89,10 +89,10 @@ final class SeedBoxSetDocumentTests: SeedBoxTestCase {
             disabledFolderNames: ["ContentPatcher"],
             installedMods: [
                 makeMod(
-                    folder: "ContentPatcher",
                     name: "Content\nPatcher",
-                    uniqueID: "Pathoschild.ContentPatcher",
-                    version: "2.0.0"
+                    folderName: "ContentPatcher",
+                    version: "2.0.0",
+                    uniqueID: "Pathoschild.ContentPatcher"
                 )
             ]
         )
@@ -106,16 +106,11 @@ final class SeedBoxSetDocumentTests: SeedBoxTestCase {
     }
 
     func testExportContainsNoPrivatePathsOrSensitiveData() throws {
-        let mods = [makeMod(
-            folder: "ContentPatcher",
-            name: "Content Patcher",
-            uniqueID: "Pathoschild.ContentPatcher",
-            version: "2.0.0",
-            url: URL(fileURLWithPath: "/Users/someone/Library/Application Support/Stardew/Mods/ContentPatcher")
-        )]
+        var mod = makeMod(name: "Content Patcher")
+        mod.url = URL(fileURLWithPath: "/Users/someone/Library/Application Support/Stardew/Mods/ContentPatcher")
 
         let data = try SeedBoxSetCodec.encode(
-            SeedBoxSetCodec.makeDocument(name: "Set", disabledFolderNames: ["ContentPatcher"], installedMods: mods)
+            SeedBoxSetCodec.makeDocument(name: "Set", disabledFolderNames: ["ContentPatcher"], installedMods: [mod])
         )
         let json = try XCTUnwrap(String(data: data, encoding: .utf8))
 
@@ -252,31 +247,5 @@ final class SeedBoxSetDocumentTests: SeedBoxTestCase {
 
         let imported = SeedBoxSetCodec.importedModSet(from: document, existingSets: existing)
         XCTAssertEqual(imported.name, "Stardew Valley Expanded")
-    }
-
-    private func makeMod(
-        folder: String,
-        name: String,
-        uniqueID: String,
-        version: String,
-        url: URL? = nil
-    ) -> ModInfo {
-        ModInfo(
-            folderName: folder,
-            url: url ?? URL(fileURLWithPath: "/tmp/\(folder)"),
-            isEnabled: true,
-            manifest: ModManifest(
-                name: name,
-                author: "Author",
-                version: version,
-                description: nil,
-                uniqueID: uniqueID,
-                entryDll: nil,
-                minimumApiVersion: nil,
-                updateKeys: nil,
-                contentPackFor: nil,
-                dependencies: nil
-            )
-        )
     }
 }

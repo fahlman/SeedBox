@@ -119,7 +119,6 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         for modName in ["Content Patcher", "CJB Cheats"] {
             let modURL = install.modDirectoryURL
                 .appendingPathComponent(modName.replacingOccurrences(of: " ", with: ""))
-            try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
             try writeManifest(name: modName, to: modURL, version: "1.2.3")
         }
 
@@ -167,7 +166,6 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         ModManagerPreferences(defaults: defaults).checksForModUpdates = false
         let checker = SpyModUpdateChecker(results: [])
         let modURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL)
 
         let viewModel = makeViewModel(
@@ -198,7 +196,6 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
             )
         ])
         let modURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL, version: "1.2.3")
 
         let viewModel = makeViewModel(
@@ -258,7 +255,6 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         let defaults = try makeIsolatedUserDefaults()
         let checker = SpyModUpdateChecker(results: [], error: URLError(.notConnectedToInternet))
         let modURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL)
 
         let viewModel = makeViewModel(
@@ -282,7 +278,6 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
             ModUpdateCheckResult(uniqueID: "Test.ContentPatcher", suggestedVersion: "9.0.0", downloadURL: nil)
         ])
         let modURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL)
 
         let viewModel = makeViewModel(
@@ -306,7 +301,6 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         let defaults = try makeIsolatedUserDefaults()
         let checker = ControlledModUpdateChecker()
         let modURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL)
         let viewModel = makeViewModel(
             for: install,
@@ -342,7 +336,6 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         let defaults = try makeIsolatedUserDefaults()
         let checker = ControlledModUpdateChecker()
         let modURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL, version: "1.0.0")
         let viewModel = makeViewModel(
             for: install,
@@ -398,7 +391,6 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         ])
 
         let consoleCommandsURL = install.modDirectoryURL.appendingPathComponent("ConsoleCommands")
-        try FileManager.default.createDirectory(at: consoleCommandsURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Console Commands",
             to: consoleCommandsURL,
@@ -440,7 +432,6 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         let defaults = try makeIsolatedUserDefaults()
         let checker = SpyModUpdateChecker(results: [])
         let modURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL)
 
         let viewModel = makeViewModel(
@@ -473,7 +464,6 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         ])
 
         let saveBackupURL = install.modDirectoryURL.appendingPathComponent("SaveBackup")
-        try FileManager.default.createDirectory(at: saveBackupURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Save Backup",
             to: saveBackupURL,
@@ -508,7 +498,6 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         ])
 
         let packURL = install.modDirectoryURL.appendingPathComponent("ExamplePack")
-        try FileManager.default.createDirectory(at: packURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Example Pack",
             to: packURL,
@@ -625,7 +614,17 @@ private final class SpyModUpdateChecker: ModUpdateChecking, @unchecked Sendable 
     }
 }
 
-private final class OversizedResponseURLProtocol: URLProtocol, @unchecked Sendable {
+/// Says in its header that the body is too long for the client. The body itself
+/// is short, so only the header can be what stops the client.
+private class OversizedResponseURLProtocol: URLProtocol, @unchecked Sendable {
+    class var headerFields: [String: String] {
+        ["Content-Type": "application/json", "Content-Length": "128"]
+    }
+
+    class var body: Data {
+        Data("[]".utf8)
+    }
+
     override class func canInit(with request: URLRequest) -> Bool {
         true
     }
@@ -640,10 +639,7 @@ private final class OversizedResponseURLProtocol: URLProtocol, @unchecked Sendab
                 url: url,
                 statusCode: 200,
                 httpVersion: "HTTP/1.1",
-                headerFields: [
-                    "Content-Type": "application/json",
-                    "Content-Length": "128"
-                ]
+                headerFields: Self.headerFields
               )
         else {
             client?.urlProtocol(
@@ -658,51 +654,22 @@ private final class OversizedResponseURLProtocol: URLProtocol, @unchecked Sendab
             didReceive: response,
             cacheStoragePolicy: .notAllowed
         )
-        client?.urlProtocol(self, didLoad: Data("[]".utf8))
+        client?.urlProtocol(self, didLoad: Self.body)
         client?.urlProtocolDidFinishLoading(self)
     }
 
     override func stopLoading() {}
 }
 
-private final class UndeclaredOversizedResponseURLProtocol: URLProtocol, @unchecked Sendable {
-    override class func canInit(with request: URLRequest) -> Bool {
-        true
+/// Sends a body that is too long without saying so in the header.
+private final class UndeclaredOversizedResponseURLProtocol: OversizedResponseURLProtocol, @unchecked Sendable {
+    override class var headerFields: [String: String] {
+        ["Content-Type": "application/json"]
     }
 
-    override class func canonicalRequest(for request: URLRequest) -> URLRequest {
-        request
+    override class var body: Data {
+        Data(repeating: 0x20, count: 17)
     }
-
-    override func startLoading() {
-        guard let url = request.url,
-              let response = HTTPURLResponse(
-                url: url,
-                statusCode: 200,
-                httpVersion: "HTTP/1.1",
-                headerFields: ["Content-Type": "application/json"]
-              )
-        else {
-            client?.urlProtocol(
-                self,
-                didFailWithError: URLError(.badServerResponse)
-            )
-            return
-        }
-
-        client?.urlProtocol(
-            self,
-            didReceive: response,
-            cacheStoragePolicy: .notAllowed
-        )
-        client?.urlProtocol(
-            self,
-            didLoad: Data(repeating: 0x20, count: 17)
-        )
-        client?.urlProtocolDidFinishLoading(self)
-    }
-
-    override func stopLoading() {}
 }
 
 @MainActor

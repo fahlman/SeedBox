@@ -1,7 +1,7 @@
 import XCTest
 @testable import SeedBox
 
-final class ModBisectionTests: XCTestCase {
+final class ModBisectionTests: SeedBoxTestCase {
     func testStartRequiresAtLeastTwoMods() {
         XCTAssertNil(ModBisection.start(enabledTokens: [], disabledTokens: []))
         XCTAssertNil(ModBisection.start(enabledTokens: ["alpha"], disabledTokens: []))
@@ -66,10 +66,10 @@ final class ModBisectionTests: XCTestCase {
         let presentation = ModBisectionPresentation(
             session: session,
             mods: [
-                makeMod(name: "Alpha", folderName: "Alpha"),
-                makeMod(name: "Bravo", folderName: "Bravo"),
-                makeMod(name: "Charlie", folderName: "Charlie"),
-                makeMod(name: "Delta", folderName: "Delta")
+                makeMod(name: "Alpha"),
+                makeMod(name: "Bravo"),
+                makeMod(name: "Charlie"),
+                makeMod(name: "Delta")
             ]
         )
 
@@ -94,7 +94,7 @@ final class ModBisectionTests: XCTestCase {
         let presentation = ModBisectionPresentation(
             session: session,
             mods: [
-                makeMod(name: "Alpha", folderName: "Alpha")
+                makeMod(name: "Alpha")
             ]
         )
 
@@ -116,34 +116,14 @@ final class ModBisectionTests: XCTestCase {
         let presentation = ModBisectionPresentation(
             session: session,
             mods: [
-                makeMod(name: "Alpha", folderName: "Alpha"),
-                makeMod(name: "Bravo", folderName: ".Bravo"),
-                makeMod(name: "Bravo", folderName: "Bravo")
+                makeMod(name: "Alpha"),
+                makeMod(name: "Bravo", enabled: false),
+                makeMod(name: "Bravo")
             ]
         )
 
         XCTAssertEqual(presentation.enabledForTestNames, ["Alpha"])
         XCTAssertEqual(presentation.disabledForTestNames, ["Bravo"])
-    }
-
-    private func makeMod(name: String, folderName: String) -> ModInfo {
-        ModInfo(
-            folderName: folderName,
-            url: URL(fileURLWithPath: "/tmp/\(folderName)", isDirectory: true),
-            isEnabled: true,
-            manifest: ModManifest(
-                name: name,
-                author: "Test Author",
-                version: "1.0.0",
-                description: nil,
-                uniqueID: "Test.\(folderName)",
-                entryDll: nil,
-                minimumApiVersion: nil,
-                updateKeys: nil,
-                contentPackFor: nil,
-                dependencies: nil
-            )
-        )
     }
 }
 
@@ -155,7 +135,6 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         let modNames = ["Alpha", "Bravo", "Charlie", "Delta"]
         for modName in modNames {
             let modURL = install.modDirectoryURL.appendingPathComponent(modName)
-            try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
             try writeManifest(name: modName, to: modURL)
         }
 
@@ -214,7 +193,6 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         let defaults = try makeIsolatedUserDefaults()
 
         let packURL = install.modDirectoryURL.appendingPathComponent("APack")
-        try FileManager.default.createDirectory(at: packURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "A Pack",
             to: packURL,
@@ -223,7 +201,6 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         )
         for modName in ["BMod", "CMod", "ZFramework"] {
             let modURL = install.modDirectoryURL.appendingPathComponent(modName)
-            try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
             try writeManifest(name: modName, to: modURL, uniqueID: "Test.\(modName)")
         }
 
@@ -283,7 +260,6 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         let defaults = try makeIsolatedUserDefaults()
         for modName in ["Alpha", "Bravo", "Charlie"] {
             let modURL = install.modDirectoryURL.appendingPathComponent(modName)
-            try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
             try writeManifest(name: modName, to: modURL)
         }
 
@@ -370,7 +346,6 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         let defaults = try makeIsolatedUserDefaults()
         for modName in ["Alpha", "Bravo", "Charlie", "Delta"] {
             let modURL = install.modDirectoryURL.appendingPathComponent(modName)
-            try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
             try writeManifest(name: modName, to: modURL)
         }
 

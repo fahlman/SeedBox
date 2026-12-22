@@ -37,8 +37,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let enabledURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
         let disabledURL = install.modDirectoryURL.appendingPathComponent(".SaveBackup")
 
-        try FileManager.default.createDirectory(at: enabledURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: disabledURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: enabledURL)
         try writeManifest(name: "Save Backup", to: disabledURL)
 
@@ -53,7 +51,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent("ExamplePack")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Example Pack",
             to: modURL,
@@ -81,7 +78,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent("FarmTypeManager")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Farm Type Manager",
             to: modURL,
@@ -101,7 +97,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent("SaveBackup")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Save Backup", to: modURL)
 
         let mod = try XCTUnwrap(
@@ -116,7 +111,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent("PackWithDefaultRequiredDependency")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Pack With Default Required Dependency",
             to: modURL,
@@ -142,7 +136,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent("PackA")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Pack A",
             to: modURL,
@@ -193,7 +186,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent(".PackA")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Pack A",
             to: modURL,
@@ -218,8 +210,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let modURL = install.modDirectoryURL.appendingPathComponent("PackA")
         let dependencyURL = install.modDirectoryURL.appendingPathComponent("FrameworkRequired")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: dependencyURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Pack A",
             to: modURL,
@@ -251,8 +241,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let contentPatcherURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
         let expandedURL = install.modDirectoryURL.appendingPathComponent("StardewValleyExpanded")
 
-        try FileManager.default.createDirectory(at: contentPatcherURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: expandedURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Content Patcher",
             to: contentPatcherURL,
@@ -282,8 +270,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let modURL = install.modDirectoryURL.appendingPathComponent("PackA")
         let dependencyURL = install.modDirectoryURL.appendingPathComponent("FrameworkRequired")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: dependencyURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Pack A",
             to: modURL,
@@ -317,7 +303,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let install = makeInstall(modsDirectory: modsDirectory)
         let modURL = install.modDirectoryURL.appendingPathComponent("PackOptional")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Pack Optional",
             to: modURL,
@@ -339,8 +324,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let modURL = install.modDirectoryURL.appendingPathComponent("PackB")
         let disabledDependencyURL = install.modDirectoryURL.appendingPathComponent(".FrameworkRequired")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: disabledDependencyURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Pack B",
             to: modURL,
@@ -368,8 +351,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let contentPatcherURL = install.modDirectoryURL.appendingPathComponent(".ContentPatcher")
         let expandedURL = install.modDirectoryURL.appendingPathComponent("StardewValleyExpanded")
 
-        try FileManager.default.createDirectory(at: contentPatcherURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: expandedURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Content Patcher",
             to: contentPatcherURL,
@@ -399,8 +380,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let contentPatcherURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
         let expandedURL = install.modDirectoryURL.appendingPathComponent("StardewValleyExpanded")
 
-        try FileManager.default.createDirectory(at: contentPatcherURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: expandedURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Content Patcher",
             to: contentPatcherURL,
@@ -435,8 +414,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let modURL = install.modDirectoryURL.appendingPathComponent("PackC")
         let dependencyURL = install.modDirectoryURL.appendingPathComponent("FrameworkRequired")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: dependencyURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Pack C",
             to: modURL,
@@ -463,8 +440,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let modURL = install.modDirectoryURL.appendingPathComponent("PackD")
         let dependencyURL = install.modDirectoryURL.appendingPathComponent("FrameworkOptional")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: dependencyURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Pack D",
             to: modURL,
@@ -489,7 +464,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let install = try makeInstall()
         let modURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL)
 
         let mod = try XCTUnwrap(ModLibrary.scan(install: install).first)
@@ -517,7 +491,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let validURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
         let invalidURL = install.modDirectoryURL.appendingPathComponent("Read Me")
 
-        try FileManager.default.createDirectory(at: validURL, withIntermediateDirectories: true)
         try FileManager.default.createDirectory(at: invalidURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: validURL)
 
@@ -533,8 +506,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let enabledURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
         let disabledURL = install.modDirectoryURL.appendingPathComponent(".ContentPatcher")
 
-        try FileManager.default.createDirectory(at: enabledURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: disabledURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: enabledURL)
         try writeManifest(name: "Content Patcher", to: disabledURL)
 
@@ -565,7 +536,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
         let modURL = downloadsURL.appendingPathComponent("ContentPatcher")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL)
 
         let installResult = try addMods(from: [modURL], into: install)
@@ -589,7 +559,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let wrapperURL = packageURL.appendingPathComponent("Wrapper Folder")
         let modURL = wrapperURL.appendingPathComponent("ActualMod")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Actual Mod", to: modURL)
         try "Ignore me".write(
             to: packageURL.appendingPathComponent("README.txt"),
@@ -630,7 +599,6 @@ final class ModLibraryTests: SeedBoxTestCase {
             .appendingPathComponent("ActualMod")
         let zipURL = downloadsURL.appendingPathComponent("ModDownload.zip")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Actual Mod", to: modURL)
         try "Ignore me".write(
             to: packageURL.appendingPathComponent("README.txt"),
@@ -668,9 +636,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let supportURL = wrapperURL.appendingPathComponent("Expanded Preconditions Utility")
         let zipURL = downloadsURL.appendingPathComponent("StardewValleyExpanded.zip")
 
-        try FileManager.default.createDirectory(at: expandedURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: farmURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: supportURL, withIntermediateDirectories: true)
         try writeManifest(name: "Stardew Valley Expanded", to: expandedURL)
         try writeManifest(name: "Grandpa's Farm", to: farmURL)
         try writeManifest(name: "Expanded Preconditions Utility", to: supportURL)
@@ -731,7 +696,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let packageURL = downloadsURL.appendingPathComponent("Archive Contents")
         let zipURL = downloadsURL.appendingPathComponent("RootPackedMod.zip")
 
-        try FileManager.default.createDirectory(at: packageURL, withIntermediateDirectories: true)
         try writeManifest(name: "Root Packed Mod", to: packageURL)
         try makeZip(from: packageURL, to: zipURL)
 
@@ -763,7 +727,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
         let zipURLs = try ["FirstMod", "SecondMod"].map { name in
             let packageURL = downloadsURL.appendingPathComponent("\(name) Package")
-            try FileManager.default.createDirectory(at: packageURL, withIntermediateDirectories: true)
             try writeManifest(name: name, to: packageURL, uniqueID: "Test.\(name)")
             let zipURL = downloadsURL.appendingPathComponent("\(name).zip")
             try makeZip(from: packageURL, to: zipURL)
@@ -799,7 +762,6 @@ final class ModLibraryTests: SeedBoxTestCase {
             (sameIDURL, "2.0.0", "Test.Alpha"),
             (sameFolderURL, "2.0.0", "")
         ] {
-            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
             try writeManifest(name: "Alpha", to: url, version: version, uniqueID: uniqueID)
         }
 
@@ -905,8 +867,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let sourceURL = downloadsURL.appendingPathComponent("RenamedContentPatcher")
         let existingURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
 
-        try FileManager.default.createDirectory(at: sourceURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: existingURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Content Patcher",
             to: sourceURL,
@@ -1050,7 +1010,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let modURL = packageURL.appendingPathComponent("ExampleMod")
         let zipURL = downloadsURL.appendingPathComponent("ExampleMod.zip")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Example Mod",
             to: modURL,
@@ -1085,8 +1044,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let sourceURL = downloadsURL.appendingPathComponent("ContentPatcher")
         let existingURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
 
-        try FileManager.default.createDirectory(at: sourceURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: existingURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Content Patcher",
             to: sourceURL,
@@ -1115,7 +1072,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let install = makeInstall(modsDirectory: modsDirectory)
         let existingURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
 
-        try FileManager.default.createDirectory(at: existingURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Content Patcher",
             to: existingURL,
@@ -1141,8 +1097,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let sourceURL = downloadsURL.appendingPathComponent("ContentPatcher")
         let existingDisabledURL = install.modDirectoryURL.appendingPathComponent(".ContentPatcher")
 
-        try FileManager.default.createDirectory(at: sourceURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: existingDisabledURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: sourceURL)
         try writeManifest(name: "Content Patcher", to: existingDisabledURL)
 
@@ -1172,8 +1126,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let enabledSourceURL = downloadsURL.appendingPathComponent("ContentPatcher")
         let disabledSourceURL = downloadsURL.appendingPathComponent(".ContentPatcher")
 
-        try FileManager.default.createDirectory(at: enabledSourceURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: disabledSourceURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: enabledSourceURL)
         try writeManifest(name: "Content Patcher", to: disabledSourceURL)
 
@@ -1208,9 +1160,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let conflictingModURL = downloadsURL.appendingPathComponent("ContentPatcher")
         let existingModURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
 
-        try FileManager.default.createDirectory(at: newModURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: conflictingModURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: existingModURL, withIntermediateDirectories: true)
         try writeManifest(name: "New Mod", to: newModURL)
         try writeManifest(name: "Content Patcher", to: conflictingModURL)
         try writeManifest(name: "Content Patcher", to: existingModURL)
@@ -1234,7 +1183,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let install = try makeInstall()
         let modURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL, version: "1.0.0")
         let archivedURL = try ModArchive.archive(
             modURL,
@@ -1311,7 +1259,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let install = try makeInstall()
         let modURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL, version: "1.0.0")
         let archivedURL = try ModArchive.archive(
             modURL,
@@ -1397,8 +1344,6 @@ final class ModLibraryTests: SeedBoxTestCase {
             .appendingPathComponent("2026-06-05T12-00-00Z-updated", isDirectory: true)
         let archivedURL = archiveContainerURL.appendingPathComponent("ContentPatcher")
 
-        try FileManager.default.createDirectory(at: currentURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: archivedURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: currentURL, version: "2.0.0")
         try writeManifest(name: "Content Patcher", to: archivedURL, version: "1.0.0")
         let archivedMod = try XCTUnwrap(ModArchive.archivedMods(in: install.archivedModsDirectoryURL).first)
@@ -1481,10 +1426,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let newerArchivedURL = newerArchiveContainerURL.appendingPathComponent("ContentPatcher")
         let otherArchivedURL = otherArchiveContainerURL.appendingPathComponent("OtherMod")
 
-        try FileManager.default.createDirectory(at: currentURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: olderArchivedURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: newerArchivedURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: otherArchivedURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Content Patcher",
             to: currentURL,
@@ -1517,8 +1458,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let install = try makeInstall()
         let firstURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
         let secondURL = install.modDirectoryURL.appendingPathComponent("ContentPatcherCopy")
-        try FileManager.default.createDirectory(at: firstURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: secondURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Content Patcher",
             to: firstURL,
@@ -1540,8 +1479,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let install = try makeInstall()
         let enabledURL = install.modDirectoryURL.appendingPathComponent("EnabledMod")
         let disabledURL = install.modDirectoryURL.appendingPathComponent(".DisabledMod")
-        try FileManager.default.createDirectory(at: enabledURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: disabledURL, withIntermediateDirectories: true)
         try writeManifest(name: "Enabled Mod", to: enabledURL)
         try writeManifest(name: "Disabled Mod", to: disabledURL)
         let mods = try ModLibrary.scan(install: install)
@@ -1562,7 +1499,6 @@ final class ModLibraryTests: SeedBoxTestCase {
     func testArchiveSummaryCountsArchivedModsAndSize() throws {
         let install = try makeInstall()
         let modURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL)
 
         let archiveDate = try XCTUnwrap(ISO8601DateFormatter().date(from: "2026-06-05T12:00:00Z"))
@@ -1658,7 +1594,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let zipURL = downloadsURL.appendingPathComponent("ExampleMod.zip")
         let emptyFolderURL = downloadsURL.appendingPathComponent("NotAMod")
 
-        try FileManager.default.createDirectory(at: packageURL, withIntermediateDirectories: true)
         try writeManifest(name: "Example Mod", to: packageURL)
         try makeZip(from: packageURL, to: zipURL)
         try FileManager.default.createDirectory(at: emptyFolderURL, withIntermediateDirectories: true)
@@ -1681,9 +1616,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         let linkTargetURL = temporaryDirectory.appendingPathComponent("Elsewhere")
         let linkURL = install.modDirectoryURL.appendingPathComponent("LinkedMod")
 
-        try FileManager.default.createDirectory(at: realModURL, withIntermediateDirectories: true)
         try writeManifest(name: "Real Mod", to: realModURL)
-        try FileManager.default.createDirectory(at: linkTargetURL, withIntermediateDirectories: true)
         try writeManifest(name: "Linked Mod", to: linkTargetURL)
         try FileManager.default.createSymbolicLink(at: linkURL, withDestinationURL: linkTargetURL)
 
@@ -1698,7 +1631,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let packageURL = downloadsURL.appendingPathComponent("BigMod")
         let zipURL = downloadsURL.appendingPathComponent("BigMod.zip")
 
-        try FileManager.default.createDirectory(at: packageURL, withIntermediateDirectories: true)
         try writeManifest(name: "Big Mod", to: packageURL)
         for index in 1...3 {
             try "asset".write(
@@ -1765,7 +1697,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let outsideURL = temporaryDirectory.appendingPathComponent("Outside")
         let linkURL = packageURL.appendingPathComponent("LinkedAssets")
 
-        try FileManager.default.createDirectory(at: packageURL, withIntermediateDirectories: true)
         try writeManifest(name: "Linked Mod", to: packageURL)
         try FileManager.default.createDirectory(at: outsideURL, withIntermediateDirectories: true)
         try "private".write(
@@ -1800,7 +1731,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let linkURL = packageURL.appendingPathComponent("LinkedAssets")
         let zipURL = downloadsURL.appendingPathComponent("LinkedArchive.zip")
 
-        try FileManager.default.createDirectory(at: packageURL, withIntermediateDirectories: true)
         try writeManifest(name: "Linked Archive", to: packageURL)
         try FileManager.default.createDirectory(at: outsideURL, withIntermediateDirectories: true)
         try FileManager.default.createSymbolicLink(
@@ -1828,7 +1758,6 @@ final class ModLibraryTests: SeedBoxTestCase {
 
     func testAppliesResourceLimitsToLooseFolders() throws {
         let packageURL = temporaryDirectory.appendingPathComponent("LargeFolderMod")
-        try FileManager.default.createDirectory(at: packageURL, withIntermediateDirectories: true)
         try writeManifest(name: "Large Folder Mod", to: packageURL)
         try "asset".write(
             to: packageURL.appendingPathComponent("asset.txt"),
@@ -1861,14 +1790,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let firstZipURL = downloadsURL.appendingPathComponent("FirstMod.zip")
         let secondZipURL = downloadsURL.appendingPathComponent("SecondMod.zip")
 
-        try FileManager.default.createDirectory(
-            at: firstPackageURL,
-            withIntermediateDirectories: true
-        )
-        try FileManager.default.createDirectory(
-            at: secondPackageURL,
-            withIntermediateDirectories: true
-        )
         try writeManifest(name: "First Mod", to: firstPackageURL)
         try writeManifest(name: "Second Mod", to: secondPackageURL)
         try makeZip(from: firstPackageURL, to: firstZipURL)
@@ -2022,10 +1943,6 @@ final class ModLibraryTests: SeedBoxTestCase {
             at: modURL,
             withIntermediateDirectories: true
         )
-        try FileManager.default.createDirectory(
-            at: outsideDirectory,
-            withIntermediateDirectories: true
-        )
         try writeManifest(name: "Outside Mod", to: outsideDirectory)
 
         let linkedManifest = modURL.appendingPathComponent("manifest.json")
@@ -2052,7 +1969,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let modsDirectory = try makeModsDirectory()
         let install = makeInstall(modsDirectory: modsDirectory)
         let installedURL = install.modDirectoryURL.appendingPathComponent("Alpha")
-        try FileManager.default.createDirectory(at: installedURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: installedURL, version: "1.0.0", uniqueID: "Test.Alpha")
         let userConfig = #"{"difficulty": "hard"}"#
         try userConfig.write(
@@ -2062,7 +1978,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
 
         let newVersionURL = temporaryDirectory.appendingPathComponent("Downloads").appendingPathComponent("Alpha")
-        try FileManager.default.createDirectory(at: newVersionURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: newVersionURL, version: "2.0.0", uniqueID: "Test.Alpha")
 
         let result = try addMods(from: [newVersionURL], into: install)
@@ -2089,7 +2004,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let modsDirectory = try makeModsDirectory()
         let install = makeInstall(modsDirectory: modsDirectory)
         let installedURL = install.modDirectoryURL.appendingPathComponent("Alpha")
-        try FileManager.default.createDirectory(at: installedURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: installedURL, version: "1.0.0", uniqueID: "Test.Alpha")
         let userConfig = #"{"difficulty": "hard"}"#
         try userConfig.write(
@@ -2099,7 +2013,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
 
         let newVersionURL = temporaryDirectory.appendingPathComponent("Downloads").appendingPathComponent("Alpha")
-        try FileManager.default.createDirectory(at: newVersionURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: newVersionURL, version: "2.0.0", uniqueID: "Test.Alpha")
         try #"{"difficulty": "default"}"#.write(
             to: newVersionURL.appendingPathComponent("config.json"),
@@ -2120,7 +2033,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let modsDirectory = try makeModsDirectory()
         let install = makeInstall(modsDirectory: modsDirectory)
         let installedURL = install.modDirectoryURL.appendingPathComponent("Alpha")
-        try FileManager.default.createDirectory(at: installedURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: installedURL, version: "1.0.0", uniqueID: "Test.Alpha")
 
         let outsideConfigURL = temporaryDirectory.appendingPathComponent("Outside Config.json")
@@ -2132,7 +2044,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
 
         let newVersionURL = temporaryDirectory.appendingPathComponent("Downloads").appendingPathComponent("Alpha")
-        try FileManager.default.createDirectory(at: newVersionURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: newVersionURL, version: "2.0.0", uniqueID: "Test.Alpha")
         let shippedConfig = #"{"difficulty": "default"}"#
         try shippedConfig.write(
@@ -2166,11 +2077,9 @@ final class ModLibraryTests: SeedBoxTestCase {
         let modsDirectory = try makeModsDirectory()
         let install = makeInstall(modsDirectory: modsDirectory)
         let installedURL = install.modDirectoryURL.appendingPathComponent("Alpha")
-        try FileManager.default.createDirectory(at: installedURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: installedURL, version: "1.0.0", uniqueID: "Test.Alpha")
 
         let newVersionURL = temporaryDirectory.appendingPathComponent("Downloads").appendingPathComponent("Alpha")
-        try FileManager.default.createDirectory(at: newVersionURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: newVersionURL, version: "2.0.0", uniqueID: "Test.Alpha")
 
         let result = try addMods(from: [newVersionURL], into: install)
@@ -2187,7 +2096,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let modsDirectory = try makeModsDirectory()
         let install = makeInstall(modsDirectory: modsDirectory)
         let installedURL = install.modDirectoryURL.appendingPathComponent("Alpha")
-        try FileManager.default.createDirectory(at: installedURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: installedURL, version: "1.0.0", uniqueID: "Test.Alpha")
         let configURL = installedURL.appendingPathComponent("config.json")
         try #"{"difficulty": "hard"}"#.write(to: configURL, atomically: true, encoding: .utf8)
@@ -2198,7 +2106,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         }
 
         let newVersionURL = temporaryDirectory.appendingPathComponent("Downloads").appendingPathComponent("Alpha")
-        try FileManager.default.createDirectory(at: newVersionURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: newVersionURL, version: "2.0.0", uniqueID: "Test.Alpha")
 
         let result = try addMods(from: [newVersionURL], into: install)
@@ -2216,7 +2123,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let modsDirectory = try makeModsDirectory()
         let install = makeInstall(modsDirectory: modsDirectory)
         let installedURL = install.modDirectoryURL.appendingPathComponent("Alpha")
-        try FileManager.default.createDirectory(at: installedURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: installedURL, version: "1.0.0", uniqueID: "Test.Alpha")
         let configURL = installedURL.appendingPathComponent("config.json")
         try #"{"difficulty": "hard"}"#.write(to: configURL, atomically: true, encoding: .utf8)
@@ -2224,7 +2130,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: configURL.path)
 
         let newVersionURL = temporaryDirectory.appendingPathComponent("Downloads").appendingPathComponent("Alpha")
-        try FileManager.default.createDirectory(at: newVersionURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: newVersionURL, version: "2.0.0", uniqueID: "Test.Alpha")
         let shippedConfig = #"{"difficulty": "default"}"#
         try shippedConfig.write(
@@ -2301,7 +2206,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
 
         let firstModURL = modsDirectory.appendingPathComponent("FirstMod")
-        try FileManager.default.createDirectory(at: firstModURL, withIntermediateDirectories: true)
         try writeManifest(name: "First Mod", to: firstModURL)
         _ = try ModArchive.archive(
             firstModURL,
@@ -2315,7 +2219,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         XCTAssertEqual(try ModArchive.summary(in: archiveDirectory), firstSummary)
 
         let secondModURL = modsDirectory.appendingPathComponent("SecondMod")
-        try FileManager.default.createDirectory(at: secondModURL, withIntermediateDirectories: true)
         try writeManifest(name: "Second Mod", to: secondModURL)
         _ = try ModArchive.archive(
             secondModURL,
@@ -2333,7 +2236,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let modsDirectory = try makeModsDirectory()
         let install = makeInstall(modsDirectory: modsDirectory)
         let sourceURL = temporaryDirectory.appendingPathComponent("ConflictMod")
-        try FileManager.default.createDirectory(at: sourceURL, withIntermediateDirectories: true)
         try writeManifest(name: "Conflict Mod", to: sourceURL)
 
         // The file appears after this preview, so the install has to notice it.
@@ -2357,13 +2259,11 @@ final class ModLibraryTests: SeedBoxTestCase {
         let modsDirectory = try makeModsDirectory()
         let install = makeInstall(modsDirectory: modsDirectory)
         let installedURL = install.modDirectoryURL.appendingPathComponent("Alpha")
-        try FileManager.default.createDirectory(at: installedURL, withIntermediateDirectories: true)
         try writeManifest(name: "Alpha", to: installedURL, version: "2.0.0", uniqueID: "Test.Alpha")
 
         let firstCopyURL = temporaryDirectory.appendingPathComponent("Copy1").appendingPathComponent("Alpha")
         let secondCopyURL = temporaryDirectory.appendingPathComponent("Copy2").appendingPathComponent("Alpha")
         for copyURL in [firstCopyURL, secondCopyURL] {
-            try FileManager.default.createDirectory(at: copyURL, withIntermediateDirectories: true)
             try writeManifest(name: "Alpha", to: copyURL, version: "1.0.0", uniqueID: "Test.Alpha")
         }
 
@@ -2388,7 +2288,6 @@ final class ModLibraryTests: SeedBoxTestCase {
             temporaryDirectory: temporaryDirectory
         )
         let modURL = modsDirectory.appendingPathComponent("ArchivedMod")
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Archived Mod", to: modURL)
 
         let archiveDate = Date(timeIntervalSince1970: 1_750_000_000.25)
@@ -2427,7 +2326,6 @@ final class ModLibraryTests: SeedBoxTestCase {
     func testArchivingRefusesSymbolicLinkArchiveDirectory() throws {
         let install = try makeInstall()
         let modURL = install.modDirectoryURL.appendingPathComponent("ArchivedMod")
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Archived Mod", to: modURL)
 
         let outsideDirectory = temporaryDirectory.appendingPathComponent(
@@ -2482,10 +2380,6 @@ final class ModLibraryTests: SeedBoxTestCase {
             at: archiveDirectory,
             withIntermediateDirectories: true
         )
-        try FileManager.default.createDirectory(
-            at: outsideMod,
-            withIntermediateDirectories: true
-        )
         try writeManifest(name: "Outside Mod", to: outsideMod)
         try FileManager.default.createSymbolicLink(
             at: archiveDirectory.appendingPathComponent("Linked Container"),
@@ -2505,7 +2399,6 @@ final class ModLibraryTests: SeedBoxTestCase {
             isDirectory: true
         )
         let archivedModURL = containerURL.appendingPathComponent("OldMod")
-        try FileManager.default.createDirectory(at: archivedModURL, withIntermediateDirectories: true)
         try writeManifest(name: "Old Mod", to: archivedModURL)
 
         let archivedMod = try XCTUnwrap(ModArchive.archivedMods(in: archiveDirectory).first)
@@ -2521,7 +2414,6 @@ final class ModLibraryTests: SeedBoxTestCase {
         let install = try makeInstall()
         let archiveDirectory = install.archivedModsDirectoryURL
         let modURL = install.modDirectoryURL.appendingPathComponent("RestorableMod")
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Restorable Mod", to: modURL)
 
         _ = try ModArchive.archive(

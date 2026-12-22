@@ -8,8 +8,6 @@ final class ModSearchQueryTests: SeedBoxTestCase {
         let smapiURL = install.modDirectoryURL.appendingPathComponent("SaveBackup")
         let contentPackURL = install.modDirectoryURL.appendingPathComponent(".ExamplePack")
 
-        try FileManager.default.createDirectory(at: smapiURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: contentPackURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Save Backup",
             to: smapiURL,
@@ -49,8 +47,6 @@ final class ModSearchQueryTests: SeedBoxTestCase {
         let contentPatcherURL = install.modDirectoryURL.appendingPathComponent(".ContentPatcher")
         let expandedURL = install.modDirectoryURL.appendingPathComponent("StardewValleyExpanded")
 
-        try FileManager.default.createDirectory(at: contentPatcherURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: expandedURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Content Patcher",
             to: contentPatcherURL,

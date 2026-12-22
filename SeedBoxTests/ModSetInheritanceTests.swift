@@ -353,14 +353,14 @@ final class ModSetInheritanceTests: SeedBoxTestCase {
         func recorded(in set: ModSet) -> ModSet {
             ModSetResolver.recordingChanges(
                 from: [
-                    makeMod("Bravo", enabled: false),
-                    makeMod("Delta", enabled: true),
-                    makeMod("Echo", enabled: false)
+                    makeMod(name: "Bravo", enabled: false),
+                    makeMod(name: "Delta", enabled: true),
+                    makeMod(name: "Echo", enabled: false)
                 ],
                 to: [
-                    makeMod("Bravo", enabled: true),
-                    makeMod("Delta", enabled: false),
-                    makeMod("Echo", enabled: false)
+                    makeMod(name: "Bravo", enabled: true),
+                    makeMod(name: "Delta", enabled: false),
+                    makeMod(name: "Echo", enabled: false)
                 ],
                 in: set,
                 allSets: sets
@@ -389,12 +389,12 @@ final class ModSetInheritanceTests: SeedBoxTestCase {
         for readableSets in [[child], [base, child]] {
             let recorded = ModSetResolver.recordingChanges(
                 from: [
-                    makeMod("Bravo", enabled: false),
-                    makeMod("Delta", enabled: true)
+                    makeMod(name: "Bravo", enabled: false),
+                    makeMod(name: "Delta", enabled: true)
                 ],
                 to: [
-                    makeMod("Bravo", enabled: true),
-                    makeMod("Delta", enabled: false)
+                    makeMod(name: "Bravo", enabled: true),
+                    makeMod(name: "Delta", enabled: false)
                 ],
                 in: child,
                 allSets: readableSets
@@ -476,16 +476,6 @@ final class ModSetInheritanceTests: SeedBoxTestCase {
     }
 
     // MARK: - Helpers
-
-    private func makeMod(_ name: String, enabled: Bool) -> ModInfo {
-        let folderName = enabled ? name : ".\(name)"
-        return ModInfo(
-            folderName: folderName,
-            url: temporaryDirectory.appendingPathComponent(folderName, isDirectory: true),
-            isEnabled: enabled,
-            manifest: nil
-        )
-    }
 
     private func makeSet(
         id: String,

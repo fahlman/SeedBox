@@ -7,8 +7,6 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         let contentPatcherURL = install.modDirectoryURL.appendingPathComponent(".ContentPatcher")
         let expandedURL = install.modDirectoryURL.appendingPathComponent("StardewValleyExpanded")
 
-        try FileManager.default.createDirectory(at: contentPatcherURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: expandedURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Content Patcher",
             to: contentPatcherURL,
@@ -54,8 +52,6 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         let firstURL = install.modDirectoryURL.appendingPathComponent("FirstMod")
         let secondURL = install.modDirectoryURL.appendingPathComponent("SecondMod")
 
-        try FileManager.default.createDirectory(at: firstURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: secondURL, withIntermediateDirectories: true)
         try writeManifest(name: "First Mod", to: firstURL)
         try writeManifest(name: "Second Mod", to: secondURL)
 
@@ -79,8 +75,6 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         let contentPatcherURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
         let contentPackURL = install.modDirectoryURL.appendingPathComponent("FarmVisuals")
 
-        try FileManager.default.createDirectory(at: contentPatcherURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: contentPackURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Content Patcher",
             to: contentPatcherURL,
@@ -171,8 +165,6 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         let updatedURL = install.modDirectoryURL.appendingPathComponent("UpdateMe")
         let currentURL = install.modDirectoryURL.appendingPathComponent("AlreadyCurrent")
 
-        try FileManager.default.createDirectory(at: updatedURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: currentURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Update Me",
             to: updatedURL,
@@ -222,10 +214,6 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         let mixedURL = install.modDirectoryURL.appendingPathComponent("MixedProblems")
         let cleanURL = install.modDirectoryURL.appendingPathComponent("CleanMod")
 
-        try FileManager.default.createDirectory(at: optionalOnlyURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: requiredURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: mixedURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: cleanURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Optional Only",
             to: optionalOnlyURL,
@@ -481,7 +469,6 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         let install = try makeInstall()
         let modURL = install.modDirectoryURL.appendingPathComponent("SomeMod")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Some Mod", to: modURL)
 
         let mods = try ModLibrary.scan(install: install)
@@ -822,48 +809,6 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
             reason: reason,
             archivedDate: date,
             manifest: mod.manifest
-        )
-    }
-
-    private func makeState(
-        install: StardewInstall,
-        mods: [ModInfo],
-        modSets: [ModSet]? = nil,
-        userSmartModSets: [UserSmartModSet] = []
-    ) -> ModManagerState {
-        let sets = modSets ?? [
-            ModSet(
-                id: ModSetStore.defaultSetID,
-                name: ModSetStore.defaultSetName,
-                disabledFolderNames: [],
-                isEditable: false
-            )
-        ]
-
-        return ModManagerState(
-            modsDirectoryPath: install.modDirectoryURL.path,
-            status: install.status(),
-            hasSavedFolderAccess: true,
-            mods: mods,
-            invalidModFolders: [],
-            archivedMods: [],
-            archiveSummary: ModArchiveSummary(),
-            archiveSettings: ArchiveSettings(
-                automaticallyPrunesExpiredArchives: false,
-                retentionDays: ArchiveSettings.defaultRetentionDays
-            ),
-            hasLoadedMods: true,
-            modSets: sets,
-            userSmartModSets: userSmartModSets,
-            selectedModSetID: ModSetStore.defaultSetID,
-            appliedModSetID: ModSetStore.defaultSetID,
-            activityStatus: nil,
-            auditTrail: AuditTrailState(
-                logPath: install.modSetDirectory.appendingPathComponent("Audit Log.json").path,
-                entries: [],
-                lastErrorMessage: nil
-            ),
-            pendingSourceCleanupOffer: nil
         )
     }
 }

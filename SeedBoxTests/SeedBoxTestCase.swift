@@ -160,6 +160,71 @@ class SeedBoxTestCase: XCTestCase {
         return result.sets
     }
 
+    /// The state of a loaded library in `install` with nothing wrong. Each test
+    /// changes only what it is about.
+    func makeState(
+        install: StardewInstall,
+        mods: [ModInfo] = [],
+        modSets: [ModSet] = [defaultModSet],
+        userSmartModSets: [UserSmartModSet] = []
+    ) -> ModManagerState {
+        ModManagerState(
+            modsDirectoryPath: install.modDirectoryURL.path,
+            status: install.status(),
+            hasSavedFolderAccess: true,
+            mods: mods,
+            invalidModFolders: [],
+            archivedMods: [],
+            archiveSummary: ModArchiveSummary(),
+            archiveSettings: ArchiveSettings(
+                automaticallyPrunesExpiredArchives: false,
+                retentionDays: ArchiveSettings.defaultRetentionDays
+            ),
+            hasLoadedMods: true,
+            modSets: modSets,
+            userSmartModSets: userSmartModSets,
+            selectedModSetID: ModSetStore.defaultSetID,
+            appliedModSetID: ModSetStore.defaultSetID,
+            activityStatus: nil,
+            auditTrail: AuditTrailState(
+                logPath: install.auditLogURL.path,
+                entries: [],
+                lastErrorMessage: nil
+            ),
+            pendingSourceCleanupOffer: nil
+        )
+    }
+
+    static let defaultModSet = ModSet(
+        id: ModSetStore.defaultSetID,
+        name: ModSetStore.defaultSetName,
+        disabledFolderNames: [],
+        isEditable: false
+    )
+
+    /// A mod that isn't on disk, for tests that only look at its description.
+    func makeMod(
+        name: String,
+        folderName: String? = nil,
+        version: String = "1.0.0",
+        uniqueID: String? = nil,
+        enabled: Bool = true
+    ) -> ModInfo {
+        let enabledFolderName = folderName ?? name.replacingOccurrences(of: " ", with: "")
+        let diskFolderName = enabled ? enabledFolderName : ".\(enabledFolderName)"
+        return ModInfo(
+            folderName: diskFolderName,
+            url: temporaryDirectory.appendingPathComponent(diskFolderName, isDirectory: true),
+            isEnabled: enabled,
+            manifest: ModManifest(
+                name: name,
+                author: "Test Author",
+                version: version,
+                uniqueID: uniqueID ?? "Test.\(enabledFolderName)"
+            )
+        )
+    }
+
     func modEnabledStates(in mods: [ModInfo]) -> [String: Bool] {
         Dictionary(uniqueKeysWithValues: mods.map { ($0.displayName, $0.isEnabled) })
     }
@@ -170,22 +235,30 @@ class SeedBoxTestCase: XCTestCase {
         in install: StardewInstall,
         folderName: String? = nil,
         enabled: Bool = true,
+        author: String = "Test Author",
         version: String = "1.2.3",
+        description: String = "A test mod.",
         uniqueID: String? = nil,
         contentPackForUniqueID: String? = nil,
+        contentPackForMinimumVersion: String? = nil,
         updateKeys: [String] = [],
-        dependencies: [(uniqueID: String, isRequired: Bool?)] = []
+        dependencies: [(uniqueID: String, isRequired: Bool?)] = [],
+        dependencyMinimumVersions: [String: String] = [:]
     ) throws -> URL {
         try makeModPackage(
             name: name,
             in: install.modDirectoryURL,
             folderName: folderName,
             enabled: enabled,
+            author: author,
             version: version,
+            description: description,
             uniqueID: uniqueID,
             contentPackForUniqueID: contentPackForUniqueID,
+            contentPackForMinimumVersion: contentPackForMinimumVersion,
             updateKeys: updateKeys,
-            dependencies: dependencies
+            dependencies: dependencies,
+            dependencyMinimumVersions: dependencyMinimumVersions
         )
     }
 
@@ -195,26 +268,33 @@ class SeedBoxTestCase: XCTestCase {
         in parentDirectoryURL: URL,
         folderName: String? = nil,
         enabled: Bool = true,
+        author: String = "Test Author",
         version: String = "1.2.3",
+        description: String = "A test mod.",
         uniqueID: String? = nil,
         contentPackForUniqueID: String? = nil,
+        contentPackForMinimumVersion: String? = nil,
         updateKeys: [String] = [],
-        dependencies: [(uniqueID: String, isRequired: Bool?)] = []
+        dependencies: [(uniqueID: String, isRequired: Bool?)] = [],
+        dependencyMinimumVersions: [String: String] = [:]
     ) throws -> URL {
         let folderName = folderName ?? name.replacingOccurrences(of: " ", with: "")
         let normalizedFolderName = folderName.trimmingPrefix(Character("."))
         let diskFolderName = enabled ? normalizedFolderName : ".\(normalizedFolderName)"
         let modURL = parentDirectoryURL.appendingPathComponent(diskFolderName)
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(
             name: name,
             to: modURL,
+            author: author,
             version: version,
+            description: description,
             uniqueID: uniqueID,
             contentPackForUniqueID: contentPackForUniqueID,
+            contentPackForMinimumVersion: contentPackForMinimumVersion,
             updateKeys: updateKeys,
-            dependencies: dependencies
+            dependencies: dependencies,
+            dependencyMinimumVersions: dependencyMinimumVersions
         )
         return modURL
     }
@@ -297,6 +377,7 @@ class SeedBoxTestCase: XCTestCase {
         return viewModel
     }
 
+    /// Writes a mod's manifest, making the mod's folder first if it isn't there.
     func writeManifest(
         name: String,
         to directoryURL: URL,
@@ -354,6 +435,7 @@ class SeedBoxTestCase: XCTestCase {
             withJSONObject: manifest,
             options: [.prettyPrinted, .sortedKeys]
         )
+        try FileManager.default.createDirectory(at: directoryURL, withIntermediateDirectories: true)
         try data.write(to: directoryURL.appendingPathComponent("manifest.json"))
     }
 }

@@ -3,7 +3,8 @@ import XCTest
 
 final class MenuBarStatusTests: SeedBoxTestCase {
     func testReportsNoFolderAccess() throws {
-        let state = try makeState(hasFolderAccess: false)
+        var state = try makeState(install: makeInstall())
+        state.hasSavedFolderAccess = false
         let status = MenuBarStatus.make(from: state)
         XCTAssertEqual(status.folderProblem, AppStrings.MenuBar.noFolder)
         XCTAssertFalse(status.canManageMods)
@@ -12,19 +13,17 @@ final class MenuBarStatusTests: SeedBoxTestCase {
     }
 
     func testReportsAMissingModsFolder() throws {
-        var state = try makeState(hasFolderAccess: true)
         let install = try makeInstall()
         try FileManager.default.removeItem(at: install.modDirectoryURL)
-        state.status = install.status()
 
-        let status = MenuBarStatus.make(from: state)
+        let status = MenuBarStatus.make(from: makeState(install: install))
 
         XCTAssertEqual(status.folderProblem, AppStrings.Status.modsFolderMissingChooseAgain)
         XCTAssertFalse(status.canManageMods)
     }
 
     func testOffersTheSameActionsAsTheMainMenu() throws {
-        var state = try makeState(hasFolderAccess: true)
+        var state = try makeState(install: makeInstall())
         for hasContent in [false, true] {
             if hasContent {
                 state.archiveSummary.archivedModCount = 1
@@ -46,7 +45,7 @@ final class MenuBarStatusTests: SeedBoxTestCase {
 
     func testReportsSelectedSetAndZeroCountsForCleanState() throws {
         let set = ModSet(id: ModSetStore.defaultSetID, name: "Default", disabledFolderNames: [])
-        let state = try makeState(hasFolderAccess: true, modSets: [set])
+        let state = try makeState(install: makeInstall(), modSets: [set])
 
         let status = MenuBarStatus.make(from: state)
 
@@ -62,23 +61,7 @@ final class MenuBarStatusTests: SeedBoxTestCase {
     }
 
     func testUpdatesCountIsZeroWhenUpdateChecksAreOff() throws {
-        let mod = ModInfo(
-            folderName: "ContentPatcher",
-            url: URL(fileURLWithPath: "/tmp/ContentPatcher"),
-            isEnabled: true,
-            manifest: ModManifest(
-                name: "Content Patcher",
-                author: "Author",
-                version: "1.0.0",
-                description: nil,
-                uniqueID: "Pathoschild.ContentPatcher",
-                entryDll: nil,
-                minimumApiVersion: nil,
-                updateKeys: nil,
-                contentPackFor: nil,
-                dependencies: nil
-            )
-        )
+        let mod = makeMod(name: "Content Patcher", uniqueID: "Pathoschild.ContentPatcher")
         let update = ModAvailableUpdate(
             modID: "pathoschild.contentpatcher",
             displayName: "Content Patcher",
@@ -86,49 +69,10 @@ final class MenuBarStatusTests: SeedBoxTestCase {
             latestVersion: "2.0.0",
             downloadURL: nil
         )
-        let state = try makeState(
-            hasFolderAccess: true,
-            mods: [mod],
-            availableUpdates: [update],
-            checksForModUpdates: false
-        )
+        var state = try makeState(install: makeInstall(), mods: [mod])
+        state.availableUpdates = [update]
+        state.checksForModUpdates = false
 
         XCTAssertEqual(MenuBarStatus.make(from: state).updatesCount, 0)
-    }
-
-    private func makeState(
-        hasFolderAccess: Bool,
-        mods: [ModInfo] = [],
-        modSets: [ModSet] = [],
-        availableUpdates: [ModAvailableUpdate] = [],
-        checksForModUpdates: Bool = false
-    ) throws -> ModManagerState {
-        let install = try makeInstall()
-        return ModManagerState(
-            modsDirectoryPath: install.modDirectoryURL.path,
-            status: install.status(),
-            hasSavedFolderAccess: hasFolderAccess,
-            mods: mods,
-            invalidModFolders: [],
-            archivedMods: [],
-            archiveSummary: ModArchiveSummary(),
-            archiveSettings: ArchiveSettings(
-                automaticallyPrunesExpiredArchives: false,
-                retentionDays: ArchiveSettings.defaultRetentionDays
-            ),
-            checksForModUpdates: checksForModUpdates,
-            availableUpdates: availableUpdates,
-            hasLoadedMods: true,
-            modSets: modSets,
-            selectedModSetID: ModSetStore.defaultSetID,
-            appliedModSetID: nil,
-            activityStatus: nil,
-            auditTrail: AuditTrailState(
-                logPath: install.modSetDirectory.appendingPathComponent("Audit Log.json").path,
-                entries: [],
-                lastErrorMessage: nil
-            ),
-            pendingSourceCleanupOffer: nil
-        )
     }
 }

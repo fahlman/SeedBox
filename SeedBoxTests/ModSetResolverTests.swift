@@ -20,7 +20,6 @@ final class ModSetResolverTests: SeedBoxTestCase {
     func testResolvedSetDeterminesEnabledStateFromCanonicalFolderName() throws {
         let install = try makeInstall()
         let modURL = install.modDirectoryURL.appendingPathComponent(".ContentPatcher")
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL)
         let mod = try XCTUnwrap(try ModLibrary.scan(install: install).first)
         let set = ModSet(

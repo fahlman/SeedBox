@@ -3,10 +3,10 @@ import XCTest
 
 final class SeedBoxEntityCatalogTests: SeedBoxTestCase {
     func testGeneratesEntitiesForEachKindWithStableIdentifiers() throws {
-        let mod = makeMod(folder: "ContentPatcher", name: "Content Patcher", version: "2.0.0")
+        let mod = makeMod(name: "Content Patcher", version: "2.0.0")
         let set = ModSet(id: "favorites", name: "Favorites", disabledFolderNames: [])
         let smart = UserSmartModSet(id: "recent", name: "Recent", searchText: "")
-        let state = try makeState(mods: [mod], modSets: [set], userSmartModSets: [smart])
+        let state = try makeState(install: makeInstall(), mods: [mod], modSets: [set], userSmartModSets: [smart])
 
         let entities = SeedBoxEntityCatalog.entities(from: state)
         let byID = Dictionary(uniqueKeysWithValues: entities.map { ($0.systemIdentifier, $0) })
@@ -56,21 +56,17 @@ final class SeedBoxEntityCatalogTests: SeedBoxTestCase {
 
     func testDeletedObjectsDropOutOfTheCatalog() throws {
         let set = ModSet(id: "favorites", name: "Favorites", disabledFolderNames: [])
-        let withSet = try makeState(mods: [], modSets: [set], userSmartModSets: [])
+        let withSet = try makeState(install: makeInstall(), mods: [], modSets: [set])
         XCTAssertTrue(SeedBoxEntityCatalog.entities(from: withSet).contains { $0.systemIdentifier == "seedbox:modSet:favorites" })
 
-        let withoutSet = try makeState(mods: [], modSets: [], userSmartModSets: [])
+        let withoutSet = try makeState(install: makeInstall(), mods: [], modSets: [])
         XCTAssertFalse(SeedBoxEntityCatalog.entities(from: withoutSet).contains { $0.systemIdentifier == "seedbox:modSet:favorites" })
     }
 
     func testEntityMetadataContainsNoPrivatePaths() throws {
-        let mod = ModInfo(
-            folderName: "ContentPatcher",
-            url: URL(fileURLWithPath: "/Users/someone/Library/Stardew/Mods/ContentPatcher"),
-            isEnabled: true,
-            manifest: manifest(name: "Content Patcher", version: "2.0.0")
-        )
-        let state = try makeState(mods: [mod], modSets: [], userSmartModSets: [])
+        var mod = makeMod(name: "Content Patcher")
+        mod.url = URL(fileURLWithPath: "/Users/someone/Library/Stardew/Mods/ContentPatcher")
+        let state = try makeState(install: makeInstall(), mods: [mod], modSets: [])
 
         for entity in SeedBoxEntityCatalog.entities(from: state) {
             let text = (
@@ -85,9 +81,9 @@ final class SeedBoxEntityCatalogTests: SeedBoxTestCase {
     }
 
     func testSurfacesDescribeWhereEachKindAppears() throws {
-        let mod = makeMod(folder: "ContentPatcher", name: "Content Patcher", version: "2.0.0")
+        let mod = makeMod(name: "Content Patcher", version: "2.0.0")
         let set = ModSet(id: "favorites", name: "Favorites", disabledFolderNames: [])
-        let state = try makeState(mods: [mod], modSets: [set], userSmartModSets: [])
+        let state = try makeState(install: makeInstall(), mods: [mod], modSets: [set])
         let byID = Dictionary(
             uniqueKeysWithValues: SeedBoxEntityCatalog.entities(from: state).map { ($0.systemIdentifier, $0) }
         )
@@ -97,64 +93,5 @@ final class SeedBoxEntityCatalogTests: SeedBoxTestCase {
         // Destinations are menu-bar actions, not Spotlight results.
         XCTAssertFalse(byID["seedbox:destination:problems"]?.surfaces.contains(.spotlight) == true)
         XCTAssertTrue(byID["seedbox:destination:problems"]?.surfaces.contains(.menuBar) == true)
-    }
-
-    // MARK: - Helpers
-
-    private func makeMod(folder: String, name: String, version: String) -> ModInfo {
-        ModInfo(
-            folderName: folder,
-            url: URL(fileURLWithPath: "/tmp/\(folder)"),
-            isEnabled: true,
-            manifest: manifest(name: name, version: version)
-        )
-    }
-
-    private func manifest(name: String, version: String) -> ModManifest {
-        ModManifest(
-            name: name,
-            author: "Author",
-            version: version,
-            description: nil,
-            uniqueID: "Test.\(name.replacingOccurrences(of: " ", with: ""))",
-            entryDll: nil,
-            minimumApiVersion: nil,
-            updateKeys: nil,
-            contentPackFor: nil,
-            dependencies: nil
-        )
-    }
-
-    private func makeState(
-        mods: [ModInfo],
-        modSets: [ModSet],
-        userSmartModSets: [UserSmartModSet]
-    ) throws -> ModManagerState {
-        let install = try makeInstall()
-        return ModManagerState(
-            modsDirectoryPath: install.modDirectoryURL.path,
-            status: install.status(),
-            hasSavedFolderAccess: true,
-            mods: mods,
-            invalidModFolders: [],
-            archivedMods: [],
-            archiveSummary: ModArchiveSummary(),
-            archiveSettings: ArchiveSettings(
-                automaticallyPrunesExpiredArchives: false,
-                retentionDays: ArchiveSettings.defaultRetentionDays
-            ),
-            hasLoadedMods: true,
-            modSets: modSets,
-            userSmartModSets: userSmartModSets,
-            selectedModSetID: ModSetStore.defaultSetID,
-            appliedModSetID: nil,
-            activityStatus: nil,
-            auditTrail: AuditTrailState(
-                logPath: install.modSetDirectory.appendingPathComponent("Audit Log.json").path,
-                entries: [],
-                lastErrorMessage: nil
-            ),
-            pendingSourceCleanupOffer: nil
-        )
     }
 }

@@ -317,7 +317,7 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
             uniqueID: "Example.SampleMod",
             updateKeys: ["Nexus:123"]
         )
-        let state = makeDiagnosticsState(
+        let state = makeState(
             install: install,
             mods: [
                 ModInfo(
@@ -371,36 +371,20 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
 
     func testInventorySummaryLeavesOutUpdatesAlreadyInstalled() throws {
         let install = try makeInstall()
-        func mod(_ name: String, version: String) -> ModInfo {
-            ModInfo(
-                folderName: name,
-                url: install.modDirectoryURL.appendingPathComponent(name),
-                isEnabled: true,
-                manifest: ModManifest(
-                    name: name,
-                    author: nil,
-                    version: version,
-                    description: nil,
-                    uniqueID: "Example.\(name)",
-                    entryDll: nil,
-                    minimumApiVersion: nil,
-                    updateKeys: nil,
-                    contentPackFor: nil,
-                    dependencies: nil
-                )
-            )
-        }
         func update(_ name: String) -> ModAvailableUpdate {
             ModAvailableUpdate(
-                modID: "Example.\(name)".normalizedDependencyID,
+                modID: "Test.\(name)".normalizedDependencyID,
                 displayName: name,
                 installedVersion: "1.0.0",
                 latestVersion: "2.0.0"
             )
         }
-        var state = makeDiagnosticsState(
+        var state = makeState(
             install: install,
-            mods: [mod("Current", version: "2.0.0"), mod("Outdated", version: "1.0.0")]
+            mods: [
+                makeMod(name: "Current", version: "2.0.0"),
+                makeMod(name: "Outdated", version: "1.0.0")
+            ]
         )
         state.availableUpdates = [update("Current"), update("Outdated")]
         let bundleDirectory = temporaryDirectory.appendingPathComponent("Bundle", isDirectory: true)
@@ -448,7 +432,7 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
                 "note": "safe detail"
             ]
         )
-        let state = makeDiagnosticsState(
+        var state = makeState(
             install: install,
             mods: [
                 ModInfo(
@@ -457,9 +441,9 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
                     isEnabled: true,
                     manifest: nil
                 )
-            ],
-            auditEntries: [entry]
+            ]
         )
+        state.auditTrail.entries = [entry]
         let bundleDirectory = temporaryDirectory.appendingPathComponent("Bundle", isDirectory: true)
 
         try CrashDiagnosticsExporter.writeSupportBundle(
@@ -498,6 +482,8 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
                     "note": "First line\nLast line"
                 ]
             )
+            var state = makeState(install: install)
+            state.auditTrail.entries = [entry]
             let bundleDirectory = temporaryDirectory
                 .appendingPathComponent("Bundle \(subjects.count)", isDirectory: true)
 
@@ -507,7 +493,7 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
                 context: CrashDiagnosticsExportContext(
                     appVersion: "1.2.3",
                     buildVersion: "4",
-                    state: makeDiagnosticsState(install: install, auditEntries: [entry])
+                    state: state
                 ),
                 generatedAt: Date(timeIntervalSince1970: 1_750_000_000),
                 fileManager: .default
@@ -544,6 +530,10 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
             selectedModSetName: ModSetStore.defaultSetName,
             appliedModSetID: ModSetStore.defaultSetID
         )
+        var state = makeState(
+            install: makeInstall(modsDirectory: URL(fileURLWithPath: modsPath, isDirectory: true))
+        )
+        state.auditTrail.entries = [entry]
         let bundleDirectory = temporaryDirectory.appendingPathComponent("Bundle", isDirectory: true)
 
         try CrashDiagnosticsExporter.writeSupportBundle(
@@ -552,10 +542,7 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
             context: CrashDiagnosticsExportContext(
                 appVersion: "1.2.3",
                 buildVersion: "4",
-                state: makeDiagnosticsState(
-                    install: makeInstall(modsDirectory: URL(fileURLWithPath: modsPath, isDirectory: true)),
-                    auditEntries: [entry]
-                )
+                state: state
             ),
             generatedAt: Date(timeIntervalSince1970: 1_750_000_000),
             fileManager: .default
@@ -607,43 +594,5 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
     private func exportedText(in url: URL) throws -> String {
         try String(contentsOf: url, encoding: .utf8)
             .replacingOccurrences(of: #"\/"#, with: "/")
-    }
-
-    private func makeDiagnosticsState(
-        install: StardewInstall,
-        mods: [ModInfo] = [],
-        auditEntries: [AuditLogEntry] = []
-    ) -> ModManagerState {
-        ModManagerState(
-            modsDirectoryPath: install.modDirectoryURL.path,
-            status: install.status(),
-            hasSavedFolderAccess: true,
-            mods: mods,
-            invalidModFolders: [],
-            archivedMods: [],
-            archiveSummary: ModArchiveSummary(),
-            archiveSettings: ArchiveSettings(
-                automaticallyPrunesExpiredArchives: false,
-                retentionDays: ArchiveSettings.defaultRetentionDays
-            ),
-            hasLoadedMods: true,
-            modSets: [
-                ModSet(
-                    id: ModSetStore.defaultSetID,
-                    name: ModSetStore.defaultSetName,
-                    disabledFolderNames: [],
-                    isEditable: false
-                )
-            ],
-            selectedModSetID: ModSetStore.defaultSetID,
-            appliedModSetID: ModSetStore.defaultSetID,
-            activityStatus: nil,
-            auditTrail: AuditTrailState(
-                logPath: install.auditLogURL.path,
-                entries: auditEntries,
-                lastErrorMessage: nil
-            ),
-            pendingSourceCleanupOffer: nil
-        )
     }
 }

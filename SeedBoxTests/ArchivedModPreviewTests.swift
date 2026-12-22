@@ -21,7 +21,6 @@ final class ArchivedModPreviewTests: SeedBoxTestCase {
     func testSettingsAreFoundBesideAManifestInASubfolder() throws {
         let modURL = try makeArchivedModFolder()
             .appendingPathComponent("Alpha", isDirectory: true)
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Archived", to: modURL)
         try Data("{}".utf8).write(to: modURL.appendingPathComponent("config.json"))
 
@@ -59,7 +58,6 @@ final class ArchivedModPreviewTests: SeedBoxTestCase {
     func testAModWhoseManifestIsALinkIsNotListed() throws {
         let folderURL = try makeArchivedModFolder()
         let outsideFolder = temporaryDirectory.appendingPathComponent("Outside", isDirectory: true)
-        try FileManager.default.createDirectory(at: outsideFolder, withIntermediateDirectories: true)
         try writeManifest(name: "Outside", to: outsideFolder)
         try FileManager.default.createSymbolicLink(
             at: folderURL.appendingPathComponent("manifest.json"),

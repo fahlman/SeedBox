@@ -135,7 +135,6 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
 
         for (folder, name) in [("BrokenMod", "Broken Mod"), ("FineMod", "[CP] Fine Mod")] {
             let modURL = install.modDirectoryURL.appendingPathComponent(folder)
-            try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
             try writeManifest(name: name, to: modURL)
         }
 
@@ -182,7 +181,6 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()
         let modURL = install.modDirectoryURL.appendingPathComponent("BrokenMod")
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Broken Mod", to: modURL)
 
         let logFolderURL = temporaryDirectory.appendingPathComponent("ErrorLogs", isDirectory: true)
@@ -232,7 +230,6 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()
         let modURL = install.modDirectoryURL.appendingPathComponent("BrokenMod")
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Broken Mod", to: modURL)
 
         let logFolderURL = temporaryDirectory.appendingPathComponent("ErrorLogs", isDirectory: true)
@@ -288,7 +285,6 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()
         let modURL = install.modDirectoryURL.appendingPathComponent("FineMod")
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Fine Mod", to: modURL)
 
         let logFolderURL = temporaryDirectory.appendingPathComponent("ErrorLogs", isDirectory: true)

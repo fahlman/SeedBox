@@ -8,9 +8,6 @@ final class ModSetStoreTests: SeedBoxTestCase {
         let contentPatcherURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
         let saveBackupURL = install.modDirectoryURL.appendingPathComponent(".SaveBackup")
 
-        try FileManager.default.createDirectory(at: consoleCommandsURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: contentPatcherURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: saveBackupURL, withIntermediateDirectories: true)
         try writeManifest(
             name: "Console Commands",
             to: consoleCommandsURL,
@@ -34,19 +31,16 @@ final class ModSetStoreTests: SeedBoxTestCase {
 
         let allSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.allSetID })
         XCTAssertFalse(allSet.isUserEditable)
-        XCTAssertFalse(allSet.isUserEditable)
         XCTAssertFalse(allSet.isUserDeletable)
         XCTAssertEqual(allSet.disabledFolderNames, [])
 
         let defaultSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.defaultSetID })
-        XCTAssertFalse(defaultSet.isUserEditable)
         XCTAssertFalse(defaultSet.isUserEditable)
         XCTAssertFalse(defaultSet.isUserDeletable)
         XCTAssertEqual(defaultSet.name, ModSetStore.defaultSetName)
         XCTAssertEqual(defaultSet.disabledFolderNames, ["ContentPatcher"])
 
         let noneSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.noneSetID })
-        XCTAssertFalse(noneSet.isUserEditable)
         XCTAssertFalse(noneSet.isUserEditable)
         XCTAssertFalse(noneSet.isUserDeletable)
         XCTAssertEqual(noneSet.disabledFolderNames, ["ConsoleCommands", "ContentPatcher", "SaveBackup"])
@@ -158,7 +152,6 @@ final class ModSetStoreTests: SeedBoxTestCase {
         let contentPatcherURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
         let saveBackupURL = install.modDirectoryURL.appendingPathComponent("SaveBackup")
 
-        try FileManager.default.createDirectory(at: contentPatcherURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: contentPatcherURL)
 
         var mods = try ModLibrary.scan(install: install)
@@ -170,7 +163,6 @@ final class ModSetStoreTests: SeedBoxTestCase {
         XCTAssertEqual(defaultSet.disabledFolderNames, ["ContentPatcher"])
         XCTAssertEqual(noneSet.disabledFolderNames, ["ContentPatcher"])
 
-        try FileManager.default.createDirectory(at: saveBackupURL, withIntermediateDirectories: true)
         try writeManifest(name: "Save Backup", to: saveBackupURL)
 
         mods = try ModLibrary.scan(install: install)
@@ -187,7 +179,6 @@ final class ModSetStoreTests: SeedBoxTestCase {
         let install = try makeInstall()
         let modURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL)
 
         let mods = try ModLibrary.scan(install: install)
@@ -225,7 +216,6 @@ final class ModSetStoreTests: SeedBoxTestCase {
         let sets = try loadModSets(in: install, mods: [])
 
         let allSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.allSetID })
-        XCTAssertFalse(allSet.isUserEditable)
         XCTAssertFalse(allSet.isUserEditable)
         XCTAssertFalse(allSet.isUserDeletable)
 
@@ -274,7 +264,6 @@ final class ModSetStoreTests: SeedBoxTestCase {
         let install = try makeInstall()
         let modURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
 
-        try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: modURL)
 
         let mods = try ModLibrary.scan(install: install)
@@ -341,8 +330,6 @@ final class ModSetStoreTests: SeedBoxTestCase {
         let enabledURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")
         let disabledURL = install.modDirectoryURL.appendingPathComponent(".SaveBackup")
 
-        try FileManager.default.createDirectory(at: enabledURL, withIntermediateDirectories: true)
-        try FileManager.default.createDirectory(at: disabledURL, withIntermediateDirectories: true)
         try writeManifest(name: "Content Patcher", to: enabledURL)
         try writeManifest(name: "Save Backup", to: disabledURL)
 
