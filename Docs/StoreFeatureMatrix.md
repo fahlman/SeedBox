@@ -65,8 +65,9 @@ Legend:
   constraint. Verified with full `Seed Box` and `Seed Box Steam` scheme test
   runs.
 - 2026-06-20: Problem-mod bisection is user-initiated, persists its session, and
-  restores the original enabled states when the search ends or is cancelled. Its
-  App Store status remains Risky because it temporarily renames mod folders as a
+  restores the original enabled states when the search ends or is cancelled,
+  except that a mod found as the one likely cause stays off. Its App Store
+  status remains Risky because it temporarily renames mod folders as a
   troubleshooting workflow, but no build-specific code constraint was found.
   Verified with full `Seed Box` and `Seed Box Steam` scheme test runs.
 - 2026-06-20: Last-session problem summaries are derived from the user-approved
@@ -149,10 +150,11 @@ Legend:
   found. Verified with full `Seed Box` and `Seed Box Steam` scheme test runs.
 - 2026-06-20: Security-scoped folder access uses app-scoped bookmarks for the
   Mods folder, refreshes stale bookmarks when possible, starts scoped access for
-  file operations and folder monitoring, and clears/report lost access when a
-  bookmark fails. No App Store or Steam-specific constraint was found; Steam can
-  keep this path as optional defense-in-depth. Verified with full `Seed Box` and
-  `Seed Box Steam` scheme test runs.
+  file operations and folder monitoring, and reports lost access when a bookmark
+  fails. It keeps that bookmark, because the folder can come back. No App Store
+  or Steam-specific constraint was found; Steam can keep this path as optional
+  defense-in-depth. Verified with full `Seed Box` and `Seed Box Steam` scheme
+  test runs.
 - 2026-06-20: Scanning is limited to the user-selected Mods folder, loads mods
   from folders containing manifests, reports linked folders and folders without
   manifests as invalid instead of managing them, and resolves dependency state
