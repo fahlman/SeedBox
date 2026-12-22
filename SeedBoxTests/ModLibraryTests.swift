@@ -520,13 +520,12 @@ final class ModLibraryTests: SeedBoxTestCase {
                 install: install
             )
         ) { error in
-            guard case .modAlreadyInstalled(let folderName, let url) = error as? ModLibraryError else {
-                XCTFail("Expected modAlreadyInstalled error, got \(error).")
+            guard case .hasEnabledAndDisabledCopies(let folderName) = error as? ModLibraryError else {
+                XCTFail("Expected hasEnabledAndDisabledCopies error, got \(error).")
                 return
             }
 
             XCTAssertEqual(folderName, "ContentPatcher")
-            assertSameFileURL(url, enabledURL)
         }
     }
 

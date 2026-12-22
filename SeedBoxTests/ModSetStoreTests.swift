@@ -404,6 +404,44 @@ final class ModSetStoreTests: SeedBoxTestCase {
         XCTAssertEqual(statusByFolder["SaveBackup"], true)
     }
 
+    func testApplySetLeavesTheSecondCopyOfAModOff() throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Alpha", in: install, version: "2.0.0")
+        try makeInstalledMod(name: "Alpha", in: install, enabled: false, version: "1.0.0")
+        try makeInstalledMod(name: "Bravo", in: install)
+        let set = ModSet(id: "favorites", name: "Favorites", disabledFolderNames: ["Bravo"])
+
+        XCTAssertEqual(try ModSetStore.applySet(set, in: [set], install: install), 1)
+
+        let mods = try ModLibrary.scan(install: install)
+        XCTAssertEqual(Set(mods.map(\.folderName)), ["Alpha", ".Alpha", ".Bravo"])
+        XCTAssertTrue(ModSetResolver.matches(set, mods: mods, in: [set]))
+    }
+
+    func testApplySetThatTurnsOffAModWithTwoCopiesSaysSo() throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Alpha", in: install)
+        try makeInstalledMod(name: "Alpha", in: install, enabled: false)
+        try makeInstalledMod(name: "Bravo", in: install)
+        let set = ModSet(id: "none", name: "Nothing", disabledFolderNames: ["Alpha", "Bravo"])
+
+        XCTAssertThrowsError(try ModSetStore.applySet(set, in: [set], install: install)) { error in
+            guard case .hasEnabledAndDisabledCopies("Alpha") = error as? ModLibraryError else {
+                return XCTFail("Expected hasEnabledAndDisabledCopies error, got \(error).")
+            }
+        }
+
+        let mods = try ModLibrary.scan(install: install)
+        XCTAssertEqual(Set(mods.map(\.folderName)), ["Alpha", ".Alpha", "Bravo"])
+        // The game loads the copy that is on, so a set without Alpha isn't in effect.
+        let withoutAlpha = ModSet(id: "without-alpha", name: "Without Alpha", disabledFolderNames: ["Alpha"])
+        XCTAssertFalse(ModSetResolver.matches(withoutAlpha, mods: mods, in: [withoutAlpha]))
+        XCTAssertEqual(
+            ModSetStore.snapshotSet(id: "now", name: "Now", from: mods).disabledFolderNames,
+            []
+        )
+    }
+
     func testRejectsUnsafeSetIDWithoutWritingOutsideStore() throws {
         let install = try makeInstall()
         let escapedURL = install.modSetDirectoryURL

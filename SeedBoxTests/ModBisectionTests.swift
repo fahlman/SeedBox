@@ -381,6 +381,54 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         ])
     }
 
+    func testSearchDoesNotStartWhenAModHasACopyThatIsOff() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        // The first test would leave Alpha on, so only a later one would fail.
+        try makeInstalledMod(name: "Alpha", in: install, version: "2.0.0")
+        try makeInstalledMod(name: "Alpha", in: install, enabled: false, version: "1.0.0")
+        try makeInstalledMod(name: "Bravo", in: install)
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+
+        await viewModel.startBisection()
+
+        XCTAssertNil(viewModel.state.bisectionSession)
+        XCTAssertEqual(
+            viewModel.state.statusLineMessage,
+            AppStrings.Status.couldNotUpdateBisection(
+                AppStrings.Errors.hasEnabledAndDisabledCopies(folderName: "Alpha")
+            )
+        )
+        XCTAssertEqual(
+            Set(viewModel.state.mods.map(\.folderName)),
+            ["Alpha", ".Alpha", "Bravo"]
+        )
+    }
+
+    func testCancelWorksAfterANewerCopyOfAModArrives() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Alpha", in: install)
+        try makeInstalledMod(name: "Bravo", in: install, version: "1.0.0")
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        await viewModel.startBisection()
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
+            "Alpha": true, "Bravo": false
+        ])
+
+        // Finder hides the copy that is off, so this looks like a new mod there.
+        try makeInstalledMod(name: "Bravo", in: install, version: "2.0.0")
+        await viewModel.refresh()
+        await viewModel.cancelBisection()
+
+        XCTAssertNil(viewModel.state.bisectionSession)
+        XCTAssertEqual(
+            Set(viewModel.state.mods.map(\.folderName)),
+            ["Alpha", "Bravo", ".Bravo"]
+        )
+        XCTAssertEqual(viewModel.state.duplicateGroups.count, 1)
+    }
+
     /// The search is the only record of which mods were on, so quitting while
     /// Seed Box reads the folder again must not lose it.
     func testTheSearchIsSavedAsSoonAsModsAreTurnedOff() async throws {

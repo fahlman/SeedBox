@@ -24,6 +24,9 @@ extension ModManagerService {
         }
 
         do {
+            // The search turns every mod off sooner or later. Finding out here
+            // saves the player a game session.
+            try ModLibrary.checkEveryModCanBeTurnedOff(nextState.mods)
             let enabledTokens = prepareTest(in: &session, mods: nextState.mods)
             guard Set(session.testingTokens) != Set(session.candidateTokens) else {
                 recordBisectionFinding(

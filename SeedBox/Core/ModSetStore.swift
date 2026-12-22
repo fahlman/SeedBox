@@ -201,7 +201,7 @@ enum ModSetStore {
             id: id,
             name: name,
             disabledFolderNames: normalizeFolderNames(
-                mods.filter { !$0.isEnabled }.map(\.enabledFolderName)
+                ModSetResolver.disabledFolderNames(of: mods)
             ),
             isEditable: isEditable
         )

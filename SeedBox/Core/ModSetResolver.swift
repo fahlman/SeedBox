@@ -205,10 +205,10 @@ enum ModSetResolver {
         allSets: [ModSet]
     ) -> ModSet {
         func isEnabledByFolderName(_ mods: [ModInfo]) -> [String: Bool] {
-            // Two copies of a mod share a folder name when one of them is off.
-            Dictionary(
-                mods.map { ($0.enabledFolderName, $0.isEnabled) },
-                uniquingKeysWith: { $0 && $1 }
+            let disabledNames = Set(disabledFolderNames(of: mods))
+            return Dictionary(
+                mods.map { ($0.enabledFolderName, !disabledNames.contains($0.enabledFolderName)) },
+                uniquingKeysWith: { first, _ in first }
             )
         }
 
@@ -275,11 +275,20 @@ enum ModSetResolver {
     /// Choices for folders that aren't installed don't count either way.
     static func matches(_ set: ModSet, mods: [ModInfo], in allSets: [ModSet]) -> Bool {
         let installedTokens = Set(mods.map(\.enabledFolderName.normalizedFolderToken))
-        let disabledTokens = Set(
-            mods.filter { !$0.isEnabled }.map(\.enabledFolderName.normalizedFolderToken)
-        )
+        let disabledTokens = Set(disabledFolderNames(of: mods).map(\.normalizedFolderToken))
         return resolve(set, in: allSets).disabledFolderTokens
             .intersection(installedTokens) == disabledTokens
+    }
+
+    /// The folder names whose mods are off. Two copies of a mod can share a name,
+    /// one on and one off. The game loads the one that is on, so that name is on.
+    static func disabledFolderNames(of mods: [ModInfo]) -> [String] {
+        let enabledTokens = Set(
+            mods.filter(\.isEnabled).map(\.enabledFolderName.normalizedFolderToken)
+        )
+        return mods.map(\.enabledFolderName).filter {
+            !enabledTokens.contains($0.normalizedFolderToken)
+        }
     }
 
     /// The other sets that directly declare `parentID` as their parent.

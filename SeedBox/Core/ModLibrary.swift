@@ -3,7 +3,7 @@ import Foundation
 enum ModLibraryError: Error, Equatable, LocalizedError, Sendable {
     case modFolderMissing(URL)
     case destinationExists(URL)
-    case modAlreadyInstalled(String, URL)
+    case hasEnabledAndDisabledCopies(String)
     case invalidDisabledName(String)
     case noInstallableMods(URL)
     case archivedModOutsideArchive(URL)
@@ -14,8 +14,8 @@ enum ModLibraryError: Error, Equatable, LocalizedError, Sendable {
             return AppStrings.Errors.modFolderDoesNotExist(at: url.path)
         case .destinationExists(let url):
             return AppStrings.Errors.modAlreadyExists(at: url.path)
-        case .modAlreadyInstalled(let folderName, let url):
-            return AppStrings.Errors.modAlreadyInstalled(folderName: folderName, path: url.path)
+        case .hasEnabledAndDisabledCopies(let folderName):
+            return AppStrings.Errors.hasEnabledAndDisabledCopies(folderName: folderName)
         case .invalidDisabledName(let name):
             return AppStrings.Errors.disabledFolderNameCannotBeEnabled(name)
         case .noInstallableMods(let url):
@@ -188,6 +188,20 @@ enum ModLibrary {
         return change.destinationURL
     }
 
+    /// Throws when a mod is on and a copy that is off has the same folder name,
+    /// because turning it off would need that name.
+    static func checkEveryModCanBeTurnedOff(_ mods: [ModInfo]) throws {
+        let placesOfCopiesOff = Set(mods.filter { !$0.isEnabled }.map(place(of:)))
+        if let mod = mods.first(where: { $0.isEnabled && placesOfCopiesOff.contains(place(of: $0)) }) {
+            throw ModLibraryError.hasEnabledAndDisabledCopies(mod.enabledFolderName)
+        }
+    }
+
+    /// Where a mod is, whether it is on or off.
+    private static func place(of mod: ModInfo) -> [String] {
+        [mod.url.deletingLastPathComponent().path, mod.enabledFolderName.normalizedFolderToken]
+    }
+
     static func applyEnabledStates(
         to mods: [ModInfo],
         install: StardewInstall,
@@ -195,12 +209,17 @@ enum ModLibrary {
         moveItem: ((URL, URL) throws -> Void)? = nil,
         shouldEnable: (ModInfo) -> Bool
     ) throws -> [ModEnabledStateChange] {
+        // Two copies of a mod can share a folder name, one on and one off. When
+        // the mod should be on, it already is, and the other copy stays off.
+        let placesInUse = Set(mods.filter(\.isEnabled).map(place(of:)))
         var changes: [ModEnabledStateChange] = []
         var operations: [FileMoveOperation] = []
 
         for mod in mods {
             let enabled = shouldEnable(mod)
-            guard mod.isEnabled != enabled else {
+            guard mod.isEnabled != enabled,
+                  !enabled || !placesInUse.contains(place(of: mod))
+            else {
                 continue
             }
 
@@ -252,7 +271,7 @@ enum ModLibrary {
             .appendingPathComponent(destinationName)
 
         if fileManager.fileExists(atPath: destinationURL.path) {
-            throw ModLibraryError.modAlreadyInstalled(mod.enabledFolderName, destinationURL)
+            throw ModLibraryError.hasEnabledAndDisabledCopies(mod.enabledFolderName)
         }
 
         return destinationURL
