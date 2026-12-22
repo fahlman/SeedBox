@@ -13,7 +13,7 @@ struct ActivitySheet: View {
 
             if let error = auditTrail.lastErrorMessage {
                 Label(error, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.orange)
+                    .labelStyle(.tintedSymbol(.orange))
             }
 
             Table(auditTrail.recentEntries.reversed()) {

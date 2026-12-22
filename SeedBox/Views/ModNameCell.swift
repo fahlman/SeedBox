@@ -27,7 +27,7 @@ struct ModNameCell: View {
             if let missingDependenciesText = mod.missingRequiredDependenciesText {
                 Label(missingDependenciesText, systemImage: "exclamationmark.triangle.fill")
                     .font(.caption)
-                    .foregroundStyle(.red)
+                    .labelStyle(.tintedSymbol(.red))
                     .lineLimit(1)
             }
         }

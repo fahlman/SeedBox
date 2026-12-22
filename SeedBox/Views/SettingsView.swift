@@ -53,7 +53,7 @@ struct SettingsView: View {
                         presentationState.readiness.modsFolderStatusText,
                         systemImage: presentationState.readiness.canManageMods ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
                     )
-                    .foregroundStyle(presentationState.readiness.canManageMods ? .green : .orange)
+                    .labelStyle(.tintedSymbol(presentationState.readiness.canManageMods ? .green : .orange))
                 }
 
                 LabeledContent(AppStrings.Settings.folderAccess) {
@@ -61,7 +61,7 @@ struct SettingsView: View {
                         presentationState.hasSavedFolderAccess ? AppStrings.Settings.saved : AppStrings.Settings.notSaved,
                         systemImage: presentationState.hasSavedFolderAccess ? "checkmark.circle.fill" : "exclamationmark.triangle.fill"
                     )
-                    .foregroundStyle(presentationState.hasSavedFolderAccess ? .green : .orange)
+                    .labelStyle(.tintedSymbol(presentationState.hasSavedFolderAccess ? .green : .orange))
                 }
 
                 HStack {
@@ -127,7 +127,7 @@ struct SettingsView: View {
                             ? "checkmark.circle.fill"
                             : "doc.text.magnifyingglass"
                     )
-                    .foregroundStyle(viewModel.state.hasSMAPILogFolderAccess ? .green : .secondary)
+                    .labelStyle(.tintedSymbol(viewModel.state.hasSMAPILogFolderAccess ? .green : .secondary))
                 }
 
                 Text(AppStrings.Settings.smapiLogFooter)
@@ -166,7 +166,7 @@ struct SettingsView: View {
                         AppStrings.Settings.recentDiagnosticsAvailable,
                         systemImage: "waveform.path.ecg"
                     )
-                    .foregroundStyle(.orange)
+                    .labelStyle(.tintedSymbol(.orange))
                 }
 
                 if let mostRecentPayloadDate = diagnosticsSummary.mostRecentPayloadDate {
@@ -207,7 +207,7 @@ struct SettingsView: View {
                             ? "exclamationmark.triangle.fill"
                             : "checkmark.circle.fill"
                     )
-                    .foregroundStyle(diagnosticsStatus.severity == .error ? .red : .secondary)
+                    .labelStyle(.tintedSymbol(diagnosticsStatus.severity == .error ? .red : .secondary))
                     .font(.callout)
                 }
             }
@@ -253,7 +253,7 @@ struct SettingsView: View {
                             ? "exclamationmark.triangle.fill"
                             : "checkmark.circle.fill"
                     )
-                    .foregroundStyle(modUpdateStatus.severity == .error ? .red : .secondary)
+                    .labelStyle(.tintedSymbol(modUpdateStatus.severity == .error ? .red : .secondary))
                     .font(.callout)
                 }
 
@@ -263,7 +263,7 @@ struct SettingsView: View {
                             AppStrings.Status.smapiUpdateAvailable(smapiUpdate.latestVersion),
                             systemImage: "arrow.up.circle.fill"
                         )
-                        .foregroundStyle(.blue)
+                        .labelStyle(.tintedSymbol(.blue))
 
                         if let downloadURL = smapiUpdate.downloadURL {
                             Link(AppStrings.ModInspector.viewUpdatePage, destination: downloadURL)

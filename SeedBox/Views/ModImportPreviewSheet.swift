@@ -21,7 +21,7 @@ struct ModImportPreviewSheet: View {
             Table(preview.items) {
                 TableColumn(AppStrings.ImportPreview.actionColumn) { item in
                     Label(item.action.displayText, systemImage: item.action.systemImage)
-                        .foregroundStyle(item.action.foregroundStyle)
+                        .labelStyle(.tintedSymbol(item.action.tint))
                         .lineLimit(1)
                 }
                 .width(min: 110, ideal: 130, max: 170)
@@ -122,7 +122,7 @@ private extension ModImportPreviewAction {
         }
     }
 
-    var foregroundStyle: Color {
+    var tint: Color {
         switch self {
         case .install, .update:
             return .accentColor

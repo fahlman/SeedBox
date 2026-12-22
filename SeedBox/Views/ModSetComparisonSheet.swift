@@ -37,7 +37,7 @@ struct ModSetComparisonSheet: View {
         Table(comparison.differences) {
             TableColumn(AppStrings.ModSetComparison.changeColumn) { difference in
                 Label(difference.change.displayText, systemImage: difference.change.systemImage)
-                    .foregroundStyle(difference.change.foregroundStyle)
+                    .labelStyle(.tintedSymbol(difference.change.tint))
             }
             .width(min: 90, ideal: 110, max: 140)
 
@@ -78,7 +78,7 @@ private extension ModSetDifference.Change {
         }
     }
 
-    var foregroundStyle: Color {
+    var tint: Color {
         switch self {
         case .enable:
             return .accentColor

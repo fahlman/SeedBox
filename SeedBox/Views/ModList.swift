@@ -71,7 +71,7 @@ struct ModList: View {
                 TableColumn(AppStrings.Table.updates, value: \.updateSortText) { row in
                     if let availableUpdate = row.availableUpdate {
                         Label(availableUpdate.latestVersion, systemImage: "arrow.up.circle.fill")
-                            .foregroundStyle(.blue)
+                            .labelStyle(.tintedSymbol(.blue))
                             .lineLimit(1)
                             .help(AppStrings.ModInspector.updateAvailable(availableUpdate.latestVersion))
                             .accessibilityLabel(AppStrings.ModInspector.updateAvailable(availableUpdate.latestVersion))
@@ -126,11 +126,11 @@ struct ModList: View {
     @ViewBuilder
     private func overrideIndicator(for mod: ModInfo) -> some View {
         if inheritanceContext?.state(for: mod) == .overridden {
-            Image(systemName: "pencil.circle.fill")
+            Label(AppStrings.Table.changedInThisSet, systemImage: "pencil.circle.fill")
+                .labelStyle(.tintedSymbol(.orange))
+                .labelStyle(.iconOnly)
                 .font(.caption2)
-                .foregroundStyle(.orange)
                 .help(AppStrings.Table.changedInThisSet)
-                .accessibilityLabel(AppStrings.Table.changedInThisSet)
         }
     }
 

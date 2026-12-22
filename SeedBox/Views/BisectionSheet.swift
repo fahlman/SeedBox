@@ -165,7 +165,7 @@ struct BisectionSheet: View {
             Label(title, systemImage: systemImage)
                 .font(.subheadline)
                 .fontWeight(.semibold)
-                .foregroundStyle(tint)
+                .labelStyle(.tintedSymbol(tint))
                 .accessibilityAddTraits(.isHeader)
 
             if names.isEmpty {

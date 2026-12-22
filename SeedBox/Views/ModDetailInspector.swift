@@ -74,7 +74,7 @@ struct ModDetailInspector: View {
                     AppStrings.ModInspector.updateAvailable(availableUpdate.latestVersion),
                     systemImage: "arrow.up.circle.fill"
                 )
-                .foregroundStyle(.blue)
+                .labelStyle(.tintedSymbol(.blue))
 
                 if let downloadURL = availableUpdate.downloadURL {
                     Link(AppStrings.ModInspector.viewUpdatePage, destination: downloadURL)
@@ -93,14 +93,14 @@ struct ModDetailInspector: View {
                         AppStrings.Problems.skippedLastSession(skippedReason),
                         systemImage: "xmark.octagon.fill"
                     )
-                    .foregroundStyle(.orange)
+                    .labelStyle(.tintedSymbol(.orange))
                 }
                 if lastSessionIssue.errorCount > 0 {
                     Label(
                         AppStrings.Problems.lastSessionErrors(count: lastSessionIssue.errorCount),
                         systemImage: "exclamationmark.triangle.fill"
                     )
-                    .foregroundStyle(.orange)
+                    .labelStyle(.tintedSymbol(.orange))
                 }
             }
             .font(.callout)
