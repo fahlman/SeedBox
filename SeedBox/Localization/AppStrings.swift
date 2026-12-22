@@ -194,6 +194,8 @@ enum AppStrings {
     }
 
     enum Toolbar {
+        static let addingMods = String(localized: "Adding mods…")
+        static let checkingMods = String(localized: "Checking mods…")
         static let activity = String(localized: "Activity")
         static let addMods = String(localized: "Add Mods")
         static let deleteMod = String(localized: "Delete Mod")

@@ -18,10 +18,28 @@ struct ModManagerViewPresentation {
     var importPreviewRequestID: UUID?
     /// A finished import preview that waits for the open sheet to close.
     var waitingImportPreview: ModImportPreviewSession?
+    /// How many reviewed previews are being added. A second one can be ready
+    /// before the first is done.
+    var additionsInProgress = 0
+    /// The activity the toolbar shows. It follows `addModsActivity` after a moment.
+    var shownAddModsActivity: AddModsActivity?
     var sourceCleanupOffers = NoticeTurn<SourceCleanupOffer>()
 
     var isPreparingImport: Bool {
         importPreviewRequestID != nil || waitingImportPreview != nil
+    }
+
+    /// What Seed Box is doing with mods that someone chose or dropped.
+    var addModsActivity: AddModsActivity? {
+        if additionsInProgress > 0 {
+            return .adding
+        }
+        return importPreviewRequestID == nil ? nil : .checking
+    }
+
+    /// Whether Add Mods and drops have to wait.
+    var isBusyAddingMods: Bool {
+        isPreparingImport || additionsInProgress > 0
     }
 
     mutating func dismissAlert() {
@@ -67,6 +85,20 @@ struct ModManagerViewPresentation {
         } else if let preview = waitingImportPreview {
             waitingImportPreview = nil
             sheet = .importPreview(preview)
+        }
+    }
+}
+
+enum AddModsActivity {
+    case checking
+    case adding
+
+    var title: String {
+        switch self {
+        case .checking:
+            AppStrings.Toolbar.checkingMods
+        case .adding:
+            AppStrings.Toolbar.addingMods
         }
     }
 }

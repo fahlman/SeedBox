@@ -14,6 +14,8 @@ struct ModManagerPresentationState {
     var librarySelection: ModLibrarySelection
     var filteredMods: [ModInfo]
     var selection: ModSelectionState
+    /// Whether Seed Box is still checking or adding mods that someone chose.
+    var isBusyAddingMods: Bool
 
     var state: ModManagerState {
         filterContext.state
@@ -27,7 +29,8 @@ struct ModManagerPresentationState {
         state: ModManagerState,
         searchText: String,
         selectedModIDs: Set<String>,
-        libraryFilter: ModLibraryFilter? = nil
+        libraryFilter: ModLibraryFilter? = nil,
+        isBusyAddingMods: Bool = false
     ) {
         let dependencyGraph = ModDependencyGraph(mods: state.mods)
         let filterContext = ModFilterContext(
@@ -45,6 +48,7 @@ struct ModManagerPresentationState {
         self.filterContext = filterContext
         self.searchText = searchText
         self.selectedModIDs = selectedModIDs
+        self.isBusyAddingMods = isBusyAddingMods
         self.librarySelection = librarySelection
         self.filteredMods = filteredMods
         selection = ModSelectionState(
@@ -181,6 +185,10 @@ struct ModManagerPresentationState {
 
     var canManageMods: Bool {
         readiness.canManageMods
+    }
+
+    var canAddMods: Bool {
+        canManageMods && !isBusyAddingMods
     }
 
     var canShowDisplayedModStates: Bool {

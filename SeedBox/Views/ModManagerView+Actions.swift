@@ -7,6 +7,7 @@ extension ModManagerView {
         ModManagerToolbar(
             presentationState: presentationState,
             isShowingModInspector: presentation.isShowingModInspector,
+            addModsActivity: presentation.shownAddModsActivity,
             actions: actions
         )
     }
@@ -78,7 +79,7 @@ extension ModManagerView {
     }
 
     func addMods() {
-        guard !presentation.isPreparingImport else {
+        guard !presentation.isBusyAddingMods else {
             return
         }
         presentation.isAddingMods = true
@@ -257,7 +258,7 @@ extension ModManagerView {
     }
 
     func previewMods(from urls: [URL]) {
-        guard !presentation.isPreparingImport else {
+        guard !presentation.isBusyAddingMods else {
             return
         }
 
@@ -286,15 +287,31 @@ extension ModManagerView {
 
     func installPreviewedMods(_ session: ModImportPreviewSession) {
         presentation.dismissSheet()
+        presentation.additionsInProgress += 1
         Task {
             await viewModel.addPreviewedMods(session)
+            presentation.additionsInProgress -= 1
+        }
+    }
+
+    /// Shows the activity in the toolbar once it has taken a moment.
+    func showAddModsActivity() async {
+        let activity = presentation.addModsActivity
+        presentation.shownAddModsActivity = nil
+        guard activity != nil else {
+            return
+        }
+
+        do {
+            try await Task.sleep(for: AddModsProgress.delay)
+            presentation.shownAddModsActivity = activity
+        } catch {
+            // The activity ended or changed first.
         }
     }
 
     func installDroppedMods(from urls: [URL]) -> Bool {
-        guard presentationState.canManageMods,
-              !presentation.isPreparingImport
-        else {
+        guard presentationState.canAddMods else {
             return false
         }
 

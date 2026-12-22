@@ -1,7 +1,7 @@
 import SwiftUI
 
 struct EmptyModList: View {
-    var canManageMods: Bool
+    var canAddMods: Bool
     var modFolderName: String
     var addMods: () -> Void
 
@@ -25,7 +25,7 @@ struct EmptyModList: View {
                 Label(AppStrings.Toolbar.addMods, systemImage: "square.and.arrow.down")
             }
             .buttonStyle(.borderedProminent)
-            .disabled(!canManageMods)
+            .disabled(!canAddMods)
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .padding(32)

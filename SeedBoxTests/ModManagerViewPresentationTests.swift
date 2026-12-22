@@ -65,6 +65,27 @@ final class ModManagerViewPresentationTests: SeedBoxTestCase {
         }
     }
 
+    func testAddingMoreModsWaitsUntilTheModsAreCheckedAndAdded() {
+        var presentation = ModManagerViewPresentation()
+        XCTAssertNil(presentation.addModsActivity)
+        XCTAssertFalse(presentation.isBusyAddingMods)
+
+        presentation.importPreviewRequestID = UUID()
+        XCTAssertEqual(presentation.addModsActivity, .checking)
+        XCTAssertTrue(presentation.isBusyAddingMods)
+
+        // Nothing is being checked while a finished preview waits for a sheet.
+        presentation.importPreviewRequestID = nil
+        presentation.waitingImportPreview = makeImportPreview()
+        XCTAssertNil(presentation.addModsActivity)
+        XCTAssertTrue(presentation.isBusyAddingMods)
+
+        presentation.waitingImportPreview = nil
+        presentation.additionsInProgress = 1
+        XCTAssertEqual(presentation.addModsActivity, .adding)
+        XCTAssertTrue(presentation.isBusyAddingMods)
+    }
+
     private func makeImportPreview() -> ModImportPreviewSession {
         ModImportPreviewSession(preview: ModImportPreview(sourceURLs: [], items: []))
     }

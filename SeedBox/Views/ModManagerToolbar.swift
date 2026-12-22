@@ -3,9 +3,16 @@ import SwiftUI
 struct ModManagerToolbar: ToolbarContent {
     var presentationState: ModManagerPresentationState
     var isShowingModInspector: Bool
+    var addModsActivity: AddModsActivity?
     var actions: ModManagerActions
 
     var body: some ToolbarContent {
+        if let addModsActivity {
+            ToolbarItem(placement: .status) {
+                AddModsProgress(activity: addModsActivity)
+            }
+        }
+
         ToolbarItemGroup {
             toolbarButton(.createModSet)
             toolbarButton(.duplicateModSet)

@@ -451,6 +451,22 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         XCTAssertFalse(presentationState.canDeleteSelectedMod)
     }
 
+    func testAddModsIsOffWhileModsAreBeingAdded() throws {
+        let install = try makeInstall()
+        let state = makeState(install: install, mods: [], modSets: [])
+
+        for isBusy in [false, true] {
+            let presentationState = ModManagerPresentationState(
+                state: state,
+                searchText: "",
+                selectedModIDs: [],
+                isBusyAddingMods: isBusy
+            )
+            XCTAssertEqual(ModManagerCommand.addMods.isEnabled(in: presentationState), !isBusy)
+            XCTAssertTrue(ModManagerCommand.createModSet.isEnabled(in: presentationState))
+        }
+    }
+
     func testSmartModSetSelectionDisablesModSetCommands() throws {
         let install = try makeInstall()
         let modURL = install.modDirectoryURL.appendingPathComponent("SomeMod")

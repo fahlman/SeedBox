@@ -25,7 +25,8 @@ struct ModManagerView: View {
             state: viewModel.state,
             searchText: searchText,
             selectedModIDs: selectedModIDs,
-            libraryFilter: libraryFilter
+            libraryFilter: libraryFilter,
+            isBusyAddingMods: presentation.isBusyAddingMods
         )
     }
 
@@ -63,6 +64,9 @@ struct ModManagerView: View {
             }
             .toolbar {
                 toolbarContent(presentationState)
+            }
+            .task(id: presentation.addModsActivity) {
+                await showAddModsActivity()
             }
             .searchable(
                 text: $searchText,
@@ -264,6 +268,7 @@ struct ModManagerView: View {
             ModList(
                 mods: presentationState.filteredMods,
                 canManageMods: presentationState.canManageMods,
+                canAddMods: presentationState.canAddMods,
                 showsStateColumn: presentationState.canShowDisplayedModStates,
                 canEditModStates: presentationState.canEditDisplayedModStates,
                 modFolderName: viewModel.modFolderName,
@@ -306,7 +311,7 @@ struct ModManagerView: View {
 
     @ViewBuilder
     private func dropOverlay(_ presentationState: ModManagerPresentationState) -> some View {
-        if presentation.isDropTargeted && presentationState.canManageMods {
+        if presentation.isDropTargeted && presentationState.canAddMods {
             Rectangle()
                 .fill(Color.accentColor.opacity(0.08))
                 .overlay {

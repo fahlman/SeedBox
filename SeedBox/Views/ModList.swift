@@ -3,6 +3,7 @@ import SwiftUI
 struct ModList: View {
     var mods: [ModInfo]
     var canManageMods: Bool
+    var canAddMods: Bool
     var showsStateColumn: Bool
     var canEditModStates: Bool
     var modFolderName: String
@@ -28,7 +29,7 @@ struct ModList: View {
     var body: some View {
         if mods.isEmpty {
             EmptyModList(
-                canManageMods: canManageMods,
+                canAddMods: canAddMods,
                 modFolderName: modFolderName,
                 addMods: addMods
             )

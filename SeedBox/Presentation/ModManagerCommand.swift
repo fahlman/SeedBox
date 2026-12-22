@@ -176,7 +176,9 @@ enum ModManagerCommand {
 
     func isEnabled(in state: ModManagerPresentationState) -> Bool {
         switch self {
-        case .addMods, .createModSet, .importModSet, .refreshModsFolder:
+        case .addMods:
+            state.canAddMods
+        case .createModSet, .importModSet, .refreshModsFolder:
             state.canManageMods
         case .chooseModsFolder:
             true
