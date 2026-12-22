@@ -402,35 +402,26 @@ enum CrashDiagnosticsExporter {
             .sorted { $0.count > $1.count }
     }
 
+    /// Matches where a path starts, inside one line of text.
+    private static let pathStartPattern = #"^\s*/|file:/|~/|/(?:Users|Volumes|private|var|tmp)/"#
+
     fileprivate static func redacted(_ text: String, knownPrivatePaths: [String]) -> String {
-        var redactedText = text
-        for path in knownPrivatePaths {
-            redactedText = redactedText.replacingOccurrences(of: path, with: "[redacted path]")
+        text
+            .split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
+            .map { redactedLine(String($0), knownPrivatePaths: knownPrivatePaths) }
+            .joined(separator: "\n")
+    }
+
+    /// Folder names can contain spaces and punctuation, so nothing marks where a
+    /// path ends. The rest of the line goes with it.
+    private static func redactedLine(_ line: String, knownPrivatePaths: [String]) -> String {
+        let pathStarts = [line.range(of: pathStartPattern, options: .regularExpression)?.lowerBound]
+            + knownPrivatePaths.map { line.range(of: $0)?.lowerBound }
+        guard let pathStart = pathStarts.compactMap(\.self).min() else {
+            return line
         }
 
-        let patterns = [
-            #"file:/+(?:Users|Volumes|private|var|tmp)/[^\s"',;)]+"#,
-            #"/(?:Users|Volumes|private|var|tmp)/[^\s"',;)]+"#,
-            #"~(?:/[^\s"',;)]+)+"#
-        ]
-        for pattern in patterns {
-            guard let expression = try? NSRegularExpression(pattern: pattern) else {
-                continue
-            }
-            let range = NSRange(redactedText.startIndex..., in: redactedText)
-            redactedText = expression.stringByReplacingMatches(
-                in: redactedText,
-                range: range,
-                withTemplate: "[redacted path]"
-            )
-        }
-
-        let trimmedText = redactedText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmedText.hasPrefix("/") || trimmedText.hasPrefix("file:/") {
-            return "[redacted path]"
-        }
-
-        return redactedText
+        return "\(line[..<pathStart])[redacted path]"
     }
 
     private static func copyArchiveAtomically(

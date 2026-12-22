@@ -421,6 +421,52 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
         XCTAssertFalse(auditSummary.contains(temporaryDirectory.path))
     }
 
+    func testSupportBundleRedactsWholePathsWithSpaces() throws {
+        let install = try makeInstall()
+        let entry = AuditLogEntry(
+            timestamp: Date(timeIntervalSince1970: 1_750_000_000),
+            action: .modsAdded,
+            summary: "Added mods from /Users/sam/Example Family (old), First Copy",
+            modsDirectoryPath: install.modDirectoryURL.path,
+            selectedModSetID: ModSetStore.defaultSetID,
+            selectedModSetName: ModSetStore.defaultSetName,
+            appliedModSetID: ModSetStore.defaultSetID,
+            subjects: [],
+            details: [
+                "source_paths": """
+                /Users/sam/Example Family/First Mod.zip
+                /Users/sam/Example Family/Second Mod.zip
+                """,
+                "backup": "Copied to \(install.modDirectoryURL.path) Second Copy",
+                "report": "Not added:\r\n/opt/Example Family/First Mod.zip\r\nTry again."
+            ]
+        )
+        let bundleDirectory = temporaryDirectory.appendingPathComponent("Bundle", isDirectory: true)
+
+        try CrashDiagnosticsExporter.writeSupportBundle(
+            to: bundleDirectory,
+            payloadURLs: [],
+            context: CrashDiagnosticsExportContext(
+                appVersion: "1.2.3",
+                buildVersion: "4",
+                state: makeDiagnosticsState(install: install, mods: [], auditEntries: [entry])
+            ),
+            generatedAt: Date(timeIntervalSince1970: 1_750_000_000),
+            fileManager: .default
+        )
+
+        let auditSummary = try String(
+            contentsOf: bundleDirectory.appendingPathComponent("Audit Summary.json"),
+            encoding: .utf8
+        )
+        for privateText in ["sam", "Family", "First", "Second"] {
+            XCTAssertFalse(auditSummary.contains(privateText), privateText)
+        }
+        XCTAssertTrue(auditSummary.contains("\"Added mods from [redacted path]\""))
+        XCTAssertTrue(auditSummary.contains("\"Copied to [redacted path]\""))
+        XCTAssertTrue(auditSummary.contains(#""Not added:\n[redacted path]\nTry again.""#))
+    }
+
     func testSupportBundleRedactsEveryStringInMetricKitPayloads() throws {
         let payloadURL = temporaryDirectory.appendingPathComponent("Payload.json")
         let bundleDirectory = temporaryDirectory.appendingPathComponent("Bundle", isDirectory: true)
