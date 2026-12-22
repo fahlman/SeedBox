@@ -62,6 +62,7 @@ enum ModManagerSheet: Identifiable {
 enum ModManagerAlert: Identifiable {
     case deleteMod(ModInfo)
     case deleteModSet(ModSet)
+    case switchModSet(ModSet)
     case dependency(DependencyConfirmation)
     case lastSessionNotice(LastSessionNotice)
     case modUpdateNetworkAccess
@@ -73,6 +74,8 @@ enum ModManagerAlert: Identifiable {
             return "delete-mod-\(mod.id)"
         case .deleteModSet(let set):
             return "delete-mod-set-\(set.id)"
+        case .switchModSet(let set):
+            return "switch-mod-set-\(set.id)"
         case .dependency(let confirmation):
             return "dependency-\(confirmation.id)"
         case .lastSessionNotice(let notice):
@@ -90,6 +93,8 @@ enum ModManagerAlert: Identifiable {
             return AppStrings.Alerts.deleteModTitle
         case .deleteModSet:
             return AppStrings.Alerts.deleteModSetTitle
+        case .switchModSet(let set):
+            return AppStrings.Alerts.switchModSetTitle(set.name)
         case .dependency(let confirmation):
             return confirmation.title
         case .lastSessionNotice:

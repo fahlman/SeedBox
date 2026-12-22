@@ -70,6 +70,9 @@ extension ModManagerView {
             settingsNavigation.requestedSection = section
             openSettings()
         }
+        // A route closes the open sheet, but a problem search keeps its own
+        // until the search ends.
+        syncBisectionSheet()
         return result
     }
 
@@ -397,9 +400,10 @@ extension ModManagerView {
 
     /// Opens what Shortcuts, Spotlight, or the menu bar asked for. A request
     /// that launched the app waits for the first load, because until then every
-    /// Mod Set and mod looks missing.
+    /// Mod Set and mod looks missing. A request also waits for an alert that is
+    /// already open, so it can't replace a question the user hasn't answered.
     func syncAppShortcutRequest() {
-        guard viewModel.hasLoadedLibrary else {
+        guard viewModel.hasLoadedLibrary, presentation.alert == nil else {
             return
         }
         if let request = SeedBoxShortcutRouter.shared.consumePendingRequest() {

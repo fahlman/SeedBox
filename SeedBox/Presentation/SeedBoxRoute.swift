@@ -69,8 +69,11 @@ struct SeedBoxRouteDispatcher {
             presentation.dismissSheet()
             return .handled
         case .modSet(let id):
-            guard state.modSets.contains(where: { $0.id == id }) else {
+            guard let set = state.modSets.first(where: { $0.id == id }) else {
                 return .unavailable
+            }
+            guard state.isUsingModSet(id: id) else {
+                return askToSwitch(to: set, presentation: &presentation)
             }
             selectedLibraryItemID = ModLibrarySelection.modSetID(id)
             selectedModIDs = []
@@ -96,6 +99,30 @@ struct SeedBoxRouteDispatcher {
             presentation.dismissSheet()
             return .handled
         }
+    }
+
+    /// Asks before switching to a set that was opened from outside the window,
+    /// because switching turns mods on and off. Until the user agrees, the
+    /// window keeps showing what it shows now, so it never names one set while
+    /// changes go to another.
+    private func askToSwitch(
+        to set: ModSet,
+        presentation: inout ModManagerViewPresentation
+    ) -> SeedBoxRouteDispatchResult {
+        // Switching during a problem search would spoil the search.
+        guard state.readiness.canManageMods, state.bisectionSession == nil else {
+            return .unavailable
+        }
+
+        let dependencyWarning = ModDependencyConfirmationFactory.applying(
+            set: set,
+            in: state.modSets,
+            dependencyGraph: ModDependencyGraph(mods: state.mods)
+        )
+        presentation.dismissSheet()
+        // The dependency warning already asks whether to apply the set.
+        presentation.alert = dependencyWarning.map(ModManagerAlert.dependency) ?? .switchModSet(set)
+        return .handled
     }
 }
 

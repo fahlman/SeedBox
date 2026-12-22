@@ -122,7 +122,26 @@ final class SeedBoxRouteTests: XCTestCase {
         XCTAssertEqual(selectedModIDs, ["selected-mod"])
     }
 
-    func testDispatchesModSetRoute() {
+    func testModSetRouteOpensTheSetInUse() {
+        var presentation = ModManagerViewPresentation(sheet: .activity)
+        var selectedLibraryItemID = ModLibrarySelection.smartID(.allMods)
+        var selectedModIDs: Set<String> = ["selected-mod"]
+
+        let result = makeDispatcher(modSetInUse: "favorites").dispatch(
+            .modSet(id: "favorites"),
+            presentation: &presentation,
+            selectedLibraryItemID: &selectedLibraryItemID,
+            selectedModIDs: &selectedModIDs
+        )
+
+        XCTAssertEqual(result, .handled)
+        XCTAssertNil(presentation.sheet)
+        XCTAssertNil(presentation.alert)
+        XCTAssertEqual(selectedLibraryItemID, ModLibrarySelection.modSetID("favorites"))
+        XCTAssertTrue(selectedModIDs.isEmpty)
+    }
+
+    func testModSetRouteAsksBeforeSwitchingToAnotherSet() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
         var selectedLibraryItemID = ModLibrarySelection.initialID
         var selectedModIDs: Set<String> = ["selected-mod"]
@@ -136,8 +155,89 @@ final class SeedBoxRouteTests: XCTestCase {
 
         XCTAssertEqual(result, .handled)
         XCTAssertNil(presentation.sheet)
-        XCTAssertEqual(selectedLibraryItemID, ModLibrarySelection.modSetID("favorites"))
-        XCTAssertTrue(selectedModIDs.isEmpty)
+        guard case .switchModSet(let set) = presentation.alert else {
+            return XCTFail("Expected a question before switching")
+        }
+        XCTAssertEqual(set.id, "favorites")
+        // The window still shows the set in use.
+        XCTAssertEqual(selectedLibraryItemID, ModLibrarySelection.initialID)
+        XCTAssertEqual(selectedModIDs, ["selected-mod"])
+    }
+
+    func testModSetRouteAsksBeforeApplyingASelectedSetThatIsNotApplied() {
+        var state = makeState(modSetInUse: "favorites")
+        state.appliedModSetID = nil
+        var presentation = ModManagerViewPresentation()
+        var selectedLibraryItemID = ModLibrarySelection.modSetID("favorites")
+        var selectedModIDs: Set<String> = []
+
+        SeedBoxRouteDispatcher(state: state).dispatch(
+            .modSet(id: "favorites"),
+            presentation: &presentation,
+            selectedLibraryItemID: &selectedLibraryItemID,
+            selectedModIDs: &selectedModIDs
+        )
+
+        XCTAssertEqual(presentation.alert?.id, "switch-mod-set-favorites")
+    }
+
+    func testModSetRouteWarnsAboutMissingRequirementsInTheSameQuestion() {
+        var state = makeState()
+        state.mods.append(
+            ModInfo(
+                id: "needy-mod",
+                folderName: "NeedyMod",
+                url: URL(fileURLWithPath: "/tmp/SeedBoxTests/Mods/NeedyMod"),
+                isEnabled: true,
+                manifest: ModManifest(
+                    name: "Needy Mod",
+                    uniqueID: "Tests.NeedyMod",
+                    dependencies: [
+                        ModManifest.Dependency(uniqueID: "Tests.MissingMod", isRequired: true)
+                    ]
+                )
+            )
+        )
+        var presentation = ModManagerViewPresentation()
+        var selectedLibraryItemID = ModLibrarySelection.initialID
+        var selectedModIDs: Set<String> = []
+
+        SeedBoxRouteDispatcher(state: state).dispatch(
+            .modSet(id: "favorites"),
+            presentation: &presentation,
+            selectedLibraryItemID: &selectedLibraryItemID,
+            selectedModIDs: &selectedModIDs
+        )
+
+        guard case .dependency(let confirmation) = presentation.alert,
+              case .selectModSet(let setID) = confirmation.action
+        else {
+            return XCTFail("Expected the missing-requirements question")
+        }
+        XCTAssertEqual(setID, "favorites")
+        XCTAssertEqual(selectedLibraryItemID, ModLibrarySelection.initialID)
+    }
+
+    func testModSetRouteDoesNotSwitchDuringAProblemSearch() throws {
+        var state = makeState()
+        state.bisectionSession = try XCTUnwrap(
+            ModBisection.start(enabledTokens: ["hiddenmod", "visiblemod"], disabledTokens: [])
+        )
+        var presentation = ModManagerViewPresentation(sheet: .bisection)
+        var selectedLibraryItemID = ModLibrarySelection.initialID
+        var selectedModIDs: Set<String> = []
+
+        let result = SeedBoxRouteDispatcher(state: state).dispatch(
+            .modSet(id: "favorites"),
+            presentation: &presentation,
+            selectedLibraryItemID: &selectedLibraryItemID,
+            selectedModIDs: &selectedModIDs
+        )
+
+        XCTAssertEqual(result, .unavailable)
+        XCTAssertNil(presentation.alert)
+        XCTAssertEqual(presentation.sheet?.id, ModManagerSheet.bisection.id)
+        XCTAssertEqual(selectedLibraryItemID, ModLibrarySelection.initialID)
     }
 
     func testMissingModSetRouteIsUnavailable() {
@@ -240,11 +340,13 @@ final class SeedBoxRouteTests: XCTestCase {
         XCTAssertTrue(selectedModIDs.isEmpty, file: file, line: line)
     }
 
-    private func makeDispatcher() -> SeedBoxRouteDispatcher {
-        SeedBoxRouteDispatcher(state: makeState())
+    private func makeDispatcher(
+        modSetInUse: String = ModSetStore.defaultSetID
+    ) -> SeedBoxRouteDispatcher {
+        SeedBoxRouteDispatcher(state: makeState(modSetInUse: modSetInUse))
     }
 
-    private func makeState() -> ModManagerState {
+    private func makeState(modSetInUse: String = ModSetStore.defaultSetID) -> ModManagerState {
         let defaultSet = ModSet(
             id: ModSetStore.defaultSetID,
             name: ModSetStore.defaultSetName,
@@ -280,8 +382,8 @@ final class SeedBoxRouteTests: XCTestCase {
                     searchText: "Visible"
                 )
             ],
-            selectedModSetID: ModSetStore.defaultSetID,
-            appliedModSetID: ModSetStore.defaultSetID,
+            selectedModSetID: modSetInUse,
+            appliedModSetID: modSetInUse,
             activityStatus: nil,
             auditTrail: AuditTrailState(
                 logPath: "/tmp/SeedBoxTests/Audit Log.json",

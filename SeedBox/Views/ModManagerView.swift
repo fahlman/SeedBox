@@ -161,6 +161,9 @@ struct ModManagerView: View {
             .onChange(of: presentationState.state.pendingLastSessionNotice?.id) {
                 syncLastSessionNotice()
             }
+            .onChange(of: presentation.alert?.id) {
+                syncAppShortcutRequest()
+            }
     }
 
     /// Keeps the window up to date with the library, from the moment it opens.
