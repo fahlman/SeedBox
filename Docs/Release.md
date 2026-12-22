@@ -58,9 +58,8 @@ across all distribution channels.
   two different release artifacts.
 
 Before archiving for release, the person making the release updates
-`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `SeedBox.xcodeproj` for all
-Seed Box app configurations, including both configurations of the
-`Seed Box Direct` target. Leave out `Debug Tests`, which only hosts the tests.
+`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `Version.xcconfig`, which
+every channel uses. `Debug Tests`, which only hosts the tests, keeps its own.
 The version bump should be its own commit or an
 obvious part of the release-preparation commit. Sparkle compares
 `CURRENT_PROJECT_VERSION` (`CFBundleVersion`) to decide whether a GitHub
