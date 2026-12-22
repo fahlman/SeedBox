@@ -32,10 +32,11 @@ Read the shared `AGENTS.md` first, then `README.md` and `CONTRIBUTING.md`.
   `TestHost.entitlements` leaves out the network and files the user picks, and
   the host's `Info.plist` is generated, so it never competes with the real app
   for `.seedboxset` files.
-- When Xcode builds for testing, it adds read-only access to the whole disk and
-  a connection to its test services. So the sandbox stops the host from writing
-  outside its container, but not from reading. Only the code keeps tests from
-  reading the user's files, through the arguments described below.
+- When Xcode builds for testing, it can add read-only access to the whole disk
+  and a connection to its test services. The sandbox then still stops the host
+  from writing outside its container, but not from reading. macOS's own privacy
+  protection still applies. Beyond that, only the code keeps tests from reading
+  the user's files, through the arguments described below.
 - Apart from the compilation condition, bundle identifier, version, display
   name, entitlements, outgoing network setting and `Info.plist`, `Debug Tests`
   has the same settings as `Debug`. Change both together.
@@ -50,14 +51,19 @@ Read the shared `AGENTS.md` first, then `README.md` and `CONTRIBUTING.md`.
   `xcodebuild test-without-building` on that same build. Stop unless its bundle
   identifier is `com.fahlsing.SeedBox.TestHost`, its `Info.plist` has no
   `CFBundleDocumentTypes` or `UTExportedTypeDeclarations`, and `codesign -d
-  --entitlements - --xml` shows only these `com.apple.security` entitlements:
-  - `app-sandbox`, and `files.bookmarks.app-scope`, which lets tests save
-    bookmarks to their own folders;
-  - `get-task-allow`, which every development build has;
-  - `temporary-exception.files.absolute-path.read-only` for `/`, with which
-    Xcode's test runner reads its configuration and frameworks;
-  - `temporary-exception.mach-lookup.global-name` for `com.apple.testmanagerd`,
-    `com.apple.dt.testmanagerd.runner` and `com.apple.coresymbolicationd`.
+  --entitlements - --xml` shows these `com.apple.security` entitlements and no
+  others.
+  - Required, each `true`:
+    - `app-sandbox`, without which nothing confines the tests;
+    - `files.bookmarks.app-scope`, which lets tests save bookmarks to their own
+      folders;
+    - `get-task-allow`, with which Xcode's test runner can attach. A build
+      setting adds it, so check that it's there.
+  - Allowed when Xcode adds them for a test build, with only these values:
+    - `temporary-exception.files.absolute-path.read-only`: `/`, with which
+      Xcode's test runner reads its configuration and frameworks;
+    - `temporary-exception.mach-lookup.global-name`: `com.apple.testmanagerd`,
+      `com.apple.dt.testmanagerd.runner` and `com.apple.coresymbolicationd`.
 
 ## Choosing checks
 
