@@ -104,7 +104,7 @@ struct ModManagerView: View {
                 switch result {
                 case .success(let url):
                     Task {
-                        await viewModel.importModSet(fromFileAt: url)
+                        await viewModel.reviewModSetImport(fromFileAt: url)
                     }
                 case .failure(let error):
                     viewModel.recordModSetImportSelectionError(error)
@@ -163,10 +163,14 @@ struct ModManagerView: View {
             .onChange(of: presentationState.state.pendingActionNotice?.id) {
                 syncActionNotice()
             }
+            .onChange(of: presentationState.state.pendingModSetImports) {
+                syncModSetImport()
+            }
             .onChange(of: appearsActive) {
                 syncActionNotice()
             }
             .onChange(of: presentation.alert?.id) {
+                syncModSetImport()
                 syncActionNotice()
                 syncLastSessionNotice()
                 syncAppShortcutRequest()
@@ -188,6 +192,7 @@ struct ModManagerView: View {
                 undoManager?.removeAllActions(withTarget: viewModel)
             }
             .onChange(of: presentationState.state.hasLoadedMods) {
+                syncModSetImport()
                 syncLaunchModUpdateCheck(presentationState)
             }
             .onAppear {
@@ -196,6 +201,7 @@ struct ModManagerView: View {
                 syncBisectionSheet()
                 syncLastSessionNotice()
                 syncActionNotice()
+                syncModSetImport()
                 syncLaunchModUpdateCheck(presentationState)
                 syncAppShortcutRequest()
             }

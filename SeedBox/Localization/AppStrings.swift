@@ -283,6 +283,26 @@ enum AppStrings {
             String(localized: "Delete \(modName)? A restorable copy will be archived for \(retentionDays) days.")
         }
 
+        static let importAction = String(localized: "Import")
+        static let importTurnsOnEveryMod = String(localized: "It turns on every mod.")
+        static let importChangesNoModsYet = String(localized: "Importing it doesn't turn any mods on or off yet.")
+
+        static func importModSetTitle(_ setName: String) -> String {
+            String(localized: "Import Mod Set “\(setName)”?")
+        }
+
+        static func importTurnsOffMods(count: Int) -> String {
+            String(localized: "It turns off \(count) mods and turns on the others.")
+        }
+
+        static func importMissingMods(count: Int) -> String {
+            String(localized: "\(count) of the mods it turns off aren't installed.")
+        }
+
+        static func importIsRenamed(to newName: String) -> String {
+            String(localized: "You already have a Mod Set with this name, so this one will be called “\(newName)”.")
+        }
+
         static func switchModSetTitle(_ setName: String) -> String {
             String(localized: "Switch to \(setName)?")
         }

@@ -377,6 +377,17 @@ class SeedBoxTestCase: XCTestCase {
         return viewModel
     }
 
+    /// Opens a `.seedboxset` file and agrees to import it, as the window does.
+    @MainActor
+    func reviewAndImportModSet(
+        from url: URL,
+        with viewModel: ModManagerViewModel
+    ) async throws {
+        await viewModel.reviewModSetImport(fromFileAt: url)
+        let pending = try XCTUnwrap(viewModel.state.pendingModSetImports.last)
+        await viewModel.finishModSetImport(pending, adding: true)
+    }
+
     /// Writes a mod's manifest, making the mod's folder first if it isn't there.
     func writeManifest(
         name: String,

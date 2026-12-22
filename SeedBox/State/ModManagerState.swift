@@ -18,6 +18,12 @@ struct ActionNotice: Identifiable, Equatable, Sendable {
     var detail: String?
 }
 
+/// A validated Mod Set file that the person hasn't agreed to import yet.
+struct PendingModSetImport: Identifiable, Equatable, Sendable {
+    var id = UUID()
+    var document: SeedBoxSetDocument
+}
+
 struct DataStoreIssue: Identifiable, Equatable, Sendable {
     var id: String
     var title: String
@@ -52,6 +58,8 @@ struct ModManagerState: Equatable, Sendable {
     /// What to tell the person about their last action. The first active window
     /// to show it clears it.
     var pendingActionNotice: ActionNotice?
+    /// Files opened together wait here, first come, first shown.
+    var pendingModSetImports: [PendingModSetImport] = []
     var bisectionSession: ModBisectionSession?
     var hasSMAPILogFolderAccess: Bool
     var lastSessionReport: SMAPILogReport?

@@ -28,13 +28,8 @@ enum ModSetTransfer {
         try SeedBoxSetCodec.encode(exportDocument(for: set, mods: mods, in: allSets))
     }
 
-    /// Reads and validates a `.seedboxset` file, returning a Mod Set ready to
-    /// add alongside `existingSets` (fresh id, non-colliding name). The set is
-    /// not saved or applied here.
-    static func importModSet(
-        fromFileAt url: URL,
-        existingSets: [ModSet]
-    ) throws -> ModSet {
+    /// Reads and validates a `.seedboxset` file.
+    static func readDocument(fromFileAt url: URL) throws -> SeedBoxSetDocument {
         let data: Data
         do {
             data = try BoundedFileReader.readRegularFile(
@@ -47,7 +42,6 @@ enum ModSetTransfer {
             throw SeedBoxSetError.malformedData
         }
 
-        let document = try SeedBoxSetCodec.decode(data)
-        return SeedBoxSetCodec.importedModSet(from: document, existingSets: existingSets)
+        return try SeedBoxSetCodec.decode(data)
     }
 }

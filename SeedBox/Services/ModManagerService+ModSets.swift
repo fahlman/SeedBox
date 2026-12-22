@@ -270,18 +270,38 @@ extension ModManagerService {
         return refreshedState
     }
 
-    /// Imports a Mod Set from a `.seedboxset` file, adding it under a fresh id
-    /// and non-colliding name. The imported set is selected but not applied, so
-    /// nothing changes in the Mods folder until the user chooses to apply it.
-    func importModSet(fromFileAt url: URL, in state: ModManagerState) -> ModManagerState {
+    /// Checks a `.seedboxset` file and, if it is valid, asks whether to import
+    /// it. Nothing is added yet.
+    func reviewModSetImport(fromFileAt url: URL, in state: ModManagerState) -> ModManagerState {
         var nextState = state
         guard guardCanManageMods(in: &nextState) else {
             return nextState
         }
 
         do {
-            let importedSet = try ModSetTransfer.importModSet(
-                fromFileAt: url,
+            let document = try ModSetTransfer.readDocument(fromFileAt: url)
+            nextState.pendingModSetImports.append(PendingModSetImport(document: document))
+        } catch {
+            recordFailure(
+                AppStrings.Status.couldNotImportModSet(error.localizedDescription),
+                in: &nextState
+            )
+        }
+        return nextState
+    }
+
+    /// Adds a reviewed Mod Set under a fresh id and non-colliding name. The
+    /// imported set is selected but not applied, so nothing changes in the Mods
+    /// folder until the user chooses to apply it.
+    func importModSet(from document: SeedBoxSetDocument, in state: ModManagerState) -> ModManagerState {
+        var nextState = state
+        guard guardCanManageMods(in: &nextState) else {
+            return nextState
+        }
+
+        do {
+            let importedSet = SeedBoxSetCodec.importedModSet(
+                from: document,
                 existingSets: nextState.modSets
             )
             try ModSetStore.saveSet(importedSet, install: install(for: nextState))

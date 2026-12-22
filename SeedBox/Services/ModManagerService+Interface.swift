@@ -431,8 +431,24 @@ extension ModManagerService {
         )
     }
 
-    func importModSet(fromFileAt url: URL) -> ModManagerState {
-        commit(importModSet(fromFileAt: url, in: state))
+    func reviewModSetImport(fromFileAt url: URL) -> ModManagerState {
+        commit(reviewModSetImport(fromFileAt: url, in: state))
+    }
+
+    /// Ends the review of a Mod Set file, adding the set if the person agreed.
+    func finishModSetImport(
+        id: PendingModSetImport.ID,
+        adding shouldAdd: Bool
+    ) -> ModManagerState {
+        guard let pending = state.pendingModSetImports.first(where: { $0.id == id }) else {
+            return state
+        }
+
+        var nextState = state
+        nextState.pendingModSetImports.removeAll { $0.id == id }
+        return commit(
+            shouldAdd ? importModSet(from: pending.document, in: nextState) : nextState
+        )
     }
 
     func moveSourceFilesToTrash(

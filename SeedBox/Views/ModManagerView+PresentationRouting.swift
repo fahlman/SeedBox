@@ -232,6 +232,20 @@ extension ModManagerView {
             Button(AppStrings.Common.cancel, role: .cancel) {
                 presentation.dismissAlert()
             }
+        case .importModSet(let pending):
+            Button(AppStrings.Alerts.importAction) {
+                presentation.dismissAlert()
+                Task {
+                    await viewModel.finishModSetImport(pending, adding: true)
+                }
+            }
+
+            Button(AppStrings.Common.cancel, role: .cancel) {
+                presentation.dismissAlert()
+                Task {
+                    await viewModel.finishModSetImport(pending, adding: false)
+                }
+            }
         case .dependency(let confirmation):
             Button(AppStrings.Common.cancel, role: .cancel) {
                 presentation.dismissAlert()
@@ -287,6 +301,11 @@ extension ModManagerView {
             ))
         case .switchModSet:
             Text(AppStrings.Alerts.switchModSetMessage)
+        case .importModSet(let pending):
+            Text(
+                ModSetImportSummary(document: pending.document, state: presentationState.state)
+                    .message
+            )
         case .dependency(let confirmation):
             Text(confirmation.message)
         case .lastSessionNotice(let notice):

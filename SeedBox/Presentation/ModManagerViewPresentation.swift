@@ -5,6 +5,7 @@ struct ModManagerViewPresentation {
     var alert: ModManagerAlert?
     var actionNotices = NoticeTurn<ActionNotice>()
     var lastSessionNotices = NoticeTurn<LastSessionNotice>()
+    var shownModSetImportIDs: Set<PendingModSetImport.ID> = []
     var isAddingMods = false
     var isChoosingModsFolder = false
     var isImportingModSet = false
@@ -83,6 +84,7 @@ enum ModManagerAlert: Identifiable {
     case deleteMod(ModInfo)
     case deleteModSet(ModSet)
     case switchModSet(ModSet)
+    case importModSet(PendingModSetImport)
     case dependency(DependencyConfirmation)
     case lastSessionNotice(LastSessionNotice)
     case actionNotice(ActionNotice)
@@ -95,6 +97,8 @@ enum ModManagerAlert: Identifiable {
             return "delete-mod-set-\(set.id)"
         case .switchModSet(let set):
             return "switch-mod-set-\(set.id)"
+        case .importModSet(let pending):
+            return "import-mod-set-\(pending.id)"
         case .dependency(let confirmation):
             return "dependency-\(confirmation.id)"
         case .lastSessionNotice(let notice):
@@ -112,6 +116,8 @@ enum ModManagerAlert: Identifiable {
             return AppStrings.Alerts.deleteModSetTitle
         case .switchModSet(let set):
             return AppStrings.Alerts.switchModSetTitle(set.name)
+        case .importModSet(let pending):
+            return AppStrings.Alerts.importModSetTitle(pending.document.modSet.name)
         case .dependency(let confirmation):
             return confirmation.title
         case .lastSessionNotice:

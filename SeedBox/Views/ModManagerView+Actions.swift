@@ -562,6 +562,21 @@ extension ModManagerView {
         }
     }
 
+    /// Asks about an opened Mod Set file. It waits for an alert that is already
+    /// open, and for the mods, because the question says which are missing.
+    func syncModSetImport() {
+        guard presentation.alert == nil,
+              viewModel.state.hasLoadedMods,
+              let pending = viewModel.state.pendingModSetImports
+                .first(where: { !presentation.shownModSetImportIDs.contains($0.id) })
+        else {
+            return
+        }
+
+        presentation.shownModSetImportIDs.insert(pending.id)
+        presentation.alert = .importModSet(pending)
+    }
+
     func syncSourceCleanupOffer() {
         presentation.resetSourceCleanupChoice()
         if let offer = presentationState.pendingSourceCleanupOffer {

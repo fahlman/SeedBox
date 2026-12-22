@@ -31,7 +31,10 @@ final class ModSetTransferTests: SeedBoxTestCase {
 
         // Importing alongside an existing same-named set avoids the collision.
         let existing = [ModSet(id: "other", name: "Favorites", disabledFolderNames: [])]
-        let imported = try ModSetTransfer.importModSet(fromFileAt: url, existingSets: existing)
+        let imported = try SeedBoxSetCodec.importedModSet(
+            from: ModSetTransfer.readDocument(fromFileAt: url),
+            existingSets: existing
+        )
 
         XCTAssertEqual(imported.name, "Favorites 2")
         XCTAssertEqual(imported.disabledFolderNames, ["ContentPatcher"])
@@ -56,7 +59,7 @@ final class ModSetTransferTests: SeedBoxTestCase {
 
     func testImportFromMissingFileThrowsMalformed() throws {
         let url = temporaryDirectory.appendingPathComponent("does-not-exist.seedboxset")
-        XCTAssertThrowsError(try ModSetTransfer.importModSet(fromFileAt: url, existingSets: [])) { error in
+        XCTAssertThrowsError(try ModSetTransfer.readDocument(fromFileAt: url)) { error in
             XCTAssertEqual(error as? SeedBoxSetError, .malformedData)
         }
     }
@@ -76,10 +79,7 @@ final class ModSetTransferTests: SeedBoxTestCase {
         )
 
         XCTAssertThrowsError(
-            try ModSetTransfer.importModSet(
-                fromFileAt: linkURL,
-                existingSets: []
-            )
+            try ModSetTransfer.readDocument(fromFileAt: linkURL)
         ) { error in
             XCTAssertEqual(error as? SeedBoxSetError, .malformedData)
         }
@@ -103,7 +103,7 @@ final class ModSetTransferTests: SeedBoxTestCase {
 
         // Importing adds a new, non-colliding set selected but not applied.
         let beforeIDs = Set(viewModel.state.modSets.map(\.id))
-        await viewModel.importModSet(fromFileAt: url)
+        try await reviewAndImportModSet(from: url, with: viewModel)
 
         let newSet = try XCTUnwrap(viewModel.state.modSets.first { !beforeIDs.contains($0.id) })
         XCTAssertEqual(newSet.name, "Travelers 2")
@@ -136,11 +136,140 @@ final class ModSetTransferTests: SeedBoxTestCase {
             selectedModSetID: ModSetStore.noneSetID,
             modsFolderMonitor: SpyModsFolderMonitor()
         )
-        await relaunchedViewModel.importModSet(fromFileAt: url)
+        try await reviewAndImportModSet(from: url, with: relaunchedViewModel)
 
         XCTAssertEqual(relaunchedViewModel.state.modSetSelection.selectedSet?.name, "Travelers 2")
         // The None set was applied, so the new mod is off as well.
         XCTAssertEqual(relaunchedViewModel.state.mods.map(\.isEnabled), [false, false])
+    }
+
+    /// A sandboxed app can't see the Mods folder until its first refresh.
+    @MainActor
+    func testReviewBeforeTheFirstRefreshFindsTheModsFolder() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        let viewModel = makeViewModel(
+            for: install,
+            defaults: defaults,
+            modsFolderMonitor: SpyModsFolderMonitor()
+        )
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        await viewModel.createModSet(named: "Travelers")
+        let exportable = try XCTUnwrap(viewModel.exportableSelectedModSet())
+        let url = temporaryDirectory.appendingPathComponent("Travelers.seedboxset")
+        try exportable.data.write(to: url)
+
+        func setGameFolderPermissions(_ permissions: Int) throws {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: permissions],
+                ofItemAtPath: install.modDirectoryURL.deletingLastPathComponent().path
+            )
+        }
+        try setGameFolderPermissions(0o000)
+        let relaunchedViewModel = makeViewModel(
+            for: install,
+            defaults: defaults,
+            modsFolderMonitor: SpyModsFolderMonitor()
+        )
+        try setGameFolderPermissions(0o755)
+        XCTAssertFalse(relaunchedViewModel.state.readiness.canManageMods)
+
+        await relaunchedViewModel.reviewModSetImport(fromFileAt: url)
+
+        XCTAssertEqual(
+            relaunchedViewModel.state.pendingModSetImports.map(\.document.modSet.name),
+            ["Travelers"]
+        )
+    }
+
+    @MainActor
+    func testOpenedFilesAreAddedOnlyAfterAYes() async throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Alpha", in: install)
+        let viewModel = await makeReadyViewModel(
+            for: install,
+            defaults: try makeIsolatedUserDefaults()
+        )
+        let setsBefore = viewModel.state.modSets
+        let selectedBefore = viewModel.state.selectedModSetID
+        for name in ["First", "Second"] {
+            let url = temporaryDirectory.appendingPathComponent("\(name).seedboxset")
+            try ModSetTransfer.exportData(
+                for: ModSet(id: name, name: name, disabledFolderNames: ["Alpha", "NotHere"]),
+                mods: viewModel.state.mods,
+                in: []
+            )
+            .write(to: url)
+            await viewModel.reviewModSetImport(fromFileAt: url)
+            // What was read is what gets added, whatever happens to the file.
+            try FileManager.default.removeItem(at: url)
+        }
+
+        let pending = viewModel.state.pendingModSetImports
+        XCTAssertEqual(pending.map(\.document.modSet.name), ["First", "Second"])
+        XCTAssertEqual(viewModel.state.modSets, setsBefore)
+        XCTAssertEqual(viewModel.state.selectedModSetID, selectedBefore)
+
+        await viewModel.finishModSetImport(pending[0], adding: false)
+        XCTAssertEqual(viewModel.state.modSets, setsBefore)
+        XCTAssertEqual(viewModel.state.pendingModSetImports, [pending[1]])
+
+        await viewModel.finishModSetImport(pending[1], adding: true)
+        XCTAssertTrue(viewModel.state.pendingModSetImports.isEmpty)
+        XCTAssertEqual(
+            Set(viewModel.state.modSets.map(\.name)),
+            Set(setsBefore.map(\.name) + ["Second"])
+        )
+
+        // A second answer to the same question does nothing.
+        let setsAfter = viewModel.state.modSets
+        await viewModel.finishModSetImport(pending[1], adding: true)
+        XCTAssertEqual(viewModel.state.modSets, setsAfter)
+    }
+
+    @MainActor
+    func testReviewSaysWhatAnImportWouldDo() async throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Alpha", in: install)
+        let viewModel = await makeReadyViewModel(
+            for: install,
+            defaults: try makeIsolatedUserDefaults()
+        )
+        await viewModel.createModSet(named: "Farm")
+        func summary(named name: String, turningOff folderNames: [String]) -> ModSetImportSummary {
+            ModSetImportSummary(
+                document: SeedBoxSetCodec.makeDocument(
+                    name: name,
+                    disabledFolderNames: folderNames,
+                    installedMods: []
+                ),
+                state: viewModel.state
+            )
+        }
+
+        let taken = summary(named: "Farm", turningOff: ["Alpha", "NotHere"])
+        XCTAssertEqual(taken.newName, "Farm 2")
+        XCTAssertEqual(taken.turnedOffModCount, 2)
+        XCTAssertEqual(taken.missingModCount, 1)
+        XCTAssertEqual(
+            taken.message,
+            [
+                AppStrings.Alerts.importTurnsOffMods(count: 2),
+                AppStrings.Alerts.importMissingMods(count: 1),
+                AppStrings.Alerts.importIsRenamed(to: "Farm 2"),
+                AppStrings.Alerts.importChangesNoModsYet
+            ].joined(separator: " ")
+        )
+
+        let everyMod = summary(named: " Beach ", turningOff: [])
+        XCTAssertNil(everyMod.newName)
+        XCTAssertEqual(
+            everyMod.message,
+            [
+                AppStrings.Alerts.importTurnsOnEveryMod,
+                AppStrings.Alerts.importChangesNoModsYet
+            ].joined(separator: " ")
+        )
     }
 
     @MainActor
@@ -157,7 +286,7 @@ final class ModSetTransferTests: SeedBoxTestCase {
             in: []
         )
         .write(to: url)
-        await viewModel.importModSet(fromFileAt: url)
+        try await reviewAndImportModSet(from: url, with: viewModel)
         let importedID = viewModel.state.selectedModSetID
         func importedChoices() -> [String]? {
             viewModel.state.modSets.first { $0.id == importedID }?.disabledFolderNames

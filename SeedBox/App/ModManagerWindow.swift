@@ -52,14 +52,14 @@ struct ModManagerWindow: View {
         }
     }
 
-    /// Imports a `.seedboxset` file the user double-clicked or opened with Seed
+    /// Asks about a `.seedboxset` file the user double-clicked or opened with Seed
     /// Box. The view model owns security-scoped access for every import route.
     private func openSeedBoxSetFile(_ url: URL) {
         guard url.pathExtension.lowercased() == SeedBoxSetDocument.fileExtension else {
             return
         }
         Task {
-            await viewModel.importModSet(fromFileAt: url)
+            await viewModel.reviewModSetImport(fromFileAt: url)
         }
     }
 

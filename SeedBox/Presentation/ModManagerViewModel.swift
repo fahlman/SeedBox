@@ -399,12 +399,16 @@ final class ModManagerViewModel {
         return result.value
     }
 
-    func importModSet(fromFileAt url: URL) async {
+    func reviewModSetImport(fromFileAt url: URL) async {
         let token = SecurityScopedAccessToken(url: url)
         defer {
             token.stop()
         }
-        commit(await service.importModSet(fromFileAt: url))
+        commit(await service.reviewModSetImport(fromFileAt: url))
+    }
+
+    func finishModSetImport(_ pending: PendingModSetImport, adding shouldAdd: Bool) async {
+        commit(await service.finishModSetImport(id: pending.id, adding: shouldAdd))
     }
 
     func recordModSetImportSelectionError(_ error: Error) {
