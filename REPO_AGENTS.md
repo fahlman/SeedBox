@@ -272,6 +272,13 @@ Development machines run the newest macOS on Apple silicon, so automated tests
 cover neither Sequoia nor Intel. Before each release, check the release build
 on macOS Sequoia 15.8.3, on an Intel Mac where possible.
 
+> **Exception to "before each release, check the release build on Sequoia":**
+> the GitHub release of Seed Box 1.0.0 may go out without that check, on Sequoia
+> or on an Intel Mac. Its release notes must say so. Ryan approved this on
+> 2026-12-21; his words are in the private record of the SeedBox project
+> coordinator, at 02:41:20 UTC on 2026-12-22. It skips no other check and
+> approves no release. It ends when 1.0.0 is published.
+
 The selected local tools are a dated snapshot. The other toolchain settings
 follow the shared latest-stable policy. Handle upgrades as separate tasks.
 
