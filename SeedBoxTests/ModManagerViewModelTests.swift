@@ -795,6 +795,59 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         XCTAssertEqual(auditEntry.details["kept_version"], "2.0.0")
     }
 
+    func testKeepingTheNewestCopyKeepsTheModOn() async throws {
+        let install = try makeInstall()
+        try makeInstalledMod(
+            name: "Alpha",
+            in: install,
+            enabled: false,
+            version: "2.0.0",
+            uniqueID: "Test.Alpha"
+        )
+        try makeInstalledMod(
+            name: "Alpha",
+            in: install,
+            folderName: "AlphaOld",
+            version: "1.0.0",
+            uniqueID: "Test.Alpha"
+        )
+        let viewModel = await makeReadyViewModel(
+            for: install,
+            defaults: try makeIsolatedUserDefaults()
+        )
+
+        let group = try XCTUnwrap(viewModel.state.duplicateGroups.first)
+        await viewModel.resolveDuplicateGroup(id: group.id)
+
+        XCTAssertEqual(viewModel.state.mods.map(\.folderName), ["Alpha"])
+        XCTAssertEqual(viewModel.state.mods.map(\.versionText), ["2.0.0"])
+        XCTAssertEqual(viewModel.state.mods.map(\.isEnabled), [true])
+    }
+
+    func testKeepingTheNewestCopyLeavesTheModOffWhenEveryCopyWasOff() async throws {
+        let install = try makeInstall()
+        for (folderName, version) in [("Alpha", "2.0.0"), ("AlphaOld", "1.0.0")] {
+            try makeInstalledMod(
+                name: "Alpha",
+                in: install,
+                folderName: folderName,
+                enabled: false,
+                version: version,
+                uniqueID: "Test.Alpha"
+            )
+        }
+        let viewModel = await makeReadyViewModel(
+            for: install,
+            defaults: try makeIsolatedUserDefaults()
+        )
+
+        let group = try XCTUnwrap(viewModel.state.duplicateGroups.first)
+        await viewModel.resolveDuplicateGroup(id: group.id)
+
+        XCTAssertEqual(viewModel.state.mods.map(\.versionText), ["2.0.0"])
+        XCTAssertEqual(viewModel.state.mods.map(\.isEnabled), [false])
+    }
+
     func testFailedModSetCreationRecordsErrorSeverityStatus() async throws {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()
