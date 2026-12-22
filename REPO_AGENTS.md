@@ -32,10 +32,11 @@ Read the shared `AGENTS.md` first, then `README.md` and `CONTRIBUTING.md`.
   `TestHost.entitlements` leaves out the network and files the user picks, and
   the host's `Info.plist` is generated, so it never competes with the real app
   for `.seedboxset` files.
-- When Xcode builds for testing, it adds read-only access to the whole disk and
-  a connection to its test services. So the sandbox stops the host from writing
-  outside its container, but not from reading. Only the code keeps tests from
-  reading the user's files, through the arguments described below.
+- When Xcode builds for testing, it can add read-only access to the whole disk
+  and a connection to its test services. The sandbox then still stops the host
+  from writing outside its container, but not from reading. macOS's own privacy
+  protection still applies. Beyond that, only the code keeps tests from reading
+  the user's files, through the arguments described below.
 - Apart from the compilation condition, bundle identifier, version, display
   name, entitlements, outgoing network setting and `Info.plist`, `Debug Tests`
   has the same settings as `Debug`. Change both together.
@@ -50,14 +51,19 @@ Read the shared `AGENTS.md` first, then `README.md` and `CONTRIBUTING.md`.
   `xcodebuild test-without-building` on that same build. Stop unless its bundle
   identifier is `com.fahlsing.SeedBox.TestHost`, its `Info.plist` has no
   `CFBundleDocumentTypes` or `UTExportedTypeDeclarations`, and `codesign -d
-  --entitlements - --xml` shows only these `com.apple.security` entitlements:
-  - `app-sandbox`, and `files.bookmarks.app-scope`, which lets tests save
-    bookmarks to their own folders;
-  - `get-task-allow`, which every development build has;
-  - `temporary-exception.files.absolute-path.read-only` for `/`, with which
-    Xcode's test runner reads its configuration and frameworks;
-  - `temporary-exception.mach-lookup.global-name` for `com.apple.testmanagerd`,
-    `com.apple.dt.testmanagerd.runner` and `com.apple.coresymbolicationd`.
+  --entitlements - --xml` shows these `com.apple.security` entitlements and no
+  others.
+  - Required, each `true`:
+    - `app-sandbox`, without which nothing confines the tests;
+    - `files.bookmarks.app-scope`, which lets tests save bookmarks to their own
+      folders;
+    - `get-task-allow`, with which Xcode's test runner can attach. A build
+      setting adds it, so check that it's there.
+  - Allowed when Xcode adds them for a test build, with only these values:
+    - `temporary-exception.files.absolute-path.read-only`: `/`, with which
+      Xcode's test runner reads its configuration and frameworks;
+    - `temporary-exception.mach-lookup.global-name`: `com.apple.testmanagerd`,
+      `com.apple.dt.testmanagerd.runner` and `com.apple.coresymbolicationd`.
 
 ## Choosing checks
 
@@ -185,6 +191,59 @@ that behavior.
   signing and entitlement boundaries, and verify the exported artifact using
   the release procedure. Release scripts can upload for notarization; invoking
   them is distinct from running ordinary tests.
+
+## Releases
+
+Every release is started by hand, and none is approved yet. The plan and what it
+waits for are in #113. Seed Box has one path that can publish it today and two
+that are planned:
+
+| Path | How it publishes | Switch |
+| --- | --- | --- |
+| GitHub download (`Seed Box Direct`) | Someone creates the GitHub release and attaches the ZIP and `appcast.xml`, as `Docs/Release.md` › Publishing a GitHub Release says. Earlier Direct builds use the latest stable release's feed for update checks. | None. Nothing is published unless someone does it. |
+| Mac App Store (`Seed Box`), planned | Someone will upload the archive from Xcode's Organizer and submit it for review. Once Apple approves it, App Store Connect releases it by hand, automatically or on a set date, as the version's release option says. The app record doesn't exist yet (#2, #10). | Not set up yet: the version's release option. |
+| Steam (`Seed Box Steam`), planned | No upload is set up yet (#92, #94). | Not set up yet. |
+
+- On 2026-12-21, GitHub listed no workflows, workflow runs or repository
+  webhooks for Seed Box, so no job there built or published it, and merging to
+  `main` or pushing a tag started nothing. Before relying on that during a
+  release hold, check again. These count every page of results:
+
+  ```sh
+  gh api repos/fahlman/SeedBox/actions/workflows --jq .total_count
+  gh api repos/fahlman/SeedBox/actions/runs --jq .total_count
+  gh api --paginate repos/fahlman/SeedBox/hooks --jq length
+  ```
+
+  Only three zeros mean that still holds. If a command fails or prints anything
+  else, look at every workflow, webhook and unfinished run, on every page,
+  before relying on a switch. A switch doesn't stop a run that is already past
+  it. The counts leave out GitHub Apps, which the repository's Settings page
+  lists.
+- Once the App Store record exists, also check the version's release option and
+  any submission waiting for review or release before relying on a hold. An
+  approved version can go on sale with no further step.
+- `Scripts/release-zip.zsh` publishes nothing. Without `--skip-notarization`, it
+  uploads the app to Apple's notary service.
+- An automatic release path needs Ryan's task and a switch that the job reads
+  before it publishes, as the shared
+  `guides/workflows/dependencies-and-releases.md` says. Add the path and its
+  switch to the table in the same change.
+- Tag each release `v<major>.<minor>.<patch>` on the released `main` commit. If
+  tagging a release candidate, use `v<major>.<minor>.<patch>-rc.<number>`. A
+  ruleset stops every pushed tag from being moved or deleted, so check the
+  commit before pushing one.
+
+A GitHub or Steam release also needs these from the release Mac's Keychain. #113
+says which exist, and lists Ryan's steps for this release. As the shared release
+rules say, creating, replacing or restoring any of them needs Ryan's explicit
+approval:
+
+| What | Name | If it goes missing |
+| --- | --- | --- |
+| Developer ID certificate | `Developer ID Application`, team `PUT2KYMV2W`. `security find-identity -v -p codesigning` lists it. | Make a new one in Xcode › Settings › Accounts › Manage Certificates. |
+| Notary profile | `seedbox-notary` | Run the `store-credentials` command in `Docs/Release.md` › Prerequisites with a new app-specific password. |
+| Sparkle signing key (GitHub only) | Sparkle account `seedbox` | Restore it from the backup in Ryan's password manager. Without a backup, the key must be replaced; see `Docs/Release.md` › Sparkle Signing Key. |
 
 ## Toolchain and platforms
 

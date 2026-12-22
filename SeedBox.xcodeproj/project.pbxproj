@@ -705,7 +705,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBox;
 				PRODUCT_NAME = "Seed Box Mod Manager";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -783,7 +783,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBox;
 				PRODUCT_NAME = "Seed Box Mod Manager";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -821,7 +821,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBox;
 				PRODUCT_NAME = "Seed Box Mod Manager";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -859,7 +859,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBox;
 				PRODUCT_NAME = "Seed Box Mod Manager";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -878,7 +878,7 @@
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = PUT2KYMV2W;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBoxTests;
 				PRODUCT_NAME = SeedBoxTests;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Seed Box Mod Manager.app/Contents/MacOS/SeedBox";
@@ -914,7 +914,7 @@
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = PUT2KYMV2W;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBoxTests;
 				PRODUCT_NAME = SeedBoxTests;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Seed Box Mod Manager.app/Contents/MacOS/SeedBox";
@@ -932,7 +932,7 @@
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = PUT2KYMV2W;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBoxTests;
 				PRODUCT_NAME = SeedBoxTests;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Seed Box Mod Manager.app/Contents/MacOS/SeedBox";
@@ -950,7 +950,7 @@
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = PUT2KYMV2W;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBoxTests;
 				PRODUCT_NAME = SeedBoxTests;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Seed Box Mod Manager.app/Contents/MacOS/SeedBox";
@@ -987,7 +987,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBox;
 				PRODUCT_NAME = "Seed Box Mod Manager";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1030,7 +1030,7 @@
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 0.1.0;
+				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBox;
 				PRODUCT_NAME = "Seed Box Mod Manager";
 				PROVISIONING_PROFILE_SPECIFIER = "";
