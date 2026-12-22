@@ -125,7 +125,7 @@ final class MenuBarStatusTests: SeedBoxTestCase {
             activityStatus: nil,
             auditTrail: AuditTrailState(
                 logPath: install.modSetDirectory.appendingPathComponent("Audit Log.json").path,
-                recentEntries: [],
+                entries: [],
                 lastErrorMessage: nil
             ),
             pendingSourceCleanupOffer: nil

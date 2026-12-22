@@ -13,7 +13,8 @@ struct HelpView: View {
             HelpTopic(
                 id: "adding-mods",
                 title: AppStrings.Help.addingModsTitle,
-                body: AppStrings.Help.addingModsBody,
+                body: AppStrings.Help.addingModsBody + "\n\n"
+                    + AppStrings.Help.recentMods(dayCount: ModFilterEngine.recentDayCount),
                 systemImage: "plus.app"
             ),
             HelpTopic(

@@ -7,10 +7,7 @@ struct ModManagerAuditRecorder: Sendable {
         state.auditTrail.logPath = logURL.path
 
         do {
-            state.auditTrail.recentEntries = try AuditLogStore.loadEntries(
-                from: logURL,
-                limit: AuditLogStore.recentEntryLimit
-            )
+            state.auditTrail.entries = try AuditLogStore.loadEntries(from: logURL)
             state.auditTrail.lastErrorMessage = nil
         } catch {
             state.auditTrail.lastErrorMessage = error.localizedDescription
@@ -36,7 +33,7 @@ struct ModManagerAuditRecorder: Sendable {
         )
 
         do {
-            state.auditTrail.recentEntries = try AuditLogStore.append(entry, to: logURL)
+            state.auditTrail.entries = try AuditLogStore.append(entry, to: logURL)
             state.auditTrail.lastErrorMessage = nil
             state.activityMessage = ""
         } catch {

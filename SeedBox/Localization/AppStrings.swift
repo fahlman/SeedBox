@@ -1085,6 +1085,10 @@ enum AppStrings {
         static let gettingStartedBody = String(localized: "Seed Box manages the mods in your Stardew Valley Mods folder. Choose the folder once and Seed Box keeps watch over it — even changes made outside the app are noticed.")
         static let addingModsTitle = String(localized: "Adding Mods")
         static let addingModsBody = String(localized: "Drag mod folders or downloaded ZIP archives into the window. Seed Box previews every install before touching anything, archives whatever it replaces, and keeps your settings when a mod is updated.")
+        static func recentMods(dayCount: Int) -> String {
+            String(localized: "Recently Added and Recently Updated show the mods you added or updated in the last \(dayCount) days.")
+        }
+
         static let modSetsTitle = String(localized: "Mod Sets")
         static let modSetsBody = String(localized: "A mod set remembers which mods are enabled. Switch sets to swap loadouts before launching the game; changes made while a custom set is active are saved back into it.")
         static let updatesTitle = String(localized: "Updates")

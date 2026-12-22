@@ -26,6 +26,12 @@ final class HelpViewTests: XCTestCase {
         XCTAssertTrue(topics.allSatisfy { !$0.systemImage.isEmpty })
     }
 
+    func testHelpSaysHowFarBackTheRecentListsGo() throws {
+        let topic = try XCTUnwrap(HelpView.topics.first { $0.id == "adding-mods" })
+
+        XCTAssertTrue(topic.body.contains("\(ModFilterEngine.recentDayCount)"))
+    }
+
     func testHelpUsesHTTPSIssueURL() throws {
         let url = HelpView.issuesURL
 

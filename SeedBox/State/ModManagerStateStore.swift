@@ -151,7 +151,7 @@ final class ModManagerStateStore: @unchecked Sendable {
             bisectionSession: preferences.bisectionSession,
             auditTrail: AuditTrailState(
                 logPath: install.auditLogURL.path,
-                recentEntries: [],
+                entries: [],
                 lastErrorMessage: nil
             ),
             dataStoreIssues: smartModSetLoad.issue.map { [$0] } ?? [],

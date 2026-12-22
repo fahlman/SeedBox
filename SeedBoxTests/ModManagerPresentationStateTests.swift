@@ -671,6 +671,68 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         XCTAssertEqual(eligible.map(\.name), ["Alpha", "Bravo"])
     }
 
+    func testRecentListsShowModsFromTheLast30Days() throws {
+        let install = try makeInstall()
+        for name in ["Added", "Added Too Long Ago", "Updated", "Updated Too Long Ago"] {
+            try makeInstalledMod(name: name, in: install)
+        }
+        let mods = try ModLibrary.scan(install: install)
+        let now = Date(timeIntervalSince1970: 1_000_000_000)
+        let limit = now.addingTimeInterval(-30 * 24 * 60 * 60)
+        let beforeLimit = limit.addingTimeInterval(-1)
+        var state = makeState(install: install, mods: mods)
+        state.auditTrail.entries = [
+            makeAuditEntry(.modsAdded, "Added Too Long Ago", at: beforeLimit, in: mods),
+            makeAuditEntry(.modsUpdated, "Updated Too Long Ago", at: beforeLimit, in: mods),
+            makeAuditEntry(.modsAdded, "Added", at: limit, in: mods),
+            makeAuditEntry(.modsUpdated, "Updated", at: limit, in: mods)
+        ]
+        // More newer entries than Activity shows.
+        state.auditTrail.entries += (0..<AuditLogStore.recentEntryLimit).map { _ in
+            makeAuditEntry(.modEnabled, "Added", at: now, in: mods)
+        }
+
+        XCTAssertEqual(modNames(in: .recentlyAdded, state: state, now: now), ["Added"])
+        XCTAssertEqual(modNames(in: .recentlyUpdated, state: state, now: now), ["Updated"])
+    }
+
+    func testRecentlyUpdatedUsesTheDateOfTheReplacedCopy() throws {
+        let install = try makeInstall()
+        for name in ["Updated", "Updated Too Long Ago"] {
+            try makeInstalledMod(name: name, in: install)
+        }
+        let mods = try ModLibrary.scan(install: install)
+        let now = Date(timeIntervalSince1970: 1_000_000_000)
+        let limit = now.addingTimeInterval(-30 * 24 * 60 * 60)
+        var state = makeState(install: install, mods: mods)
+        state.archivedMods = [
+            try makeArchivedMod("Updated", reason: .updated, date: limit, in: mods),
+            try makeArchivedMod(
+                "Updated Too Long Ago",
+                reason: .updated,
+                date: limit.addingTimeInterval(-1),
+                in: mods
+            )
+        ]
+
+        XCTAssertEqual(modNames(in: .recentlyUpdated, state: state, now: now), ["Updated"])
+    }
+
+    func testRecentlyDeletedShowsEveryDeletedModThatCanBeRestored() throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Example", in: install)
+        let mods = try ModLibrary.scan(install: install)
+        var state = makeState(install: install, mods: [])
+        state.archivedMods = [
+            try makeArchivedMod("Example", reason: .deleted, date: .distantPast, in: mods)
+        ]
+
+        XCTAssertEqual(
+            ModFilterEngine.recentlyDeletedArchivedMods(in: state).map(\.displayName),
+            ["Example"]
+        )
+    }
+
     func testAvailableBaseSetsExcludesSelfAndCycleCreatingChoices() throws {
         let install = try makeInstall()
         let mods = try ModLibrary.scan(install: install)
@@ -691,6 +753,59 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         // "child" (that would form a cycle), but "other" is fine.
         let eligible = presentationState.availableBaseSets(forEditing: "root")
         XCTAssertEqual(eligible.map(\.id), ["other"])
+    }
+
+    private func modNames(
+        in smartSet: SmartModSet,
+        state: ModManagerState,
+        now: Date
+    ) -> [String] {
+        let context = ModFilterContext(
+            state: state,
+            dependencyGraph: ModDependencyGraph(mods: state.mods),
+            now: now
+        )
+        return state.mods
+            .filter { ModFilterEngine.includes($0, in: smartSet, context: context) }
+            .map(\.displayName)
+    }
+
+    private func makeAuditEntry(
+        _ action: AuditLogAction,
+        _ modName: String,
+        at date: Date,
+        in mods: [ModInfo]
+    ) -> AuditLogEntry {
+        AuditLogEntry(
+            timestamp: date,
+            action: action,
+            summary: "",
+            modsDirectoryPath: "",
+            selectedModSetID: ModSetStore.defaultSetID,
+            selectedModSetName: nil,
+            appliedModSetID: nil,
+            subjects: mods
+                .filter { $0.displayName == modName }
+                .map { ModManagerAuditSubjects.mod($0) }
+        )
+    }
+
+    private func makeArchivedMod(
+        _ modName: String,
+        reason: ModArchiveReason,
+        date: Date,
+        in mods: [ModInfo]
+    ) throws -> ArchivedModInfo {
+        let mod = try XCTUnwrap(mods.first { $0.displayName == modName })
+        let containerURL = temporaryDirectory.appendingPathComponent(modName, isDirectory: true)
+        return ArchivedModInfo(
+            url: containerURL.appendingPathComponent(mod.folderName, isDirectory: true),
+            containerURL: containerURL,
+            folderName: mod.folderName,
+            reason: reason,
+            archivedDate: date,
+            manifest: mod.manifest
+        )
     }
 
     private func makeState(
@@ -728,7 +843,7 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
             activityStatus: nil,
             auditTrail: AuditTrailState(
                 logPath: install.modSetDirectory.appendingPathComponent("Audit Log.json").path,
-                recentEntries: [],
+                entries: [],
                 lastErrorMessage: nil
             ),
             pendingSourceCleanupOffer: nil

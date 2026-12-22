@@ -80,8 +80,14 @@ struct AuditLogEntry: Codable, Equatable, Identifiable, Sendable {
 
 struct AuditTrailState: Equatable, Sendable {
     var logPath: String
-    var recentEntries: [AuditLogEntry]
+    /// Every readable entry in the log, oldest first.
+    var entries: [AuditLogEntry]
     var lastErrorMessage: String?
+
+    /// The entries that Activity shows.
+    var recentEntries: [AuditLogEntry] {
+        Array(entries.suffix(AuditLogStore.recentEntryLimit))
+    }
 }
 
 enum AuditLogStore {
@@ -130,6 +136,7 @@ enum AuditLogStore {
         category: "Audit"
     )
 
+    /// Returns every readable entry, including the new one.
     @discardableResult
     static func append(
         _ entry: AuditLogEntry,
@@ -172,15 +179,11 @@ enum AuditLogStore {
         logger.info(
             "\(persistedEntry.action.rawValue, privacy: .public): \(consoleSummary(for: persistedEntry), privacy: .private)"
         )
-        return Array(storedLog.readableEntries.suffix(recentEntryLimit))
+        return storedLog.readableEntries
     }
 
-    static func loadEntries(
-        from logURL: URL,
-        limit: Int? = nil
-    ) throws -> [AuditLogEntry] {
-        let entries = try loadStoredLog(from: logURL).readableEntries
-        return limit.map { Array(entries.suffix($0)) } ?? entries
+    static func loadEntries(from logURL: URL) throws -> [AuditLogEntry] {
+        try loadStoredLog(from: logURL).readableEntries
     }
 
     private static func loadStoredLog(from logURL: URL) throws -> StoredAuditLog {

@@ -25082,6 +25082,71 @@
         }
       }
     },
+    "Recently Added and Recently Updated show the mods you added or updated in the last %lld days." : {
+      "comment" : "Help text. Recently Added and Recently Updated are lists in the sidebar; use their translations. %lld is always 30; keep it intact.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "„Zuletzt hinzugefügt“ und „Zuletzt aktualisiert“ zeigen die Mods, die du in den letzten %1$lld Tagen hinzugefügt oder aktualisiert hast."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Recently Added and Recently Updated show the mods you added or updated in the last %lld days."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "«Añadidos recientemente» y «Actualizados recientemente» muestran los mods que añadiste o actualizaste en los últimos %1$lld días."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "« Ajoutés récemment » et « Mis à jour récemment » affichent les mods que vous avez ajoutés ou mis à jour au cours des %1$lld derniers jours."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Aggiunte di recente” e “Aggiornate di recente” mostrano le mod che hai aggiunto o aggiornato negli ultimi %1$lld giorni."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "「最近追加した項目」と「最近更新した項目」には、過去 %1$lld 日間に追加または更新した MOD が表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘최근 추가된 항목’과 ‘최근 업데이트된 항목’에는 지난 %1$lld일 동안 추가하거나 업데이트한 모드가 표시됩니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "‘Onlangs toegevoegd’ en ‘Onlangs bijgewerkt’ tonen de mods die je in de afgelopen %1$lld dagen hebt toegevoegd of bijgewerkt."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“Adicionados recentemente” e “Atualizados recentemente” mostram os mods que você adicionou ou atualizou nos últimos %1$lld dias."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "“最近添加”和“最近更新”显示你在过去 %1$lld 天内添加或更新的模组。"
+          }
+        }
+      }
+    },
     "Recently Deleted" : {
       "comment" : "Library filter that shows archived deleted mods.",
       "localizations" : {

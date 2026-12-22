@@ -14,30 +14,39 @@ final class AuditLogStoreTests: SeedBoxTestCase {
         XCTAssertEqual(recentEntries.first?.timestamp.timeIntervalSince1970, 123)
     }
 
-    func testAppendReturnsRecentTailAndBoundsPersistedHistory() throws {
+    func testAppendReturnsAndBoundsPersistedHistory() throws {
         let logURL = temporaryDirectory.appendingPathComponent("Audit Log.plist")
+        var entries: [AuditLogEntry] = []
 
         for index in 0..<(AuditLogStore.recentEntryLimit + 3) {
-            let recentEntries = try AuditLogStore.append(
+            entries = try AuditLogStore.append(
                 entry(index),
                 to: logURL,
                 retentionLimit: AuditLogStore.recentEntryLimit + 1
             )
-
-            XCTAssertLessThanOrEqual(
-                recentEntries.count,
-                AuditLogStore.recentEntryLimit
-            )
-            XCTAssertEqual(recentEntries.last?.summary, "Entry \(index)")
+            XCTAssertEqual(entries.last?.summary, "Entry \(index)")
         }
 
         let persistedEntries = try AuditLogStore.loadEntries(from: logURL)
+        XCTAssertEqual(entries, persistedEntries)
         XCTAssertEqual(
             persistedEntries.count,
             AuditLogStore.recentEntryLimit + 1
         )
         XCTAssertEqual(persistedEntries.first?.summary, "Entry 2")
         XCTAssertEqual(persistedEntries.last?.summary, "Entry 102")
+    }
+
+    func testActivityShowsOnlyTheNewestEntries() {
+        let auditTrail = AuditTrailState(
+            logPath: "",
+            entries: (0..<(AuditLogStore.recentEntryLimit + 3)).map(entry),
+            lastErrorMessage: nil
+        )
+
+        XCTAssertEqual(auditTrail.recentEntries.count, AuditLogStore.recentEntryLimit)
+        XCTAssertEqual(auditTrail.recentEntries.first?.summary, "Entry 3")
+        XCTAssertEqual(auditTrail.recentEntries.last?.summary, "Entry 102")
     }
 
     func testUnknownEntryStaysInTheFileWithoutHidingOrBlockingOthers() throws {

@@ -640,7 +640,7 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
             activityStatus: nil,
             auditTrail: AuditTrailState(
                 logPath: install.auditLogURL.path,
-                recentEntries: auditEntries,
+                entries: auditEntries,
                 lastErrorMessage: nil
             ),
             pendingSourceCleanupOffer: nil

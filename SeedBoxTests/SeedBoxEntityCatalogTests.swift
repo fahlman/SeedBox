@@ -147,7 +147,7 @@ final class SeedBoxEntityCatalogTests: SeedBoxTestCase {
             activityStatus: nil,
             auditTrail: AuditTrailState(
                 logPath: install.modSetDirectory.appendingPathComponent("Audit Log.json").path,
-                recentEntries: [],
+                entries: [],
                 lastErrorMessage: nil
             ),
             pendingSourceCleanupOffer: nil

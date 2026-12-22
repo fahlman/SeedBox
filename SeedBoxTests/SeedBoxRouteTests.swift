@@ -267,7 +267,7 @@ final class SeedBoxRouteTests: XCTestCase {
             activityStatus: nil,
             auditTrail: AuditTrailState(
                 logPath: "/tmp/SeedBoxTests/Audit Log.json",
-                recentEntries: [],
+                entries: [],
                 lastErrorMessage: nil
             ),
             pendingSourceCleanupOffer: nil

@@ -37,6 +37,7 @@ final class LocalizationCatalogTests: XCTestCase {
         "Choose no more than %lld mod folders or ZIP archives at once.",
         "Couldn't import %@ because it contains more than %lld files.",
         "Couldn't import this selection because it contains more than %lld files.",
+        "Recently Added and Recently Updated show the mods you added or updated in the last %lld days.",
         "SMAPI update service returned HTTP %lld.",
         "The file is larger than the %lld-byte safety limit.",
         // The code has a separate text for one.

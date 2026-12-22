@@ -10,7 +10,11 @@ struct ModFilterContext {
     var recentlyUpdatedModIDs: Set<ModInfo.ID>
     var userSearchQueries: [UserSmartModSet.ID: ModSearchQuery]
 
-    init(state: ModManagerState, dependencyGraph: ModDependencyGraph) {
+    init(
+        state: ModManagerState,
+        dependencyGraph: ModDependencyGraph,
+        now: Date = Date()
+    ) {
         self.state = state
         self.dependencyGraph = dependencyGraph
 
@@ -24,11 +28,16 @@ struct ModFilterContext {
             in: state,
             excluding: errorModIDs
         )
+        let recentCutoffDate = ModFilterEngine.recentCutoffDate(asOf: now)
         recentlyAddedModIDs = ModFilterEngine.recentModIDs(
             for: [.modsAdded],
+            since: recentCutoffDate,
             in: state
         )
-        recentlyUpdatedModIDs = ModFilterEngine.recentlyUpdatedModIDs(in: state)
+        recentlyUpdatedModIDs = ModFilterEngine.recentlyUpdatedModIDs(
+            since: recentCutoffDate,
+            in: state
+        )
         userSearchQueries = Dictionary(
             uniqueKeysWithValues: state.userSmartModSets.map {
                 ($0.id, ModSearchQuery($0.searchText))
@@ -38,6 +47,14 @@ struct ModFilterContext {
 }
 
 enum ModFilterEngine {
+    /// How far back Recently Added and Recently Updated go. Recently Deleted
+    /// instead shows every deleted mod that can still be restored.
+    static let recentDayCount = 30
+
+    static func recentCutoffDate(asOf date: Date) -> Date {
+        date.addingTimeInterval(-TimeInterval(recentDayCount) * 24 * 60 * 60)
+    }
+
     static func filteredMods(
         context: ModFilterContext,
         librarySelection: ModLibrarySelection,
@@ -185,10 +202,18 @@ enum ModFilterEngine {
         )
     }
 
-    fileprivate static func recentlyUpdatedModIDs(in state: ModManagerState) -> Set<String> {
-        var ids = recentModIDs(for: [.modsUpdated], in: state)
+    fileprivate static func recentlyUpdatedModIDs(
+        since cutoffDate: Date,
+        in state: ModManagerState
+    ) -> Set<String> {
+        var ids = recentModIDs(for: [.modsUpdated], since: cutoffDate, in: state)
         let archivedUpdatedMods = state.archivedMods.filter { archivedMod in
-            archivedMod.reason == .updated
+            guard archivedMod.reason == .updated,
+                  let archivedDate = archivedMod.archivedDate
+            else {
+                return false
+            }
+            return archivedDate >= cutoffDate
         }
         for archivedMod in archivedUpdatedMods {
             if let currentMod = ModArchive.currentMod(for: archivedMod, in: state.mods) {
@@ -200,6 +225,7 @@ enum ModFilterEngine {
 
     fileprivate static func recentModIDs(
         for actions: Set<AuditLogAction>,
+        since cutoffDate: Date,
         in state: ModManagerState
     ) -> Set<String> {
         var ids = Set<String>()
@@ -210,7 +236,8 @@ enum ModFilterEngine {
         }
         let modsByDisplayName = Dictionary(grouping: state.mods, by: { $0.displayName.lowercased() })
 
-        for entry in state.auditTrail.recentEntries.reversed() where actions.contains(entry.action) {
+        for entry in state.auditTrail.entries
+        where entry.timestamp >= cutoffDate && actions.contains(entry.action) {
             for subject in entry.subjects where subject.kind == .mod {
                 if let id = subject.id, modsByID[id] != nil {
                     ids.insert(id)
