@@ -3,6 +3,7 @@ import CoreSpotlight
 import SwiftUI
 
 struct ModManagerWindow: View {
+    var settingsNavigation: SettingsNavigation
     private let viewModel = ModManagerViewModel.shared
     @SceneStorage("modManager.selectedLibraryItemID") private var selectedLibraryItemID = ModLibrarySelection.initialID
     @SceneStorage("modManager.searchText") private var searchText = ""
@@ -12,6 +13,7 @@ struct ModManagerWindow: View {
     var body: some View {
         ModManagerView(
             viewModel: viewModel,
+            settingsNavigation: settingsNavigation,
             searchText: $searchText,
             selectedLibraryItemID: $selectedLibraryItemID,
             selectedModIDs: $selectedModIDs
@@ -119,10 +121,12 @@ struct ModManagerWindow: View {
 
 struct SettingsSceneView: View {
     var menuBarCompanion: MenuBarCompanionState
+    var settingsNavigation: SettingsNavigation
 
     var body: some View {
         SettingsView(
             viewModel: ModManagerViewModel.shared,
+            settingsNavigation: settingsNavigation,
             menuBarCompanion: menuBarCompanion
         )
     }

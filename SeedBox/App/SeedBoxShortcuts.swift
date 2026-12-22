@@ -7,6 +7,7 @@ enum SeedBoxShortcutRequest: String, CaseIterable, Identifiable, Sendable {
     case showErrors
     case showActivity
     case showRestoreHistory
+    case showDiagnostics
 
     var id: String { rawValue }
 
@@ -22,6 +23,8 @@ enum SeedBoxShortcutRequest: String, CaseIterable, Identifiable, Sendable {
             return .activity
         case .showRestoreHistory:
             return .restoreHistory
+        case .showDiagnostics:
+            return .diagnostics
         }
     }
 }
@@ -137,14 +140,14 @@ struct ModSetEntity: AppEntity {
 struct ModSetEntityQuery: EntityQuery {
     @MainActor
     func entities(for identifiers: [ModSetEntity.ID]) async throws -> [ModSetEntity] {
-        ModManagerViewModel.shared.state.modSets
-            .filter { identifiers.contains($0.id) }
-            .map(ModSetEntity.init(modSet:))
+        try await suggestedEntities().filter { identifiers.contains($0.id) }
     }
 
     @MainActor
     func suggestedEntities() async throws -> [ModSetEntity] {
-        ModManagerViewModel.shared.state.modSets.map(ModSetEntity.init(modSet:))
+        // Shortcuts can ask before the app's window has loaded anything.
+        await ModManagerViewModel.shared.loadLibraryIfNeeded()
+        return ModManagerViewModel.shared.state.modSets.map(ModSetEntity.init(modSet:))
     }
 }
 
@@ -160,6 +163,67 @@ struct OpenModSetShortcutIntent: AppIntent {
         let id = modSet.id
         await MainActor.run {
             SeedBoxShortcutRouter.shared.request(route: .modSet(id: id))
+        }
+        return .result()
+    }
+}
+
+/// An App Intents entity for a built-in or saved Smart Mod Set. Its id is the
+/// shared ``SeedBoxEntity`` identifier, which already maps back to a route.
+struct SmartModSetEntity: AppEntity {
+    static let typeDisplayRepresentation: TypeDisplayRepresentation = "Smart Mod Set"
+    static let defaultQuery = SmartModSetEntityQuery()
+
+    var id: String
+    var name: String
+    var symbolName: String
+
+    var displayRepresentation: DisplayRepresentation {
+        DisplayRepresentation(title: "\(name)", image: .init(systemName: symbolName))
+    }
+
+    init?(entity: SeedBoxEntity) {
+        switch entity.kind {
+        case .builtInSmartModSet, .userSmartModSet:
+            id = entity.systemIdentifier
+            name = entity.title
+            symbolName = entity.symbolName
+        case .mod, .modSet, .destination:
+            return nil
+        }
+    }
+
+    static func all(in state: ModManagerState) -> [SmartModSetEntity] {
+        SeedBoxEntityCatalog.entities(from: state, on: .shortcuts)
+            .compactMap(SmartModSetEntity.init(entity:))
+    }
+}
+
+struct SmartModSetEntityQuery: EntityQuery {
+    @MainActor
+    func entities(for identifiers: [SmartModSetEntity.ID]) async throws -> [SmartModSetEntity] {
+        try await suggestedEntities().filter { identifiers.contains($0.id) }
+    }
+
+    @MainActor
+    func suggestedEntities() async throws -> [SmartModSetEntity] {
+        SmartModSetEntity.all(in: ModManagerViewModel.shared.state)
+    }
+}
+
+struct OpenSmartModSetShortcutIntent: AppIntent {
+    static let title: LocalizedStringResource = "Open Smart Mod Set"
+    static let description = IntentDescription("Open Seed Box and show a specific Smart Mod Set.")
+    static let openAppWhenRun = true
+
+    @Parameter(title: "Smart Mod Set")
+    var smartModSet: SmartModSetEntity
+
+    func perform() async throws -> some IntentResult {
+        if let route = SeedBoxEntityCatalog.route(forSystemIdentifier: smartModSet.id) {
+            await MainActor.run {
+                SeedBoxShortcutRouter.shared.request(route: route)
+            }
         }
         return .result()
     }
@@ -186,6 +250,21 @@ struct OpenRestoreHistoryShortcutIntent: AppIntent {
     func perform() async throws -> some IntentResult {
         await MainActor.run {
             SeedBoxShortcutRouter.shared.request(.showRestoreHistory)
+        }
+        return .result()
+    }
+}
+
+/// Opens the place where diagnostics are exported. The export itself stays a
+/// button there, so running a shortcut never hands diagnostics to anything.
+struct OpenDiagnosticsShortcutIntent: AppIntent {
+    static let title: LocalizedStringResource = "Open Diagnostics"
+    static let description = IntentDescription("Open Seed Box Settings at Diagnostics, where you can export or delete stored diagnostics.")
+    static let openAppWhenRun = true
+
+    func perform() async throws -> some IntentResult {
+        await MainActor.run {
+            SeedBoxShortcutRouter.shared.request(.showDiagnostics)
         }
         return .result()
     }
@@ -241,6 +320,15 @@ struct SeedBoxAppShortcuts: AppShortcutsProvider {
             ],
             shortTitle: "Restore History",
             systemImageName: "clock.arrow.circlepath"
+        )
+        AppShortcut(
+            intent: OpenDiagnosticsShortcutIntent(),
+            phrases: [
+                "Show diagnostics in \(.applicationName)",
+                "Open \(.applicationName) diagnostics"
+            ],
+            shortTitle: "Diagnostics",
+            systemImageName: "waveform.path.ecg"
         )
     }
 }

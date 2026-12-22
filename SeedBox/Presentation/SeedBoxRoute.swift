@@ -7,6 +7,7 @@ enum SeedBoxRoute: Hashable, Sendable {
     case errors
     case activity
     case restoreHistory
+    case diagnostics
     case smartModSet(SmartModSet)
     case userSmartModSet(id: String)
     case modSet(id: String)
@@ -52,6 +53,8 @@ struct SeedBoxRouteDispatcher {
         case .restoreHistory:
             presentation.sheet = .restoreHistory
             return .handled
+        case .diagnostics:
+            return .opensSettings(.diagnostics)
         case .smartModSet(let smartSet):
             selectedLibraryItemID = ModLibrarySelection.smartID(smartSet)
             selectedModIDs = []
@@ -98,5 +101,8 @@ struct SeedBoxRouteDispatcher {
 
 enum SeedBoxRouteDispatchResult: Equatable, Sendable {
     case handled
+    /// The route leads to a section of the Settings window, which only a view
+    /// can open.
+    case opensSettings(SettingsSection)
     case unavailable
 }
