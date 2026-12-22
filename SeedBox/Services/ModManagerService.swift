@@ -62,8 +62,10 @@ actor ModManagerService {
             nextState.status = install.status()
         }
 
-        automaticallyPruneExpiredArchivedMods(in: &nextState)
+        // The scan comes first because it undoes an interrupted move, which can
+        // involve archived mods.
         reloadMods(in: &nextState)
+        automaticallyPruneExpiredArchivedMods(in: &nextState)
         reloadArchivedMods(in: &nextState)
         reloadModSets(in: &nextState)
         reloadAuditTrail(in: &nextState)
@@ -628,7 +630,7 @@ actor ModManagerService {
             let currentInstall = install(for: nextState)
             let deletedCount = try ModLibrary.deleteArchivedMods(
                 archivedMods,
-                archiveDirectory: currentInstall.archivedModsDirectoryURL
+                in: currentInstall
             )
             let message = AppStrings.Status.deletedArchivedMods(count: deletedCount)
             record(message, in: &nextState)

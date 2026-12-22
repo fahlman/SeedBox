@@ -183,9 +183,10 @@ enum ModArchive {
         guard isNonSymbolicDirectory(archiveDirectory) else {
             return 0
         }
-        try FileMoveTransaction.recoverIfNeeded(
-            context: install.fileMoveTransactionContext(archiveDirectory: archiveDirectory),
-            fileManager: fileManager
+        // Undoing the move needs access to the Mods folder, which this doesn't
+        // have, and may need an archived mod that looks expired.
+        try FileMoveTransaction.requireNoPendingUndo(
+            context: install.fileMoveTransactionContext(archiveDirectory: archiveDirectory)
         )
 
         let archivedContainers = try fileManager.contentsOfDirectory(

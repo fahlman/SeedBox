@@ -3635,6 +3635,136 @@
         }
       }
     },
+    "A change to your mod folders was interrupted, and Seed Box couldn't undo it. Check these folders:" : {
+      "comment" : "Error and Problems sheet detail after a crash or power loss. A list of folder paths follows on the next lines.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Änderung an deinen Mod-Ordnern wurde unterbrochen, und Seed Box konnte sie nicht rückgängig machen. Prüfe diese Ordner:"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A change to your mod folders was interrupted, and Seed Box couldn't undo it. Check these folders:"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se interrumpió un cambio en tus carpetas de mods y Seed Box no pudo deshacerlo. Revisa estas carpetas:"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une modification de vos dossiers de mods a été interrompue et Seed Box n’a pas pu l’annuler. Vérifiez ces dossiers :"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una modifica alle tue cartelle delle mod è stata interrotta e Seed Box non ha potuto annullarla. Controlla queste cartelle:"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MOD フォルダーの変更が中断され、Seed Box はそれを元に戻せませんでした。次のフォルダーを確認してください："
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모드 폴더 변경이 중단되었으며 Seed Box가 이를 되돌리지 못했습니다. 다음 폴더를 확인하세요:"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een wijziging in je modmappen is onderbroken en Seed Box kon die niet ongedaan maken. Controleer deze mappen:"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma alteração nas suas pastas de mods foi interrompida e o Seed Box não conseguiu desfazê-la. Verifique estas pastas:"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对模组文件夹的更改被中断，Seed Box 无法撤销该更改。请检查以下文件夹："
+          }
+        }
+      }
+    },
+    "A change to your mod folders was interrupted, and Seed Box couldn't use its record of it. Check your Mods folder and Restore History." : {
+      "comment" : "Error and Problems sheet detail when the file that describes an interrupted change is damaged. Restore History is the name of a sheet; use its translation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Eine Änderung an deinen Mod-Ordnern wurde unterbrochen, und Seed Box konnte die Aufzeichnung davon nicht verwenden. Prüfe deinen Mods-Ordner und den Wiederherstellungsverlauf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "A change to your mod folders was interrupted, and Seed Box couldn't use its record of it. Check your Mods folder and Restore History."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Se interrumpió un cambio en tus carpetas de mods y Seed Box no pudo usar su registro del cambio. Revisa tu carpeta Mods y el Historial de restauración."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Une modification de vos dossiers de mods a été interrompue et Seed Box n’a pas pu utiliser l’enregistrement correspondant. Vérifiez votre dossier Mods et l’Historique de restauration."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Una modifica alle tue cartelle delle mod è stata interrotta e Seed Box non ha potuto usare la relativa registrazione. Controlla la cartella Mods e la Cronologia ripristini."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "MOD フォルダーの変更が中断され、Seed Box はその記録を使用できませんでした。Mods フォルダーと「復元履歴」を確認してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "모드 폴더 변경이 중단되었으며 Seed Box가 해당 기록을 사용하지 못했습니다. Mods 폴더와 복원 기록을 확인하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Een wijziging in je modmappen is onderbroken en Seed Box kon de registratie ervan niet gebruiken. Controleer je Mods-map en de Herstelgeschiedenis."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Uma alteração nas suas pastas de mods foi interrompida e o Seed Box não conseguiu usar o registro dela. Verifique sua pasta Mods e o Histórico de restauração."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "对模组文件夹的更改被中断，Seed Box 无法使用该更改的记录。请检查你的 Mods 文件夹和恢复历史记录。"
+          }
+        }
+      }
+    },
     "A diagnostic file is too large to export safely." : {
       "comment" : "Error when exporting diagnostics.",
       "localizations" : {
@@ -17107,6 +17237,71 @@
         }
       }
     },
+    "Interrupted Folder Change" : {
+      "comment" : "Title in the Problems sheet for a mod folder change that a crash or power loss interrupted.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Unterbrochene Ordneränderung"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Interrupted Folder Change"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cambio de carpeta interrumpido"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modification de dossier interrompue"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Modifica cartella interrotta"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中断されたフォルダーの変更"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "중단된 폴더 변경"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Onderbroken mapwijziging"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alteração de pasta interrompida"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "中断的文件夹更改"
+          }
+        }
+      }
+    },
     "Invalid Folders" : {
       "comment" : "Section title for problems that involve folders that are not valid.",
       "isCommentAutoGenerated" : true,
@@ -28583,6 +28778,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "Seed Box直接管理这个Mods文件夹。"
+          }
+        }
+      }
+    },
+    "Seed Box must first undo a change to your mod folders that was interrupted. Open Problems for details." : {
+      "comment" : "Error when an action has to wait until an interrupted change is undone. Problems is the name of a sheet; use its translation.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seed Box muss zuerst eine unterbrochene Änderung an deinen Mod-Ordnern rückgängig machen. Öffne „Probleme“, um Details zu sehen."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seed Box must first undo a change to your mod folders that was interrupted. Open Problems for details."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seed Box primero debe deshacer un cambio interrumpido en tus carpetas de mods. Abre Problemas para ver los detalles."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seed Box doit d’abord annuler une modification interrompue de vos dossiers de mods. Ouvrez Problèmes pour en savoir plus."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seed Box deve prima annullare una modifica interrotta alle tue cartelle delle mod. Apri Problemi per i dettagli."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seed Box はまず、中断された MOD フォルダーの変更を元に戻す必要があります。詳しくは「問題」を開いてください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seed Box는 먼저 중단된 모드 폴더 변경을 되돌려야 합니다. 자세한 내용은 문제를 열어 확인하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seed Box moet eerst een onderbroken wijziging in je modmappen ongedaan maken. Open Problemen voor details."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Seed Box precisa primeiro desfazer uma alteração interrompida nas suas pastas de mods. Abra Problemas para ver os detalhes."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seed Box 必须先撤销对模组文件夹的一项被中断的更改。请打开“问题”查看详情。"
           }
         }
       }

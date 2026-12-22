@@ -70,14 +70,12 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
         XCTAssertThrowsError(
             try FileMoveTransaction.recoverIfNeeded(context: transactionContext)
         ) { error in
-            XCTAssertEqual(
-                error as? FileMoveTransactionSecurityError,
-                .operationOutsideApprovedFolders
-            )
+            XCTAssertEqual(error as? InterruptedMoveError, .unusableRecord)
         }
 
         XCTAssertTrue(FileManager.default.directoryExists(at: destinationURL))
         XCTAssertFalse(FileManager.default.fileExists(atPath: sourceURL.path))
+        try assertJournalWasSetAside(for: transactionContext)
     }
 
     func testRecoveryRefusesReplacementAtCompletedMoveDestination() throws {
@@ -104,16 +102,298 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
         XCTAssertThrowsError(
             try FileMoveTransaction.recoverIfNeeded(context: transactionContext)
         ) { error in
-            XCTAssertNotNil(error as? FileMoveTransactionError)
+            XCTAssertEqual(
+                error as? InterruptedMoveError,
+                .couldNotUndo(folderPaths: [destinationURL.standardizedFileURL.path])
+            )
         }
 
         XCTAssertFalse(FileManager.default.fileExists(atPath: sourceURL.path))
         XCTAssertTrue(FileManager.default.fileExists(atPath: sentinelURL.path))
-        XCTAssertTrue(
-            FileManager.default.fileExists(
-                atPath: transactionContext.journalURL.path
+        try assertJournalWasSetAside(for: transactionContext)
+    }
+
+    func testRecoveryIgnoresTheDeviceNumberFromBeforeARestart() throws {
+        let sourceURL = try makeDirectory(named: "A")
+        let destinationURL = sourceURL.deletingLastPathComponent().appendingPathComponent(".A")
+        try FileManager.default.moveItem(at: sourceURL, to: destinationURL)
+        try writeJournal(
+            operations: [
+                FileMoveOperation(sourceURL: sourceURL, destinationURL: destinationURL)
+            ],
+            context: transactionContext,
+            // Earlier versions recorded the number.
+            recordedDevice: 987_654_321
+        )
+
+        try FileMoveTransaction.recoverIfNeeded(context: transactionContext)
+
+        XCTAssertTrue(FileManager.default.directoryExists(at: sourceURL))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: destinationURL.path))
+        XCTAssertFalse(FileMoveTransaction.isUndoPending(context: transactionContext))
+    }
+
+    func testRecoveryHasNothingToUndoForAFolderThatNeverMoved() throws {
+        let sourceURL = try makeDirectory(named: "A")
+        let destinationURL = sourceURL.deletingLastPathComponent().appendingPathComponent(".A")
+        try writeJournal(
+            operations: [
+                FileMoveOperation(sourceURL: sourceURL, destinationURL: destinationURL)
+            ],
+            context: transactionContext
+        )
+        // The person put another copy in its place after the crash.
+        try FileManager.default.removeItem(at: sourceURL)
+        try FileManager.default.createDirectory(at: sourceURL, withIntermediateDirectories: false)
+
+        try FileMoveTransaction.recoverIfNeeded(context: transactionContext)
+
+        XCTAssertTrue(FileManager.default.directoryExists(at: sourceURL))
+        XCTAssertFalse(FileMoveTransaction.isUndoPending(context: transactionContext))
+    }
+
+    func testRecoveryNamesNoFolderThatAnInterruptedUpdateHadNotReached() throws {
+        let alphaURL = try makeDirectory(named: "Alpha")
+        let bravoURL = try makeDirectory(named: "Bravo")
+        let managedURL = alphaURL.deletingLastPathComponent()
+        let archivedAlphaURL = managedURL.appendingPathComponent("Archived Alpha")
+        let stagedURLs = try ["Staged Alpha", "Staged Bravo"].map { try makeDirectory(named: $0) }
+        let markerURL = alphaURL.appendingPathComponent("old.txt")
+        try Data("old".utf8).write(to: markerURL)
+        try writeJournal(
+            operations: [
+                FileMoveOperation(sourceURL: alphaURL, destinationURL: archivedAlphaURL),
+                FileMoveOperation(
+                    sourceURL: bravoURL,
+                    destinationURL: managedURL.appendingPathComponent("Archived Bravo")
+                ),
+                FileMoveOperation(sourceURL: stagedURLs[0], destinationURL: alphaURL),
+                FileMoveOperation(sourceURL: stagedURLs[1], destinationURL: bravoURL)
+            ],
+            context: transactionContext
+        )
+        try FileManager.default.moveItem(at: alphaURL, to: archivedAlphaURL)
+
+        try FileMoveTransaction.recoverIfNeeded(context: transactionContext)
+
+        XCTAssertEqual(try Data(contentsOf: markerURL), Data("old".utf8))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: archivedAlphaURL.path))
+        for url in [bravoURL] + stagedURLs {
+            XCTAssertTrue(FileManager.default.directoryExists(at: url))
+        }
+        XCTAssertFalse(FileMoveTransaction.isUndoPending(context: transactionContext))
+    }
+
+    func testRecoveryKeepsTheJournalWhileTryingAgainCouldHelp() throws {
+        let sourceURL = try makeDirectory(named: "A")
+        let destinationURL = sourceURL.deletingLastPathComponent().appendingPathComponent(".A")
+        try FileManager.default.moveItem(at: sourceURL, to: destinationURL)
+        try writeJournal(
+            operations: [
+                FileMoveOperation(sourceURL: sourceURL, destinationURL: destinationURL)
+            ],
+            context: transactionContext
+        )
+
+        XCTAssertThrowsError(
+            try FileMoveTransaction.recoverIfNeeded(
+                context: transactionContext,
+                moveItem: { _, _ in throw CocoaError(.fileWriteNoPermission) }
+            )
+        ) { error in
+            XCTAssertEqual(
+                error as? InterruptedMoveError,
+                .couldNotUndo(folderPaths: [destinationURL.standardizedFileURL.path])
+            )
+        }
+        XCTAssertTrue(FileMoveTransaction.isUndoPending(context: transactionContext))
+
+        try FileMoveTransaction.recoverIfNeeded(context: transactionContext)
+
+        XCTAssertTrue(FileManager.default.directoryExists(at: sourceURL))
+        XCTAssertFalse(FileMoveTransaction.isUndoPending(context: transactionContext))
+    }
+
+    func testScanShowsModsAfterAnInterruptedMoveLeftBothFolders() throws {
+        let install = try makeInstall()
+        let context = install.fileMoveTransactionContext()
+        let modURL = try makeInstalledMod(name: "Alpha", in: install)
+        try makeInstalledMod(name: "Bravo", in: install)
+        let archivedURL = install.archivedModsDirectoryURL.appendingPathComponent("Alpha")
+        try writeJournal(
+            operations: [FileMoveOperation(sourceURL: modURL, destinationURL: archivedURL)],
+            context: context,
+            isBetweenVolumes: true
+        )
+        // A move to another drive that stopped partway.
+        try FileManager.default.createDirectory(at: archivedURL, withIntermediateDirectories: true)
+
+        let firstScan = try ModLibrary.scanWithDiagnostics(install: install)
+        let secondScan = try ModLibrary.scanWithDiagnostics(install: install)
+
+        XCTAssertEqual(firstScan.mods.map(\.displayName), ["Alpha", "Bravo"])
+        let interruptedMove = try XCTUnwrap(firstScan.interruptedMove)
+        XCTAssertFalse(interruptedMove.willRetry)
+        XCTAssertTrue(interruptedMove.detail.contains(modURL.standardizedFileURL.path))
+        XCTAssertTrue(interruptedMove.detail.contains(archivedURL.standardizedFileURL.path))
+        XCTAssertEqual(secondScan.mods, firstScan.mods)
+        XCTAssertNil(secondScan.interruptedMove)
+        XCTAssertTrue(FileManager.default.directoryExists(at: archivedURL))
+        try assertJournalWasSetAside(for: context)
+    }
+
+    func testScanShowsModsAfterBothFoldersOfAnInterruptedMoveAreGone() throws {
+        let install = try makeInstall()
+        let context = install.fileMoveTransactionContext()
+        let modURL = try makeInstalledMod(name: "Alpha", in: install)
+        try makeInstalledMod(name: "Bravo", in: install)
+        try writeJournal(
+            operations: [
+                FileMoveOperation(
+                    sourceURL: modURL,
+                    destinationURL: install.modDirectoryURL.appendingPathComponent(".Alpha")
+                )
+            ],
+            context: context
+        )
+        try FileManager.default.removeItem(at: modURL)
+
+        let scan = try ModLibrary.scanWithDiagnostics(install: install)
+
+        XCTAssertEqual(scan.mods.map(\.displayName), ["Bravo"])
+        XCTAssertEqual(scan.interruptedMove?.willRetry, false)
+        try assertJournalWasSetAside(for: context)
+    }
+
+    func testScanShowsModsWhenTheRecordOfAnInterruptedMoveIsDamaged() throws {
+        let install = try makeInstall()
+        let context = install.fileMoveTransactionContext()
+        try makeInstalledMod(name: "Alpha", in: install)
+        try FileManager.default.createDirectory(
+            at: context.journalDirectoryURL,
+            withIntermediateDirectories: true
+        )
+        try Data("not a property list".utf8).write(to: context.journalURL)
+
+        let scan = try ModLibrary.scanWithDiagnostics(install: install)
+
+        XCTAssertEqual(scan.mods.map(\.displayName), ["Alpha"])
+        XCTAssertEqual(
+            scan.interruptedMove,
+            InterruptedMoveIssue(
+                detail: AppStrings.Errors.interruptedMoveRecordUnusable,
+                willRetry: false
             )
         )
+        try assertJournalWasSetAside(for: context)
+    }
+
+    func testScanKeepsStagedModsUntilAnInterruptedInstallIsUndone() throws {
+        let install = try makeInstall()
+        let context = install.fileMoveTransactionContext()
+        let modsURL = install.modDirectoryURL
+        try makeInstalledMod(name: "Bravo", in: install)
+        let stagingURL = modsURL.appendingPathComponent(
+            "\(ModInstallWorkflow.installStagingDirectoryPrefix)test",
+            isDirectory: true
+        )
+        let stagedURL = try makeModPackage(name: "Alpha", in: stagingURL)
+        try Data().write(to: stagingURL.appendingPathComponent(".seedbox-staging"))
+        let installedURL = modsURL.appendingPathComponent("Alpha")
+        try FileManager.default.moveItem(at: stagedURL, to: installedURL)
+        try writeJournal(
+            operations: [FileMoveOperation(sourceURL: stagedURL, destinationURL: installedURL)],
+            context: context
+        )
+        try setPermissions(0o500, of: modsURL)
+        defer {
+            try? setPermissions(0o700, of: modsURL)
+        }
+
+        let blockedScan = try ModLibrary.scanWithDiagnostics(install: install)
+
+        XCTAssertEqual(blockedScan.mods.map(\.displayName), ["Alpha", "Bravo"])
+        XCTAssertTrue(blockedScan.invalidFolders.isEmpty)
+        XCTAssertEqual(blockedScan.interruptedMove?.willRetry, true)
+        XCTAssertTrue(FileManager.default.directoryExists(at: stagingURL))
+
+        try setPermissions(0o700, of: modsURL)
+        let scan = try ModLibrary.scanWithDiagnostics(install: install)
+
+        XCTAssertEqual(scan.mods.map(\.displayName), ["Bravo"])
+        XCTAssertNil(scan.interruptedMove)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: stagingURL.path))
+        XCTAssertFalse(FileMoveTransaction.isUndoPending(context: context))
+    }
+
+    func testDeletingAnArchivedModWaitsUntilAnInterruptedMoveIsUndone() throws {
+        let install = try makeInstall()
+        let modURL = try makeInstalledMod(name: "Alpha", in: install)
+        // The mod was moved to the archive, and the rest was interrupted.
+        let archivedURL = try ModArchive.archive(modURL, into: install, reason: .updated)
+        let context = install.fileMoveTransactionContext()
+        try writeJournal(
+            operations: [FileMoveOperation(sourceURL: modURL, destinationURL: archivedURL)],
+            context: context
+        )
+        let archivedMods = try ModArchive.archivedMods(in: install.archivedModsDirectoryURL)
+        XCTAssertEqual(archivedMods.map(\.displayName), ["Alpha"])
+
+        XCTAssertThrowsError(try ModLibrary.deleteArchivedMods(archivedMods, in: install)) { error in
+            XCTAssertEqual(error as? InterruptedMoveError, .undoPending)
+        }
+
+        try FileMoveTransaction.recoverIfNeeded(context: context)
+        XCTAssertTrue(FileManager.default.directoryExists(at: modURL))
+    }
+
+    func testPruningWaitsUntilAnInterruptedMoveIsUndone() throws {
+        let install = try makeInstall()
+        let modURL = try makeInstalledMod(name: "Alpha", in: install)
+        let archivedURL = try ModArchive.archive(
+            modURL,
+            into: install,
+            reason: .deleted,
+            date: Date(timeIntervalSince1970: 0)
+        )
+        // A restore of an expired archive that was interrupted.
+        try FileManager.default.moveItem(at: archivedURL, to: modURL)
+        try writeJournal(
+            operations: [FileMoveOperation(sourceURL: archivedURL, destinationURL: modURL)],
+            context: install.fileMoveTransactionContext()
+        )
+
+        XCTAssertThrowsError(try ModArchive.pruneExpiredArchives(in: install)) { error in
+            XCTAssertEqual(error as? InterruptedMoveError, .undoPending)
+        }
+
+        XCTAssertTrue(
+            FileManager.default.directoryExists(at: archivedURL.deletingLastPathComponent())
+        )
+    }
+
+    @MainActor
+    func testAnInterruptedMoveStaysUnderProblemsWhileModsStillShow() async throws {
+        let install = try makeInstall()
+        let modURL = try makeInstalledMod(name: "Alpha", in: install)
+        let disabledURL = install.modDirectoryURL.appendingPathComponent(".Alpha")
+        try writeJournal(
+            operations: [FileMoveOperation(sourceURL: modURL, destinationURL: disabledURL)],
+            context: install.fileMoveTransactionContext(),
+            isBetweenVolumes: true
+        )
+        try writeManifest(name: "Alpha", to: makeFolder(disabledURL))
+
+        let defaults = try makeIsolatedUserDefaults()
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        await viewModel.refresh()
+
+        XCTAssertEqual(viewModel.state.mods.count, 2)
+        let issues = viewModel.state.dataStoreIssues.filter {
+            $0.title == AppStrings.Problems.interruptedMove
+        }
+        XCTAssertEqual(issues.count, 1)
+        XCTAssertEqual(issues.first?.detail.contains(disabledURL.lastPathComponent), true)
     }
 
     func testModsFolderJournalIsNeverTreatedAsTrustedRecoveryState() throws {
@@ -288,6 +568,35 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
         return url
     }
 
+    private func makeFolder(_ url: URL) throws -> URL {
+        try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+        return url
+    }
+
+    private func setPermissions(_ permissions: Int, of url: URL) throws {
+        try FileManager.default.setAttributes(
+            [.posixPermissions: permissions],
+            ofItemAtPath: url.path
+        )
+    }
+
+    private func assertJournalWasSetAside(
+        for context: FileMoveTransactionContext,
+        file: StaticString = #filePath,
+        line: UInt = #line
+    ) throws {
+        XCTAssertFalse(
+            FileMoveTransaction.isUndoPending(context: context),
+            file: file,
+            line: line
+        )
+        let recoveredFiles = try FileManager.default.contentsOfDirectory(
+            at: context.journalDirectoryURL.appendingPathComponent(RecoveredData.folderName),
+            includingPropertiesForKeys: nil
+        )
+        XCTAssertEqual(recoveredFiles.count, 1, file: file, line: line)
+    }
+
     private var transactionContext: FileMoveTransactionContext {
         FileMoveTransactionContext(
             journalDirectoryURL: temporaryDirectory
@@ -301,17 +610,34 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
 
     private func writeJournal(
         operations: [FileMoveOperation],
-        context: FileMoveTransactionContext
+        context: FileMoveTransactionContext,
+        recordedDevice: UInt64? = nil,
+        isBetweenVolumes: Bool = false
     ) throws {
-        struct TestJournal: Codable {
+        struct TestJournal: Encodable {
             var schemaVersion: Int
             var allowedRootPaths: [String]
             var operations: [TestJournalOperation]
         }
 
-        struct TestJournalOperation: Codable {
+        struct TestIdentity: Encodable {
+            var identity: SourceFileIdentity
+            var device: UInt64?
+
+            private enum CodingKeys: CodingKey {
+                case device
+            }
+
+            func encode(to encoder: Encoder) throws {
+                try identity.encode(to: encoder)
+                var container = encoder.container(keyedBy: CodingKeys.self)
+                try container.encodeIfPresent(device, forKey: .device)
+            }
+        }
+
+        struct TestJournalOperation: Encodable {
             var operation: FileMoveOperation
-            var sourceIdentity: SourceFileIdentity
+            var sourceIdentity: TestIdentity
             var preservesFileIdentity: Bool
         }
 
@@ -330,8 +656,11 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
                     )
                     return TestJournalOperation(
                         operation: operation,
-                        sourceIdentity: identity,
-                        preservesFileIdentity: true
+                        sourceIdentity: TestIdentity(
+                            identity: identity,
+                            device: recordedDevice
+                        ),
+                        preservesFileIdentity: !isBetweenVolumes
                     )
                 }
             )

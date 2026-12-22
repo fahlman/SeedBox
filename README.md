@@ -119,7 +119,7 @@ Seed Box stores:
 - a record of each folder move while it runs, in
   `Application Support/Seed Box/File Transactions`, so an interrupted move can be
   undone
-- a saved-search file it couldn't read, kept in
+- a saved-search file, Activity log or folder-move record it couldn't read, kept in
   `Application Support/Seed Box/Recovered Data`
 
 The selected Stardew Valley `Mods` folder remains the only place Seed Box puts
