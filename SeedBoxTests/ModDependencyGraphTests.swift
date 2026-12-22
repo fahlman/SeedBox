@@ -105,7 +105,7 @@ final class ModDependencyGraphTests: SeedBoxTestCase {
         let graph = ModDependencyGraph(mods: mods)
 
         XCTAssertFalse(pack.hasMissingRequiredDependencies)
-        XCTAssertEqual(graph.dependencyStatuses(for: pack).map(\.state), [.satisfied])
+        XCTAssertEqual(graph.dependencyStatuses(for: pack).map(\.problem), [nil])
 
         let copies = mods.filter { $0.displayName == "Library" }
         let enabledCopy = try XCTUnwrap(copies.first(where: \.isEnabled))

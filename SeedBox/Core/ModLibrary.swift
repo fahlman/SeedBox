@@ -362,7 +362,7 @@ enum ModLibrary {
 
             let folderToken = archivedMod.enabledFolderName.normalizedFolderToken
             let matchingLocation = ModInstalledCatalog.matchingInstalledMod(
-                normalizedUniqueID: archivedMod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID,
+                normalizedUniqueID: archivedMod.manifest?.normalizedUniqueID,
                 destinationToken: folderToken,
                 installedMods: currentLocations
             )

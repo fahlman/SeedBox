@@ -137,7 +137,7 @@ struct ModDetailInspector: View {
                                     .foregroundStyle(.secondary)
                                     .lineLimit(1)
 
-                                if status.state == .missing,
+                                if status.problem == .missing,
                                    let pageURL = dependencyPageURLs[status.requirement.normalizedUniqueID] {
                                     Link(
                                         AppStrings.Problems.getMod(status.displayName),
@@ -287,8 +287,8 @@ struct ModDetailInspector: View {
 
 private extension ModDependencyStatus {
     var systemImage: String {
-        switch state {
-        case .satisfied:
+        switch problem {
+        case nil:
             return "checkmark.circle"
         case .missing:
             return "questionmark.circle"
@@ -300,18 +300,13 @@ private extension ModDependencyStatus {
     }
 
     var foregroundStyle: Color {
-        switch state {
-        case .satisfied:
-            return .green
-        case .missing, .disabled, .versionTooOld:
-            return .orange
-        }
+        problem == nil ? .green : .orange
     }
 
     var detailText: String {
         var segments: [String] = [
             isRequired ? AppStrings.ModInspector.requiredDependency : AppStrings.ModInspector.optionalDependency,
-            state.displayText
+            problem?.displayText ?? AppStrings.ModInspector.satisfied
         ]
         if let minimumVersionText {
             segments.append(AppStrings.ModInspector.minimumVersion(minimumVersionText))
@@ -323,11 +318,9 @@ private extension ModDependencyStatus {
     }
 }
 
-private extension ModDependencyStatusState {
+private extension ModDependencyProblem {
     var displayText: String {
         switch self {
-        case .satisfied:
-            return AppStrings.ModInspector.satisfied
         case .missing:
             return AppStrings.ModInspector.missing
         case .disabled:

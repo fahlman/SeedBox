@@ -25,7 +25,7 @@ struct ArchivedModInfo: Identifiable, Equatable, Sendable {
     }
 
     var displayName: String {
-        manifest?.name?.trimmedNonEmpty ?? enabledFolderName
+        manifest?.displayName ?? enabledFolderName
     }
 
     var versionText: String {
@@ -364,10 +364,9 @@ enum ModArchive {
         in mods: [ModInfo]
     ) -> ModInfo? {
         let matches = mods.filter { archivedMod.matches($0) }
-        let archivedID = archivedMod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID
         let sameID = matches.filter { mod in
-            archivedID != nil
-                && mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID == archivedID
+            mod.manifest?.normalizedUniqueID != nil
+                && mod.manifest?.normalizedUniqueID == archivedMod.manifest?.normalizedUniqueID
         }
         return sameID.copyInUse ?? matches.copyInUse
     }
@@ -618,8 +617,8 @@ enum ModArchive {
 
 private extension ArchivedModInfo {
     func matches(_ mod: ModInfo) -> Bool {
-        if let archivedUniqueID = manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID,
-           let modUniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID {
+        if let archivedUniqueID = manifest?.normalizedUniqueID,
+           let modUniqueID = mod.manifest?.normalizedUniqueID {
             return archivedUniqueID == modUniqueID
         }
 

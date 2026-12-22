@@ -105,15 +105,20 @@ enum ModSetStore {
             return newSet(named: AppStrings.ModSetNames.untitledSet, from: sourceSet)
         }
 
-        let normalizedName = trimmedName.lowercased()
-        let nameAlreadyExists = existingSets.contains { set in
-            set.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() == normalizedName
-        }
-        if nameAlreadyExists {
+        if hasSet(named: trimmedName, in: existingSets) {
             throw ModSetStoreError.duplicateSetName(trimmedName)
         }
 
         return newSet(named: trimmedName, from: sourceSet)
+    }
+
+    /// Whether a set already has `name`, ignoring letter case and the spaces
+    /// around it.
+    static func hasSet(named name: String, in sets: [ModSet]) -> Bool {
+        func comparable(_ name: String) -> String {
+            name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
+        }
+        return sets.contains { comparable($0.name) == comparable(name) }
     }
 
     private static func newSet(named name: String, from sourceSet: ModSet) -> ModSet {

@@ -15,13 +15,7 @@ enum ModInstallPlanner {
     }
 
     static func identity(for candidate: ModInstallCandidate) -> ModInstallIdentity? {
-        guard let uniqueID = candidate.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID,
-              !uniqueID.isEmpty
-        else {
-            return nil
-        }
-
-        return .uniqueID(uniqueID)
+        candidate.manifest?.normalizedUniqueID.map(ModInstallIdentity.uniqueID)
     }
 
     static func previewAction(
@@ -91,20 +85,8 @@ enum ModInstallPlanner {
         for candidate: ModInstallCandidate,
         fallback: String? = nil
     ) -> String {
-        candidate.manifest?.name?.trimmedNonEmpty
+        candidate.manifest?.displayName
             ?? fallback
             ?? candidate.destinationFolderName.trimmingPrefix(Character("."))
-    }
-
-    static func typeText(for manifest: ModManifest?) -> String {
-        guard let manifest else {
-            return AppStrings.Mods.unknown
-        }
-
-        if manifest.contentPackFor?.uniqueID?.caseInsensitiveCompare("Pathoschild.ContentPatcher") == .orderedSame {
-            return AppStrings.Mods.contentPatcher
-        }
-
-        return AppStrings.Mods.smapi
     }
 }

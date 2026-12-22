@@ -80,7 +80,7 @@ struct ModInstallClassifier {
         destinationToken: String,
         destinationURL: URL
     ) throws -> ClassifiedInstallCandidate.Resolution {
-        let normalizedUniqueID = candidate.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID
+        let normalizedUniqueID = candidate.manifest?.normalizedUniqueID
         let pendingInstall = ModInstalledCatalog.matchingInstalledMod(
             normalizedUniqueID: normalizedUniqueID,
             destinationToken: destinationToken,
@@ -125,7 +125,7 @@ struct ModInstallClassifier {
         return .install(destinationURL: installURL)
     }
 
-    /// Whether an installed mod, or one that this import adds, has the folder name.
+    /// Whether a folder in the Mods folder, or one that this import adds, has the name.
     private func isTaken(_ folderToken: String) -> Bool {
         topFolderURLsByToken[folderToken] != nil
             || pendingInstalls.contains { $0.folderName.normalizedFolderToken == folderToken }

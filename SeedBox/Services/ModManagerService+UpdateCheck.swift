@@ -165,7 +165,7 @@ extension ModManagerService {
         var uniqueIDs: [String] = []
         var copiesByID: [String: [ModInfo]] = [:]
         for mod in mods {
-            guard let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID else {
+            guard let uniqueID = mod.manifest?.normalizedUniqueID else {
                 continue
             }
             if copiesByID[uniqueID] == nil {

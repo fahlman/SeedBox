@@ -255,7 +255,7 @@ struct ModManagerState: Equatable, Sendable {
     /// Check results are point-in-time; installing or updating a mod after a
     /// check makes its entry stale, so freshness is decided here.
     func availableUpdate(for mod: ModInfo) -> ModAvailableUpdate? {
-        guard let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID,
+        guard let uniqueID = mod.manifest?.normalizedUniqueID,
               let update = availableUpdates.first(where: { $0.modID == uniqueID }),
               !ModVersionComparator.version(
                 mod.manifest?.version,

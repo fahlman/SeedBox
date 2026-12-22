@@ -92,17 +92,11 @@ struct ModDependencyIssue: Equatable, Sendable {
     }
 }
 
-enum ModDependencyStatusState: Equatable, Sendable {
-    case satisfied
-    case missing
-    case disabled
-    case versionTooOld
-}
-
 struct ModDependencyStatus: Identifiable, Equatable, Sendable {
     var id: String { requirement.normalizedUniqueID }
     var requirement: ModDependencyRequirement
-    var state: ModDependencyStatusState
+    /// Why the requirement isn't met, or nil if it is.
+    var problem: ModDependencyProblem?
     var displayName: String
     var matchedModID: String?
     var matchedModVersion: String?
@@ -126,7 +120,7 @@ struct ModDependencyGraph: Sendable {
 
         var copiesByUniqueID: [String: [ModInfo]] = [:]
         for mod in mods {
-            guard let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID else {
+            guard let uniqueID = mod.manifest?.normalizedUniqueID else {
                 continue
             }
 
@@ -259,7 +253,7 @@ struct ModDependencyGraph: Sendable {
     }
 
     func dependents(of mod: ModInfo) -> [ModInfo] {
-        guard let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID else {
+        guard let uniqueID = mod.manifest?.normalizedUniqueID else {
             return []
         }
 
@@ -276,43 +270,11 @@ struct ModDependencyGraph: Sendable {
     }
 
     func dependencyStatuses(for mod: ModInfo) -> [ModDependencyStatus] {
-        let enabledModIDs = Set(mods.filter(\.isEnabled).map(\.id))
-        let ownUniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID
-
-        return mod.dependencyRequirements.compactMap { requirement in
-            let normalizedID = requirement.normalizedUniqueID
-            guard !normalizedID.isEmpty, normalizedID != ownUniqueID else {
-                return nil
-            }
-
-            guard let installedMod = self.installedMod(for: requirement, enabledModIDs: enabledModIDs) else {
-                return ModDependencyStatus(
-                    requirement: requirement,
-                    state: .missing,
-                    displayName: requirement.uniqueID,
-                    matchedModID: nil,
-                    matchedModVersion: nil
-                )
-            }
-
-            let installedVersion = installedMod.manifest?.version?.trimmedNonEmpty
-            let state: ModDependencyStatusState
-            if !ModVersionComparator.version(installedVersion, satisfiesMinimum: requirement.minimumVersion) {
-                state = .versionTooOld
-            } else if !enabledModIDs.contains(installedMod.id) {
-                state = .disabled
-            } else {
-                state = .satisfied
-            }
-
-            return ModDependencyStatus(
-                requirement: requirement,
-                state: state,
-                displayName: installedMod.displayName,
-                matchedModID: installedMod.id,
-                matchedModVersion: installedVersion
-            )
-        }
+        statuses(
+            of: mod.dependencyRequirements,
+            for: mod,
+            enabledModIDs: Set(mods.filter(\.isEnabled).map(\.id))
+        )
         .sorted { lhs, rhs in
             switch (lhs.isRequired, rhs.isRequired) {
             case (true, false):
@@ -322,6 +284,52 @@ struct ModDependencyGraph: Sendable {
             default:
                 return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
             }
+        }
+    }
+
+    /// How each of `mod`'s requirements stands when the mods in `enabledModIDs`
+    /// are on. A mod that requires itself has nothing to meet.
+    private func statuses(
+        of requirements: [ModDependencyRequirement],
+        for mod: ModInfo,
+        enabledModIDs: Set<ModInfo.ID>
+    ) -> [ModDependencyStatus] {
+        requirements.compactMap { requirement in
+            let normalizedID = requirement.normalizedUniqueID
+            guard !normalizedID.isEmpty, normalizedID != mod.manifest?.normalizedUniqueID else {
+                return nil
+            }
+
+            guard let installedMod = self.installedMod(
+                for: requirement,
+                enabledModIDs: enabledModIDs
+            ) else {
+                return ModDependencyStatus(
+                    requirement: requirement,
+                    problem: .missing,
+                    displayName: requirement.uniqueID,
+                    matchedModID: nil,
+                    matchedModVersion: nil
+                )
+            }
+
+            let installedVersion = installedMod.manifest?.version?.trimmedNonEmpty
+            let problem: ModDependencyProblem?
+            if !ModVersionComparator.version(installedVersion, satisfiesMinimum: requirement.minimumVersion) {
+                problem = .versionTooOld
+            } else if !enabledModIDs.contains(installedMod.id) {
+                problem = .disabled
+            } else {
+                problem = nil
+            }
+
+            return ModDependencyStatus(
+                requirement: requirement,
+                problem: problem,
+                displayName: installedMod.displayName,
+                matchedModID: installedMod.id,
+                matchedModVersion: installedVersion
+            )
         }
     }
 
@@ -397,55 +405,21 @@ struct ModDependencyGraph: Sendable {
 
     private func unsatisfiedRequirements(
         _ requirements: [ModDependencyRequirement],
-        for mod: ModInfo? = nil,
-        enabledModIDs: Set<String>
+        for mod: ModInfo,
+        enabledModIDs: Set<ModInfo.ID>
     ) -> [ModDependencyResolution] {
-        let ownUniqueID = mod?.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID
-
-        return requirements.compactMap { requirement in
-            let normalizedID = requirement.normalizedUniqueID
-            guard !normalizedID.isEmpty, normalizedID != ownUniqueID else {
-                return nil
-            }
-
-            guard let installedMod = self.installedMod(for: requirement, enabledModIDs: enabledModIDs) else {
-                return ModDependencyResolution(
-                    requirement: requirement,
-                    problem: .missing,
-                    matchedModID: nil,
-                    matchedModName: nil,
-                    matchedModVersion: nil
+        statuses(of: requirements, for: mod, enabledModIDs: enabledModIDs).compactMap { status in
+            status.problem.map { problem in
+                ModDependencyResolution(
+                    requirement: status.requirement,
+                    problem: problem,
+                    matchedModID: status.matchedModID,
+                    matchedModName: status.matchedModID == nil ? nil : status.displayName,
+                    matchedModVersion: status.matchedModVersion
                 )
             }
-
-            let installedVersion = installedMod.manifest?.version?.trimmedNonEmpty
-            guard ModVersionComparator.version(
-                installedVersion,
-                satisfiesMinimum: requirement.minimumVersion
-            ) else {
-                return ModDependencyResolution(
-                    requirement: requirement,
-                    problem: .versionTooOld,
-                    matchedModID: installedMod.id,
-                    matchedModName: installedMod.displayName,
-                    matchedModVersion: installedVersion
-                )
-            }
-
-            guard enabledModIDs.contains(installedMod.id) else {
-                return ModDependencyResolution(
-                    requirement: requirement,
-                    problem: .disabled,
-                    matchedModID: installedMod.id,
-                    matchedModName: installedMod.displayName,
-                    matchedModVersion: installedVersion
-                )
-            }
-
-            return nil
         }
     }
-
 }
 
 private extension ModDependencyProblem {

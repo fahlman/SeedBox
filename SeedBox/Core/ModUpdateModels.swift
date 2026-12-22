@@ -51,7 +51,7 @@ enum SMAPIIdentifiers {
     ]
 
     static func isBundledMod(_ mod: ModInfo) -> Bool {
-        if let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID,
+        if let uniqueID = mod.manifest?.normalizedUniqueID,
            bundledModIDs.contains(uniqueID) {
             return true
         }

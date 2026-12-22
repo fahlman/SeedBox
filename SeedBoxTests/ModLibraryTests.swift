@@ -165,6 +165,31 @@ final class ModLibraryTests: SeedBoxTestCase {
         XCTAssertEqual(mod.missingOptionalDependenciesText, "Missing optional: Framework.Optional is not installed")
     }
 
+    func testAModWithABlankNameShowsItsFolderNameEverywhere() throws {
+        let install = try makeInstall()
+        let modURL = try makeInstalledMod(name: " ", in: install, folderName: "FruitTrees")
+
+        let mod = try XCTUnwrap(ModLibrary.scan(install: install).first)
+        XCTAssertEqual(mod.displayName, "FruitTrees")
+        XCTAssertEqual(
+            ModInstalledCatalog.locations(in: install.modDirectoryURL, fileManager: .default)
+                .map(\.displayName),
+            ["FruitTrees"]
+        )
+
+        let preview = try ModLibrary.previewImport(from: [modURL], into: install)
+        defer {
+            ModLibrary.discardImportPreview(preview)
+        }
+        XCTAssertEqual(preview.items.map(\.displayName), ["FruitTrees"])
+
+        _ = try ModLibrary.archive(mod, into: install)
+        XCTAssertEqual(
+            try ModArchive.archivedMods(in: install.archivedModsDirectoryURL).map(\.displayName),
+            ["FruitTrees"]
+        )
+    }
+
     func testPreflightWarnsWhenEnablingModWithMissingRequiredDependency() throws {
         let modsDirectory = try makeModsDirectory()
         let install = makeInstall(modsDirectory: modsDirectory)

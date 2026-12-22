@@ -114,9 +114,9 @@ enum ModFilterEngine {
         case .disabled:
             return !mod.isEnabled
         case .smapiMods:
-            return !mod.isContentPatcherContentPack
+            return mod.manifest?.isContentPatcherPack != true
         case .contentPatcherMods:
-            return mod.isContentPatcherContentPack
+            return mod.manifest?.isContentPatcherPack == true
         case .updatesAvailable:
             return context.availableUpdateModIDs.contains(mod.id)
         case .errors:
@@ -263,11 +263,5 @@ enum ModFilterEngine {
         }
 
         return ids
-    }
-}
-
-extension ModInfo {
-    var isContentPatcherContentPack: Bool {
-        manifest?.contentPackFor?.uniqueID?.caseInsensitiveCompare("Pathoschild.ContentPatcher") == .orderedSame
     }
 }

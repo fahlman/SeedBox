@@ -192,12 +192,8 @@ extension ModManagerService {
             return nextState
         }
 
-        let hasConflict = nextState.modSets.contains { set in
-            set.id != currentSet.id
-                && set.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
-                == trimmedName.lowercased()
-        }
-        if hasConflict {
+        let otherSets = nextState.modSets.filter { $0.id != currentSet.id }
+        if ModSetStore.hasSet(named: trimmedName, in: otherSets) {
             recordFailure(AppStrings.Errors.duplicateModSetName(trimmedName), in: &nextState)
             return nextState
         }

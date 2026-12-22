@@ -19,7 +19,7 @@ struct InstalledModLocation: Equatable {
     }
 
     var displayName: String {
-        manifest?.name ?? folderName.trimmingPrefix(Character("."))
+        manifest?.displayName ?? folderName.trimmingPrefix(Character("."))
     }
 
     var version: String? {
@@ -27,7 +27,7 @@ struct InstalledModLocation: Equatable {
     }
 
     var normalizedUniqueID: String? {
-        manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID
+        manifest?.normalizedUniqueID
     }
 
     fileprivate var isDirectlyInsideMods: Bool {

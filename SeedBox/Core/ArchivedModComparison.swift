@@ -111,7 +111,7 @@ struct ArchivedModComparison: Equatable, Sendable {
 
         switch field {
         case .name:
-            return manifest.name?.trimmedNonEmpty
+            return manifest.displayName
         case .version:
             return manifest.version?.trimmedNonEmpty
         case .uniqueID:

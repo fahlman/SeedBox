@@ -349,7 +349,7 @@ enum ModInstallWorkflow {
                         destinationFolderName: classified.destinationFolderName,
                         existingFolderName: existingMod?.folderName,
                         action: action,
-                        typeText: ModInstallPlanner.typeText(for: candidate.manifest)
+                        typeText: candidate.manifest?.typeText ?? AppStrings.Mods.unknown
                     )
                 )
             }

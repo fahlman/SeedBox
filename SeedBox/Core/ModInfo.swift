@@ -44,15 +44,15 @@ struct ModInfo: Identifiable, Equatable, Sendable {
     }
 
     var displayName: String {
-        manifest?.name ?? enabledFolderName
+        manifest?.displayName ?? enabledFolderName
     }
 
     var versionText: String {
-        manifest?.version ?? AppStrings.Mods.unknownVersion
+        manifest?.version?.trimmedNonEmpty ?? AppStrings.Mods.unknownVersion
     }
 
     var authorText: String {
-        manifest?.author ?? AppStrings.Mods.unknownAuthor
+        manifest?.author?.trimmedNonEmpty ?? AppStrings.Mods.unknownAuthor
     }
 
     var descriptionText: String? {
@@ -139,15 +139,7 @@ struct ModInfo: Identifiable, Equatable, Sendable {
     }
 
     var typeText: String {
-        guard let manifest else {
-            return AppStrings.Mods.unknown
-        }
-
-        if manifest.contentPackFor?.uniqueID?.caseInsensitiveCompare("Pathoschild.ContentPatcher") == .orderedSame {
-            return AppStrings.Mods.contentPatcher
-        }
-
-        return AppStrings.Mods.smapi
+        manifest?.typeText ?? AppStrings.Mods.unknown
     }
 
     var updateSourceText: String {

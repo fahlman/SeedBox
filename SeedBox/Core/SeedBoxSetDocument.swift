@@ -125,7 +125,7 @@ enum SeedBoxSetCodec {
             disabledMods.append(
                 SeedBoxSetDocument.ExportedMod(
                     folderName: canonicalName,
-                    modName: usableMetadata(manifest?.name),
+                    modName: usableMetadata(manifest?.displayName),
                     uniqueID: usableMetadata(manifest?.uniqueID),
                     version: usableMetadata(manifest?.version)
                 )
@@ -234,18 +234,13 @@ enum SeedBoxSetCodec {
     }
 
     private static func uniqueName(_ base: String, among existingSets: [ModSet]) -> String {
-        let takenNames = Set(
-            existingSets.map { $0.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased() }
-        )
-        guard takenNames.contains(base.lowercased()) else {
-            return base
-        }
-
+        var name = base
         var suffix = 2
-        while takenNames.contains("\(base) \(suffix)".lowercased()) {
+        while ModSetStore.hasSet(named: name, in: existingSets) {
+            name = "\(base) \(suffix)"
             suffix += 1
         }
-        return "\(base) \(suffix)"
+        return name
     }
 
     private static func validateContents(

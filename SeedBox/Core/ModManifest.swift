@@ -68,3 +68,25 @@ struct ModManifest: Codable, Equatable, Sendable {
         )
     }()
 }
+
+extension ModManifest {
+    /// The mod's name, or nil if it is blank. What has the manifest falls back
+    /// to its folder's name.
+    var displayName: String? {
+        name?.trimmedNonEmpty
+    }
+
+    /// The ID in the form that mods are compared by, or nil if it is blank.
+    var normalizedUniqueID: String? {
+        uniqueID?.trimmedNonEmpty?.normalizedDependencyID
+    }
+
+    var isContentPatcherPack: Bool {
+        contentPackFor?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID
+            == "Pathoschild.ContentPatcher".normalizedDependencyID
+    }
+
+    var typeText: String {
+        isContentPatcherPack ? AppStrings.Mods.contentPatcher : AppStrings.Mods.smapi
+    }
+}
