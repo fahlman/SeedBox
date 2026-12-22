@@ -490,13 +490,13 @@ final class ModUndoRegistrarTests: SeedBoxTestCase {
         let mod = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "Content Patcher" })
         await viewModel.deleteMod(mod)
         XCTAssertFalse(viewModel.state.mods.contains { $0.displayName == "Content Patcher" })
-        XCTAssertTrue(ModUndoRegistrar.canUndoDeletion(of: "ContentPatcher", in: viewModel.state))
+        XCTAssertNotNil(viewModel.state.deletedMod(ModUndoTarget(mod)))
 
         undoManager.beginUndoGrouping()
         ModUndoRegistrar.registerModDeletion(
             in: undoManager,
             viewModel: viewModel,
-            folderName: "ContentPatcher"
+            copy: ModUndoTarget(mod)
         )
         undoManager.endUndoGrouping()
 
@@ -518,9 +518,9 @@ final class ModUndoRegistrarTests: SeedBoxTestCase {
         let mod = try XCTUnwrap(viewModel.state.mods.first)
 
         await viewModel.deleteMod(mod)
-        XCTAssertTrue(ModUndoRegistrar.canUndoDeletion(of: "Alpha", in: viewModel.state))
+        XCTAssertNotNil(viewModel.state.deletedMod(ModUndoTarget(mod)))
 
-        await viewModel.restoreMostRecentDeletedMod(folderName: "Alpha")
+        await viewModel.restoreDeletedMod(ModUndoTarget(mod))
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), ["Alpha": false])
     }
 
@@ -542,7 +542,7 @@ final class ModUndoRegistrarTests: SeedBoxTestCase {
         ModUndoRegistrar.registerModDeletion(
             in: undoManager,
             viewModel: viewModel,
-            folderName: "ContentPatcher"
+            copy: ModUndoTarget(mod)
         )
         undoManager.endUndoGrouping()
 
@@ -572,13 +572,13 @@ final class ModUndoRegistrarTests: SeedBoxTestCase {
         let archive = try XCTUnwrap(viewModel.state.archivedMods.first { $0.reason == .deleted })
         await viewModel.restoreArchivedMods([archive])
         XCTAssertTrue(viewModel.state.mods.contains { $0.displayName == "Content Patcher" })
-        XCTAssertTrue(ModUndoRegistrar.canUndoRestoration(of: "ContentPatcher", in: viewModel.state))
+        XCTAssertNotNil(viewModel.state.installedMod(ModUndoTarget(archive)))
 
         undoManager.beginUndoGrouping()
         ModUndoRegistrar.registerModRestoration(
             in: undoManager,
             viewModel: viewModel,
-            folderName: "ContentPatcher"
+            copy: ModUndoTarget(archive)
         )
         undoManager.endUndoGrouping()
 
@@ -590,6 +590,57 @@ final class ModUndoRegistrarTests: SeedBoxTestCase {
         // Redo restores it again.
         undoManager.redo()
         try await waitUntil { viewModel.state.mods.contains { $0.displayName == "Content Patcher" } }
+    }
+
+    func testUndoLeavesACopyInstalledSinceTheDeletion() async throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Alpha", in: install, version: "1.0.0")
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+        let mod = try XCTUnwrap(viewModel.state.mods.first)
+        await viewModel.deleteMod(mod)
+        undoManager.beginUndoGrouping()
+        ModUndoRegistrar.registerModDeletion(in: undoManager, viewModel: viewModel, copy: ModUndoTarget(mod))
+        undoManager.endUndoGrouping()
+        // The same mod, in a folder with another name.
+        try makeInstalledMod(
+            name: "Alpha",
+            in: install,
+            folderName: "Alpha 2",
+            version: "2.0.0",
+            uniqueID: try XCTUnwrap(mod.manifest?.uniqueID)
+        )
+        await viewModel.refresh()
+
+        undoManager.undo()
+        await viewModel.waitUntilUndoOperationsComplete()
+
+        XCTAssertEqual(viewModel.state.mods.map(\.manifest?.version), ["2.0.0"])
+        XCTAssertFalse(undoManager.canRedo)
+    }
+
+    func testUndoLeavesACopyUpdatedSinceTheRestore() async throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Alpha", in: install, version: "1.0.0")
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+        await viewModel.deleteMod(try XCTUnwrap(viewModel.state.mods.first))
+        let archive = try XCTUnwrap(viewModel.state.archivedMods.first)
+        let restoredMods = await viewModel.restoreArchivedMods([archive])
+        let restoredMod = try XCTUnwrap(restoredMods.first)
+        undoManager.beginUndoGrouping()
+        ModUndoRegistrar.registerModRestoration(in: undoManager, viewModel: viewModel, copy: restoredMod)
+        undoManager.endUndoGrouping()
+        let updateURL = try makeModPackage(name: "Alpha", in: makeDownloadsDirectory(), version: "2.0.0")
+        await addMods(from: [updateURL], to: viewModel)
+
+        undoManager.undo()
+        await viewModel.waitUntilUndoOperationsComplete()
+
+        XCTAssertEqual(viewModel.state.mods.map(\.manifest?.version), ["2.0.0"])
+        XCTAssertFalse(undoManager.canRedo)
     }
 
     private func installedState(of displayName: String, in viewModel: ModManagerViewModel) -> Bool? {

@@ -180,6 +180,21 @@ struct ModManagerState: Equatable, Sendable {
         activityStatus?.severity ?? .info
     }
 
+    func installedMod(_ copy: ModUndoTarget) -> ModInfo? {
+        mods.first { ModUndoTarget($0) == copy }
+    }
+
+    /// The archived mod that undoing the deletion of `copy` brings back. It is nil
+    /// while the mod is installed, because restoring would replace that copy.
+    func deletedMod(_ copy: ModUndoTarget) -> ArchivedModInfo? {
+        guard !mods.contains(where: { ModUndoTarget($0).isSameMod(as: copy) }) else {
+            return nil
+        }
+        return archivedMods
+            .filter { $0.reason == .deleted && ModUndoTarget($0) == copy }
+            .max { ($0.archivedDate ?? .distantPast) < ($1.archivedDate ?? .distantPast) }
+    }
+
     var duplicateGroups: [ModDuplicateGroup] {
         ModManagerInsights.duplicateGroups(in: mods)
     }

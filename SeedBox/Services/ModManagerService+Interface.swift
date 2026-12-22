@@ -232,59 +232,29 @@ extension ModManagerService {
 
     func restoreArchivedModsResult(
         ids: [ArchivedModInfo.ID]
-    ) -> ModManagerServiceResult<[String]> {
+    ) -> ModManagerServiceResult<[ModUndoTarget]> {
         loadModsIfNeeded()
         let requestedIDs = Set(ids)
-        let candidates = state.archivedMods.filter { requestedIDs.contains($0.id) }
-        let installedTokens = Set(state.mods.map { $0.enabledFolderName.normalizedFolderToken })
+        let candidates = state.archivedMods.filter { requestedIDs.contains($0.id) }.map { ModUndoTarget($0) }
+        let previousMods = state.mods.map { ModUndoTarget($0) }
         let nextState = restoreArchivedMods(ids: ids)
-        let restoredFolderNames = candidates.compactMap { archivedMod -> String? in
-            let token = archivedMod.enabledFolderName.normalizedFolderToken
-            guard !installedTokens.contains(token),
-                  nextState.mods.contains(where: {
-                      $0.enabledFolderName.normalizedFolderToken == token
-                  })
-            else {
-                return nil
-            }
-            return archivedMod.enabledFolderName
+        let restoredMods = candidates.filter { copy in
+            !previousMods.contains { $0.isSameMod(as: copy) } && nextState.installedMod(copy) != nil
         }
-        return ModManagerServiceResult(state: nextState, value: restoredFolderNames)
+        return ModManagerServiceResult(state: nextState, value: restoredMods)
     }
 
-    func restoreMostRecentDeletedModResult(
-        folderName: String
-    ) -> ModManagerServiceResult<Bool> {
-        let token = folderName.normalizedFolderToken
-        guard let archive = state.archivedMods
-            .filter({
-                $0.reason == .deleted
-                    && $0.enabledFolderName.normalizedFolderToken == token
-            })
-            .max(by: {
-                ($0.archivedDate ?? .distantPast)
-                    < ($1.archivedDate ?? .distantPast)
-            })
-        else {
+    func restoreDeletedModResult(_ copy: ModUndoTarget) -> ModManagerServiceResult<Bool> {
+        guard let archivedMod = state.deletedMod(copy) else {
             return ModManagerServiceResult(state: state, value: false)
         }
 
-        let result = restoreArchivedModsResult(ids: [archive.id])
-        return ModManagerServiceResult(
-            state: result.state,
-            value: result.value.contains {
-                $0.normalizedFolderToken == token
-            }
-        )
+        let result = restoreArchivedModsResult(ids: [archivedMod.id])
+        return ModManagerServiceResult(state: result.state, value: result.value.contains(copy))
     }
 
-    func deleteInstalledModResult(
-        folderName: String
-    ) -> ModManagerServiceResult<Bool> {
-        let token = folderName.normalizedFolderToken
-        guard let mod = state.mods.first(where: {
-            $0.enabledFolderName.normalizedFolderToken == token
-        }) else {
+    func deleteInstalledModResult(_ copy: ModUndoTarget) -> ModManagerServiceResult<Bool> {
+        guard let mod = state.installedMod(copy) else {
             return ModManagerServiceResult(state: state, value: false)
         }
         return deleteModResult(id: mod.id)
