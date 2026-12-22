@@ -402,26 +402,21 @@ enum CrashDiagnosticsExporter {
             .sorted { $0.count > $1.count }
     }
 
-    /// Matches where a path starts, inside one line of text.
-    private static let pathStartPattern = #"^\s*/|file:/|~/|/(?:Users|Volumes|private|var|tmp)/"#
+    /// Matches where a path starts: a line that begins with a slash, or one of
+    /// the places a private path begins.
+    private static let pathStartPattern = #"(?m)^\s*/|file:/|~/|/(?:Users|Volumes|private|var|tmp)/"#
 
+    /// Removes everything from the first path on. Folder names can contain
+    /// spaces, punctuation and line breaks, so nothing marks where a path ends,
+    /// and a longer name can begin with a known path.
     fileprivate static func redacted(_ text: String, knownPrivatePaths: [String]) -> String {
-        text
-            .split(omittingEmptySubsequences: false, whereSeparator: \.isNewline)
-            .map { redactedLine(String($0), knownPrivatePaths: knownPrivatePaths) }
-            .joined(separator: "\n")
-    }
-
-    /// Folder names can contain spaces and punctuation, so nothing marks where a
-    /// path ends. The rest of the line goes with it.
-    private static func redactedLine(_ line: String, knownPrivatePaths: [String]) -> String {
-        let pathStarts = [line.range(of: pathStartPattern, options: .regularExpression)?.lowerBound]
-            + knownPrivatePaths.map { line.range(of: $0)?.lowerBound }
+        let pathStarts = [text.range(of: pathStartPattern, options: .regularExpression)?.lowerBound]
+            + knownPrivatePaths.map { text.range(of: $0)?.lowerBound }
         guard let pathStart = pathStarts.compactMap(\.self).min() else {
-            return line
+            return text
         }
 
-        return "\(line[..<pathStart])[redacted path]"
+        return "\(text[..<pathStart])[redacted path]"
     }
 
     private static func copyArchiveAtomically(
