@@ -5,7 +5,6 @@ import SwiftUI
 struct BisectionSheet: View {
     var session: ModBisectionSession
     var mods: [ModInfo]
-    var activityStatus: StatusEvent?
     var reportResult: (Bool) -> Void
     var cancel: () -> Void
 
@@ -77,12 +76,6 @@ struct BisectionSheet: View {
                 systemImage: "arrow.uturn.backward.circle",
                 text: presentation.safetyNote
             )
-
-            if let activityStatus, activityStatus.severity == .error {
-                Label(activityStatus.message, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
 
             HStack {
                 Button(role: .cancel) {

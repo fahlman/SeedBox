@@ -312,6 +312,10 @@ final class ModManagerViewModel {
         commit(await service.dismissLastSessionNotice())
     }
 
+    func dismissActionNotice(_ notice: ActionNotice) async {
+        commit(await service.dismissActionNotice(id: notice.id))
+    }
+
     func startBisection() async {
         commit(await service.startBisection())
     }

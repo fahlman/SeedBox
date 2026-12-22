@@ -74,18 +74,20 @@ extension ModManagerService {
         folderAccessCoordinator.performIfAvailable(state: &state, operation)
     }
 
-    /// Notes what Seed Box did.
+    /// Notes what Seed Box did, without showing it.
     func record(_ message: String, in state: inout ModManagerState) {
         state.activityStatus = StatusEvent(severity: .info, message: message)
     }
 
-    /// Notes that something the person asked for failed or was refused.
+    /// Notes that something the person asked for failed or was refused, and
+    /// shows them why.
     func recordFailure(_ message: String, in state: inout ModManagerState) {
         state.activityStatus = StatusEvent(severity: .error, message: message)
+        state.pendingActionNotice = ActionNotice(title: message)
     }
 
     /// Notes a problem Seed Box ran into on its own, such as while rescanning
-    /// the Mods folder.
+    /// the Mods folder. It isn't shown, because every later scan can repeat it.
     func recordBackgroundProblem(_ message: String, in state: inout ModManagerState) {
         state.activityStatus = StatusEvent(severity: .error, message: message)
     }

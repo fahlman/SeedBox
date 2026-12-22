@@ -16,6 +16,9 @@ struct SettingsView: View {
     @State private var isSavingDiagnostics = false
     @State private var isConfirmingDiagnosticsDeletion = false
     @State private var modUpdateStatus: StatusEvent?
+    @State private var actionNotice: ActionNotice?
+    @State private var actionNotices = NoticeTurn<ActionNotice>()
+    @Environment(\.appearsActive) private var appearsActive
     private var presentationState: ModManagerSettingsPresentationState {
         ModManagerSettingsPresentationState(viewModel: viewModel)
     }
@@ -300,6 +303,35 @@ struct SettingsView: View {
         .formStyle(.grouped)
         .padding(20)
         .frame(width: 560)
+        .alert(
+            actionNotice?.title ?? "",
+            isPresented: Binding(
+                get: { actionNotice != nil },
+                set: { isPresented in
+                    if !isPresented {
+                        actionNotice = nil
+                    }
+                }
+            ),
+            presenting: actionNotice
+        ) { _ in
+            Button(AppStrings.Common.ok) {
+                actionNotice = nil
+            }
+        } message: { notice in
+            if let detail = notice.detail {
+                Text(detail)
+            }
+        }
+        .onChange(of: viewModel.state.pendingActionNotice?.id) {
+            syncActionNotice()
+        }
+        .onChange(of: actionNotice?.id) {
+            syncActionNotice()
+        }
+        .onChange(of: appearsActive) {
+            syncActionNotice()
+        }
         .onAppear(perform: refreshDiagnosticsSummary)
         .onReceive(NotificationCenter.default.publisher(for: CrashDiagnosticsCollector.didStorePayloadNotification)) { _ in
             Task { @MainActor in
@@ -336,6 +368,26 @@ struct SettingsView: View {
             }
         }
         .fileDialogDefaultDirectory(viewModel.install.modDirectoryURL)
+    }
+
+    /// Shows why something chosen in Settings failed, when Settings is the
+    /// active window. Otherwise the main window shows it.
+    private func syncActionNotice() {
+        guard appearsActive else {
+            return
+        }
+        let notice = actionNotices.next(
+            viewModel.state.pendingActionNotice,
+            isAlertOpen: actionNotice != nil
+        )
+        guard let notice else {
+            return
+        }
+
+        actionNotice = notice
+        Task {
+            await viewModel.dismissActionNotice(notice)
+        }
     }
 
     /// Bridges a state-backed value and an async actor-routed setter into a

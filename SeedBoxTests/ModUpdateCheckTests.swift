@@ -268,6 +268,7 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         await viewModel.checkForModUpdates()
 
         XCTAssertEqual(viewModel.state.activityStatus?.severity, .error)
+        XCTAssertNil(viewModel.state.pendingActionNotice, "Checks run at launch, so they fail quietly.")
         XCTAssertTrue(viewModel.state.availableUpdates.isEmpty)
     }
 

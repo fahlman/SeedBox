@@ -163,7 +163,9 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Alpha": true, "Bravo": false, "Charlie": true, "Delta": true
         ])
-        XCTAssertTrue(viewModel.state.statusLineMessage.contains("Bravo"))
+        let notice = try XCTUnwrap(viewModel.state.pendingActionNotice)
+        XCTAssertEqual(notice.title, AppStrings.Bisection.title)
+        XCTAssertEqual(notice.detail, AppStrings.Status.bisectionIdentified("Bravo"))
         let auditEntry = try XCTUnwrap(viewModel.state.auditTrail.recentEntries.last)
         XCTAssertEqual(auditEntry.action, .problemSearch)
         XCTAssertEqual(auditEntry.details["event"], "finished")
@@ -275,6 +277,7 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         await viewModel.cancelBisection()
 
         XCTAssertNil(viewModel.state.bisectionSession)
+        XCTAssertNil(viewModel.state.pendingActionNotice)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Alpha": true, "Bravo": true, "Charlie": false
         ])
@@ -331,7 +334,7 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         await viewModel.cancelBisection()
 
         XCTAssertEqual(viewModel.state.bisectionSession, session)
-        XCTAssertEqual(viewModel.state.activityStatus?.severity, .error)
+        XCTAssertNotNil(viewModel.state.pendingActionNotice)
 
         try FileManager.default.removeItem(at: blockingURL)
         await viewModel.cancelBisection()

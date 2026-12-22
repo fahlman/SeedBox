@@ -3,6 +3,8 @@ import SwiftUI
 struct ModManagerViewPresentation {
     var sheet: ModManagerSheet?
     var alert: ModManagerAlert?
+    var actionNotices = NoticeTurn<ActionNotice>()
+    var lastSessionNotices = NoticeTurn<LastSessionNotice>()
     var isAddingMods = false
     var isChoosingModsFolder = false
     var isImportingModSet = false
@@ -24,6 +26,24 @@ struct ModManagerViewPresentation {
 
     mutating func resetSourceCleanupChoice() {
         remembersSourceCleanupChoice = false
+    }
+}
+
+/// Decides when a waiting notice is shown: one at a time, and each only once.
+struct NoticeTurn<Notice: Identifiable> {
+    /// Clearing a shown notice from the app's state can wait behind other work,
+    /// and it must not come back in the meantime.
+    private var lastShownID: Notice.ID?
+
+    /// The notice to show now, or nil if it was already shown or another alert
+    /// is open. A notice that has to wait is offered again when that alert closes.
+    mutating func next(_ waiting: Notice?, isAlertOpen: Bool) -> Notice? {
+        guard !isAlertOpen, let waiting, waiting.id != lastShownID else {
+            return nil
+        }
+
+        lastShownID = waiting.id
+        return waiting
     }
 }
 
@@ -65,7 +85,7 @@ enum ModManagerAlert: Identifiable {
     case switchModSet(ModSet)
     case dependency(DependencyConfirmation)
     case lastSessionNotice(LastSessionNotice)
-    case message(MessageAlert)
+    case actionNotice(ActionNotice)
 
     var id: String {
         switch self {
@@ -79,8 +99,8 @@ enum ModManagerAlert: Identifiable {
             return "dependency-\(confirmation.id)"
         case .lastSessionNotice(let notice):
             return "last-session-notice-\(notice.id)"
-        case .message(let alert):
-            return "message-\(alert.id)"
+        case .actionNotice(let notice):
+            return "action-notice-\(notice.id)"
         }
     }
 
@@ -96,16 +116,10 @@ enum ModManagerAlert: Identifiable {
             return confirmation.title
         case .lastSessionNotice:
             return AppStrings.Alerts.lastSessionNoticeTitle
-        case .message(let alert):
-            return alert.title
+        case .actionNotice(let notice):
+            return notice.title
         }
     }
-}
-
-struct MessageAlert: Identifiable {
-    var id = UUID()
-    var title: String
-    var message: String
 }
 
 struct DependencyConfirmation: Identifiable {

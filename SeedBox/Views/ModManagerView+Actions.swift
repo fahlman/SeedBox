@@ -282,33 +282,10 @@ extension ModManagerView {
             switch result {
             case .success(let session):
                 presentation.sheet = .importPreview(session)
-            case .failure(let outcome):
-                presentImportPreviewFailure(outcome)
+            case .failure:
+                // The view model has already recorded why.
+                break
             }
-        }
-    }
-
-    func presentImportPreviewFailure(_ outcome: WorkspaceActionOutcome) {
-        switch outcome {
-        case .completed:
-            break
-        case .failed(let message):
-            presentation.alert = .message(
-                MessageAlert(
-                    title: AppStrings.Alerts.couldNotPreviewModsTitle,
-                    message: message
-                )
-            )
-        case .folderAccessLost(let message):
-            guard let message else {
-                return
-            }
-            presentation.alert = .message(
-                MessageAlert(
-                    title: AppStrings.Alerts.couldNotPreviewModsTitle,
-                    message: message
-                )
-            )
         }
     }
 
@@ -550,14 +527,39 @@ extension ModManagerView {
         selectedModIDs.remove(id)
     }
 
+    /// Shows what went wrong in the last game session. It waits for an alert
+    /// that is already open, because Seed Box reports each session only once.
     func syncLastSessionNotice() {
-        guard let notice = viewModel.state.pendingLastSessionNotice,
-              presentation.alert == nil
-        else {
+        let notice = presentation.lastSessionNotices.next(
+            viewModel.state.pendingLastSessionNotice,
+            isAlertOpen: presentation.alert != nil
+        )
+        guard let notice else {
             return
         }
 
         presentation.alert = .lastSessionNotice(notice)
+    }
+
+    /// Shows what the last action has to say. It waits for an alert that is
+    /// already open, and for this window to be the active one, because Settings
+    /// shows notices about its own actions.
+    func syncActionNotice() {
+        guard appearsActive else {
+            return
+        }
+        let notice = presentation.actionNotices.next(
+            viewModel.state.pendingActionNotice,
+            isAlertOpen: presentation.alert != nil
+        )
+        guard let notice else {
+            return
+        }
+
+        presentation.alert = .actionNotice(notice)
+        Task {
+            await viewModel.dismissActionNotice(notice)
+        }
     }
 
     func syncSourceCleanupOffer() {

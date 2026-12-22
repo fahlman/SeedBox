@@ -115,7 +115,6 @@ extension ModManagerView {
                 BisectionSheet(
                     session: session,
                     mods: presentationState.state.mods,
-                    activityStatus: presentationState.state.activityStatus,
                     reportResult: { problemOccurred in
                         Task {
                             await viewModel.recordBisectionResult(
@@ -157,11 +156,30 @@ extension ModManagerView {
         )
     }
 
+    /// Shows the current alert on the window, or on the sheet covering it: a
+    /// window can't show an alert while it has a sheet open.
+    func showingAlerts(
+        on content: some View,
+        isSheet: Bool,
+        presentationState: ModManagerPresentationState
+    ) -> some View {
+        content.alert(
+            presentation.alert?.title ?? AppStrings.Alerts.dependencyWarning,
+            isPresented: alertIsPresented(isSheet: isSheet),
+            presenting: presentation.alert,
+            actions: alertActions,
+            message: { alert in
+                alertMessage(for: alert, presentationState: presentationState)
+            }
+        )
+    }
+
     @ViewBuilder
     func alertActions(for alert: ModManagerAlert) -> some View {
         switch alert {
         case .deleteMod(let mod):
             Button(AppStrings.Common.delete, role: .destructive) {
+                presentation.dismissAlert()
                 Task {
                     let didDelete = await viewModel.deleteMod(mod)
                     if didDelete {
@@ -174,7 +192,6 @@ extension ModManagerView {
                             folderName: mod.enabledFolderName
                         )
                     }
-                    presentation.dismissAlert()
                 }
             }
 
@@ -183,6 +200,7 @@ extension ModManagerView {
             }
         case .deleteModSet(let set):
             Button(AppStrings.Common.delete, role: .destructive) {
+                presentation.dismissAlert()
                 Task {
                     let dependents = ModSetResolver.sets(
                         directlyInheritingFrom: set.id,
@@ -199,7 +217,6 @@ extension ModManagerView {
                             actionName: AppStrings.Undo.deleteModSet
                         )
                     }
-                    presentation.dismissAlert()
                 }
             }
 
@@ -245,7 +262,7 @@ extension ModManagerView {
                     await viewModel.dismissLastSessionNotice()
                 }
             }
-        case .message:
+        case .actionNotice:
             Button(AppStrings.Common.ok) {
                 presentation.dismissAlert()
             }
@@ -274,8 +291,10 @@ extension ModManagerView {
             Text(confirmation.message)
         case .lastSessionNotice(let notice):
             Text(lastSessionNoticeMessage(for: notice))
-        case .message(let alert):
-            Text(alert.message)
+        case .actionNotice(let notice):
+            if let detail = notice.detail {
+                Text(detail)
+            }
         }
     }
 
@@ -290,9 +309,9 @@ extension ModManagerView {
         return sentences.joined(separator: " ")
     }
 
-    var alertIsPresented: Binding<Bool> {
+    private func alertIsPresented(isSheet: Bool) -> Binding<Bool> {
         Binding(
-            get: { presentation.alert != nil },
+            get: { presentation.alert != nil && isSheet == (presentation.sheet != nil) },
             set: { isPresented in
                 if !isPresented {
                     if case .lastSessionNotice = presentation.alert {
