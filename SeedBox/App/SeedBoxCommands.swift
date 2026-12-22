@@ -57,6 +57,11 @@ struct SeedBoxCommands: Commands {
 
             Divider()
 
+            commandButton(.enableSelectedMods)
+            commandButton(.disableSelectedMods)
+
+            Divider()
+
             commandButton(.showModInspector)
 
             Divider()

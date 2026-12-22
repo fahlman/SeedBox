@@ -7,7 +7,9 @@ enum ModManagerCommand {
     case createModSet
     case deleteModSet
     case deleteSelectedMod
+    case disableSelectedMods
     case duplicateModSet
+    case enableSelectedMods
     case exportModSet
     case importModSet
     case pruneExpiredArchives
@@ -46,8 +48,12 @@ enum ModManagerCommand {
             "folder.badge.minus"
         case .deleteSelectedMod:
             "trash"
+        case .disableSelectedMods:
+            "circle"
         case .duplicateModSet:
             "doc.on.doc"
+        case .enableSelectedMods:
+            "checkmark.circle"
         case .exportModSet:
             "square.and.arrow.up"
         case .importModSet:
@@ -111,7 +117,7 @@ enum ModManagerCommand {
             Shortcut("0", modifiers: [.command, .shift])
         case .showRestoreHistory:
             Shortcut("r", modifiers: [.command, .shift])
-        case .exportModSet, .importModSet, .revealArchivedModsFolder, .revealModsFolder:
+        case .disableSelectedMods, .enableSelectedMods, .exportModSet, .importModSet, .revealArchivedModsFolder, .revealModsFolder:
             nil
         }
     }
@@ -139,8 +145,12 @@ enum ModManagerCommand {
             AppStrings.Commands.deleteModSet
         case .deleteSelectedMod:
             AppStrings.Commands.deleteSelectedMod
+        case .disableSelectedMods:
+            AppStrings.Commands.disableSelectedMods
         case .duplicateModSet:
             AppStrings.Commands.duplicateModSet
+        case .enableSelectedMods:
+            AppStrings.Commands.enableSelectedMods
         case .exportModSet:
             AppStrings.Commands.exportModSet
         case .importModSet:
@@ -188,6 +198,10 @@ enum ModManagerCommand {
             state.canManageMods && state.selectedDeletableSet != nil
         case .deleteSelectedMod:
             state.canDeleteSelectedMod
+        case .disableSelectedMods:
+            state.canSetSelectedMods(enabled: false)
+        case .enableSelectedMods:
+            state.canSetSelectedMods(enabled: true)
         case .duplicateModSet:
             state.canManageMods && state.selectedSet != nil
         case .exportModSet:
@@ -237,8 +251,12 @@ enum ModManagerCommand {
             actions.deleteSelectedModSet()
         case .deleteSelectedMod:
             actions.deleteSelectedMod()
+        case .disableSelectedMods:
+            actions.disableSelectedMods()
         case .duplicateModSet:
             actions.duplicateSelectedModSet()
+        case .enableSelectedMods:
+            actions.enableSelectedMods()
         case .exportModSet:
             actions.exportModSet()
         case .importModSet:

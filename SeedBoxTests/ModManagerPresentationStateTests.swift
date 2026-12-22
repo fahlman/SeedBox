@@ -451,6 +451,35 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         XCTAssertFalse(presentationState.canDeleteSelectedMod)
     }
 
+    func testEnableAndDisableNeedASelectedModTheyWouldChange() throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "On", in: install)
+        try makeInstalledMod(name: "Off", in: install, enabled: false)
+        let mods = try ModLibrary.scan(install: install)
+        let userSet = ModSetStore.snapshotSet(id: "favorites", name: "Favorites", from: mods)
+        var state = makeState(install: install, mods: mods, modSets: [userSet])
+        state.selectedModSetID = userSet.id
+        state.appliedModSetID = userSet.id
+
+        func enabledCommands(selecting names: Set<String>, searchText: String = "") -> [Bool] {
+            let presentationState = ModManagerPresentationState(
+                state: state,
+                searchText: searchText,
+                selectedModIDs: Set(mods.filter { names.contains($0.displayName) }.map(\.id))
+            )
+            return [ModManagerCommand.enableSelectedMods, .disableSelectedMods].map {
+                $0.isEnabled(in: presentationState)
+            }
+        }
+
+        XCTAssertEqual(enabledCommands(selecting: []), [false, false])
+        XCTAssertEqual(enabledCommands(selecting: ["On"]), [false, true])
+        XCTAssertEqual(enabledCommands(selecting: ["Off"]), [true, false])
+        XCTAssertEqual(enabledCommands(selecting: ["On", "Off"]), [true, true])
+        // A mod that the search hides stays as it is.
+        XCTAssertEqual(enabledCommands(selecting: ["On", "Off"], searchText: "Off"), [true, false])
+    }
+
     func testAddModsIsOffWhileModsAreBeingAdded() throws {
         let install = try makeInstall()
         let state = makeState(install: install, mods: [], modSets: [])

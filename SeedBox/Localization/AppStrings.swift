@@ -102,7 +102,9 @@ enum AppStrings {
         static let compareModSet = String(localized: "Compare Mod Set")
         static let deleteModSet = String(localized: "Delete Mod Set")
         static let deleteSelectedMod = String(localized: "Delete Selected Mod")
+        static let disableSelectedMods = String(localized: "Disable Selected Mods")
         static let duplicateModSet = String(localized: "Duplicate Mod Set")
+        static let enableSelectedMods = String(localized: "Enable Selected Mods")
         static let exportModSet = String(localized: "Export Mod Set...")
         static let importModSet = String(localized: "Import Mod Set...")
         static let editModSet = String(localized: "Edit Mod Set")
@@ -126,6 +128,8 @@ enum AppStrings {
         static let state = String(localized: "State")
         static let type = String(localized: "Type")
         static let updates = String(localized: "Updates")
+        static let enable = String(localized: "Enable")
+        static let disable = String(localized: "Disable")
         static let changedInThisSet = String(localized: "Changed in this set")
         static let revertToBaseSet = String(localized: "Revert to Base Set")
     }
@@ -331,6 +335,14 @@ enum AppStrings {
 
         static func enableWarning(modName: String, reasons: String) -> String {
             String(localized: "\(modName) can't load without the mods it requires. Would you like to enable it anyway?\n\n\(reasons)")
+        }
+
+        static func enableSelectedWarning(reasons: String) -> String {
+            String(localized: "Some of the selected mods can't load without the mods they require. Would you like to enable them anyway?\n\n\(reasons)")
+        }
+
+        static func disableSelectedWarning(dependents: String) -> String {
+            String(localized: "Other mods can't load without the selected ones. Would you like to disable the selected mods anyway?\n\n\(dependents)")
         }
 
         static func disableWarning(modName: String, dependentSummary: String, dependentCount: Int) -> String {

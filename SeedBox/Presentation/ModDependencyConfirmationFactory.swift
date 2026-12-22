@@ -21,10 +21,10 @@ struct ModDependencyConfirmationFactory {
     }
 
     static func enabling(
-        mod: ModInfo,
+        _ mods: [ModInfo],
         dependencyGraph: ModDependencyGraph
     ) -> DependencyConfirmation? {
-        let issues = dependencyGraph.requiredIssuesIfEnabled(mod)
+        let issues = dependencyGraph.requiredIssuesIfEnabled(mods)
         guard !issues.isEmpty else {
             return nil
         }
@@ -33,56 +33,68 @@ struct ModDependencyConfirmationFactory {
         let canRepairAllIssues = repairMods.count == issues.count
         return DependencyConfirmation(
             title: AppStrings.Alerts.missingRequiredDependencies,
-            message: enableDependencyWarningMessage(mod: mod, issues: issues),
+            message: enableDependencyWarningMessage(mods: mods, issues: issues),
             confirmTitle: AppStrings.Alerts.enableAnyway,
             confirmRole: nil,
-            action: .setMod(mod, enabled: true),
+            action: .setMods(mods, enabled: true),
             repairTitle: canRepairAllIssues ? AppStrings.Alerts.enableRequiredDependencies : nil,
             repairRole: nil,
-            repairAction: canRepairAllIssues ? .setMods(repairMods + [mod], enabled: true) : nil
+            repairAction: canRepairAllIssues ? .setMods(repairMods + mods, enabled: true) : nil
         )
     }
 
     static func disabling(
-        mod: ModInfo,
+        _ mods: [ModInfo],
         dependencyGraph: ModDependencyGraph
     ) -> DependencyConfirmation? {
-        let dependents = dependencyGraph.enabledDependentsIfDisabled(mod)
+        let dependents = dependencyGraph.enabledDependentsIfDisabled(mods)
         guard !dependents.isEmpty else {
             return nil
         }
 
         return DependencyConfirmation(
             title: AppStrings.Alerts.requiredByEnabledMods,
-            message: disableDependencyWarningMessage(mod: mod, dependents: dependents),
+            message: disableDependencyWarningMessage(mods: mods, dependents: dependents),
             confirmTitle: AppStrings.Alerts.disableAnyway,
             confirmRole: .destructive,
-            action: .setMod(mod, enabled: false),
+            action: .setMods(mods, enabled: false),
             repairTitle: AppStrings.Alerts.disableDependentMods,
             repairRole: .destructive,
-            repairAction: .setMods(dependents + [mod], enabled: false)
+            repairAction: .setMods(dependents + mods, enabled: false)
         )
     }
 
     private static func enableDependencyWarningMessage(
-        mod: ModInfo,
+        mods: [ModInfo],
         issues: [ModDependencyResolution]
     ) -> String {
-        AppStrings.Dependency.enableWarning(
-            modName: mod.displayName,
-            reasons: issues.map(\.summaryText).joined(separator: "\n")
-        )
+        let reasons = shortList(issues.map(\.summaryText))
+        guard let mod = mods.first, mods.count == 1 else {
+            return AppStrings.Dependency.enableSelectedWarning(reasons: reasons)
+        }
+        return AppStrings.Dependency.enableWarning(modName: mod.displayName, reasons: reasons)
     }
 
     private static func disableDependencyWarningMessage(
-        mod: ModInfo,
+        mods: [ModInfo],
         dependents: [ModInfo]
     ) -> String {
-        AppStrings.Dependency.disableWarning(
+        guard let mod = mods.first, mods.count == 1 else {
+            return AppStrings.Dependency.disableSelectedWarning(
+                dependents: shortList(dependents.map(\.displayName))
+            )
+        }
+        return AppStrings.Dependency.disableWarning(
             modName: mod.displayName,
             dependentSummary: AppStrings.Dependency.formattedList(dependents.map(\.displayName)),
             dependentCount: dependents.count
         )
+    }
+
+    /// One line each, and few enough that the buttons stay on the screen.
+    private static func shortList(_ lines: [String]) -> String {
+        let limit = 10
+        return (lines.prefix(limit) + (lines.count > limit ? ["…"] : [])).joined(separator: "\n")
     }
 
     private static func modSetDependencyWarningMessage(

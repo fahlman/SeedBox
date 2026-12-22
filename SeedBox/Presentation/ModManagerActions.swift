@@ -19,4 +19,6 @@ struct ModManagerActions {
     var restorePreviousVersion: () -> Void
     var revealSelectedMod: () -> Void
     var deleteSelectedMod: () -> Void
+    var enableSelectedMods: () -> Void
+    var disableSelectedMods: () -> Void
 }

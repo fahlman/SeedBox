@@ -234,7 +234,6 @@ struct DependencyConfirmation: Identifiable {
 }
 
 enum DependencyConfirmationAction {
-    case setMod(ModInfo, enabled: Bool)
     case setMods([ModInfo], enabled: Bool)
     case selectModSet(String)
 }

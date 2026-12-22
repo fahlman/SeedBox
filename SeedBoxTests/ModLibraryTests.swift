@@ -199,7 +199,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         let mod = try XCTUnwrap(mods.first(where: { $0.folderName == ".PackA" }))
 
         XCTAssertEqual(
-            ModDependencyGraph(mods: mods).requiredIssuesIfEnabled(mod).map(\.requirement.uniqueID),
+            ModDependencyGraph(mods: mods).requiredIssuesIfEnabled([mod]).map(\.requirement.uniqueID),
             ["Framework.Required"]
         )
     }
@@ -230,7 +230,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
 
         XCTAssertEqual(
-            ModDependencyGraph(mods: mods).enabledDependentsIfDisabled(dependency).map(\.displayName),
+            ModDependencyGraph(mods: mods).enabledDependentsIfDisabled([dependency]).map(\.displayName),
             ["Pack A"]
         )
     }
@@ -259,7 +259,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
 
         XCTAssertEqual(
-            ModDependencyGraph(mods: mods).enabledDependentsIfDisabled(contentPatcher).map(\.displayName),
+            ModDependencyGraph(mods: mods).enabledDependentsIfDisabled([contentPatcher]).map(\.displayName),
             ["Stardew Valley Expanded"]
         )
     }

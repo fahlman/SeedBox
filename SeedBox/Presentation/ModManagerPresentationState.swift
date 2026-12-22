@@ -247,6 +247,16 @@ struct ModManagerPresentationState {
         canEditDisplayedModStates && selection.hasSelectedMod
     }
 
+    /// The selected mods that the list shows. A search can hide some of them.
+    var selectedMods: [ModInfo] {
+        filteredMods.filter { selectedModIDs.contains($0.id) }
+    }
+
+    /// Whether a selected mod isn't on or off yet, as `enabled` says.
+    func canSetSelectedMods(enabled: Bool) -> Bool {
+        canEditDisplayedModStates && selectedMods.contains { $0.isEnabled != enabled }
+    }
+
     var canShowModInspector: Bool {
         canManageMods && selection.hasSelectedMod
     }

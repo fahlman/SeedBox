@@ -9,10 +9,10 @@ final class ModDependencyGraphTests: SeedBoxTestCase {
         let pack = try XCTUnwrap(mods.first { $0.displayName == "Pack" })
         let graph = ModDependencyGraph(mods: mods)
 
-        XCTAssertEqual(graph.requiredIssuesIfEnabled(pack).map(\.displayName), ["Library", "Core"])
+        XCTAssertEqual(graph.requiredIssuesIfEnabled([pack]).map(\.displayName), ["Library", "Core"])
 
         let confirmation = try XCTUnwrap(
-            ModDependencyConfirmationFactory.enabling(mod: pack, dependencyGraph: graph)
+            ModDependencyConfirmationFactory.enabling([pack], dependencyGraph: graph)
         )
         guard case .setMods(let repairMods, enabled: true) = confirmation.repairAction else {
             return XCTFail("Expected an offer to turn on every required mod.")
@@ -40,9 +40,9 @@ final class ModDependencyGraphTests: SeedBoxTestCase {
         let pack = try XCTUnwrap(mods.first { $0.displayName == "Pack" })
         let graph = ModDependencyGraph(mods: mods)
 
-        XCTAssertEqual(graph.requiredIssuesIfEnabled(pack).map(\.problem), [.disabled, .missing])
+        XCTAssertEqual(graph.requiredIssuesIfEnabled([pack]).map(\.problem), [.disabled, .missing])
         let confirmation = try XCTUnwrap(
-            ModDependencyConfirmationFactory.enabling(mod: pack, dependencyGraph: graph)
+            ModDependencyConfirmationFactory.enabling([pack], dependencyGraph: graph)
         )
         XCTAssertNil(confirmation.repairAction)
         XCTAssertEqual(
@@ -63,8 +63,40 @@ final class ModDependencyGraphTests: SeedBoxTestCase {
         let core = try XCTUnwrap(mods.first { $0.displayName == "Core" })
 
         XCTAssertEqual(
-            ModDependencyGraph(mods: mods).enabledDependentsIfDisabled(core).map(\.displayName),
+            ModDependencyGraph(mods: mods).enabledDependentsIfDisabled([core]).map(\.displayName),
             ["Library", "Pack"]
+        )
+    }
+
+    func testSeveralModsAreAskedAboutTogether() throws {
+        let install = try makeInstall()
+        try makeChain(in: install, enabled: false)
+        let mods = try ModLibrary.scan(install: install)
+        let graph = ModDependencyGraph(mods: mods)
+        let packAndLibrary = mods.filter { $0.displayName != "Core" }
+
+        XCTAssertNil(ModDependencyConfirmationFactory.enabling(mods, dependencyGraph: graph))
+        let confirmation = try XCTUnwrap(
+            ModDependencyConfirmationFactory.enabling(packAndLibrary, dependencyGraph: graph)
+        )
+        XCTAssertTrue(confirmation.message.hasSuffix("\n\nCore is disabled"))
+        guard case .setMods(let repairMods, enabled: true) = confirmation.repairAction else {
+            return XCTFail("Expected an offer to enable every required mod.")
+        }
+        XCTAssertEqual(Set(repairMods.map(\.displayName)), ["Core", "Library", "Pack"])
+    }
+
+    func testDisablingSeveralModsNamesOnlyTheOtherModsThatNeedThem() throws {
+        let install = try makeInstall()
+        try makeChain(in: install, enabled: true)
+        let mods = try ModLibrary.scan(install: install)
+        let graph = ModDependencyGraph(mods: mods)
+
+        XCTAssertNil(ModDependencyConfirmationFactory.disabling(mods, dependencyGraph: graph))
+        XCTAssertEqual(
+            graph.enabledDependentsIfDisabled(mods.filter { $0.displayName != "Pack" })
+                .map(\.displayName),
+            ["Pack"]
         )
     }
 
@@ -88,7 +120,7 @@ final class ModDependencyGraphTests: SeedBoxTestCase {
         let first = try XCTUnwrap(mods.first { $0.displayName == "First" })
 
         XCTAssertEqual(
-            ModDependencyGraph(mods: mods).requiredIssuesIfEnabled(first).map(\.displayName),
+            ModDependencyGraph(mods: mods).requiredIssuesIfEnabled([first]).map(\.displayName),
             ["Second"]
         )
     }
@@ -150,7 +182,7 @@ final class ModDependencyGraphTests: SeedBoxTestCase {
 
         let confirmation = try XCTUnwrap(
             ModDependencyConfirmationFactory.enabling(
-                mod: pack,
+                [pack],
                 dependencyGraph: ModDependencyGraph(mods: mods)
             )
         )

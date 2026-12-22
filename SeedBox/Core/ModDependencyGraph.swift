@@ -157,12 +157,12 @@ struct ModDependencyGraph: Sendable {
     /// What would keep `mod` from loading once it is on: problems with the mods
     /// it requires, and with the ones they require in turn. The game skips a mod
     /// when a mod it requires was skipped.
-    func requiredIssuesIfEnabled(_ mod: ModInfo) -> [ModDependencyResolution] {
+    func requiredIssuesIfEnabled(_ newlyEnabledMods: [ModInfo]) -> [ModDependencyResolution] {
         var enabledModIDs = Set(mods.filter(\.isEnabled).map(\.id))
-        enabledModIDs.insert(mod.id)
+        enabledModIDs.formUnion(newlyEnabledMods.map(\.id))
         var issues: [ModDependencyResolution] = []
 
-        let requiredMods = chain(from: [mod]) { mod in
+        let requiredMods = chain(from: newlyEnabledMods) { mod in
             mod.requiredDependencyRequirements.compactMap {
                 installedMod(for: $0, enabledModIDs: enabledModIDs)
             }
@@ -190,12 +190,12 @@ struct ModDependencyGraph: Sendable {
         return issues
     }
 
-    /// The enabled mods that stop loading once `mod` is off, including those
-    /// that need it only through another mod.
-    func enabledDependentsIfDisabled(_ mod: ModInfo) -> [ModInfo] {
+    /// The other enabled mods that stop loading once `mods` are off, including
+    /// those that need them only through another mod.
+    func enabledDependentsIfDisabled(_ mods: [ModInfo]) -> [ModInfo] {
         Array(
-            chain(from: [mod]) { dependents(of: $0).filter(\.isEnabled) }
-                .dropFirst()
+            chain(from: mods) { dependents(of: $0).filter(\.isEnabled) }
+                .dropFirst(mods.count)
         )
     }
 

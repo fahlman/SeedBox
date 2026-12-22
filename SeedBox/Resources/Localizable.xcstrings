@@ -196,6 +196,266 @@
         }
       }
     },
+    "Disable Selected Mods" : {
+      "comment" : "Menu command that turns off every selected mod.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgewählte Mods deaktivieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disable Selected Mods"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desactivar mods seleccionados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Désactiver les mods sélectionnés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Disattiva mod selezionate"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したMODを無効化"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 모드 비활성화"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geselecteerde mods uitschakelen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Desativar mods selecionados"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "禁用选定的模组"
+          }
+        }
+      }
+    },
+    "Enable Selected Mods" : {
+      "comment" : "Menu command that turns on every selected mod.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ausgewählte Mods aktivieren"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Enable Selected Mods"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activar mods seleccionados"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Activer les mods sélectionnés"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Attiva mod selezionate"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したMODを有効化"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 모드 활성화"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Geselecteerde mods inschakelen"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ativar mods selecionados"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "启用选定的模组"
+          }
+        }
+      }
+    },
+    "Other mods can't load without the selected ones. Would you like to disable the selected mods anyway?\n\n%@" : {
+      "comment" : "Question shown before several mods are disabled. The placeholder is a list with the name of one other mod on each line.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere Mods können ohne die ausgewählten nicht geladen werden. Die ausgewählten Mods trotzdem deaktivieren?\n\n%@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Other mods can't load without the selected ones. Would you like to disable the selected mods anyway?\n\n%@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Otros mods no pueden cargarse sin los seleccionados. ¿Desactivar los mods seleccionados de todos modos?\n\n%@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "D’autres mods ne peuvent pas se charger sans les mods sélectionnés. Désactiver les mods sélectionnés quand même ?\n\n%@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Altre mod non possono essere caricate senza quelle selezionate. Disattivare comunque le mod selezionate?\n\n%@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "ほかのMODは、選択したMODがないと読み込まれません。それでも選択したMODを無効にしますか？\n\n%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 모드는 선택한 모드가 없으면 로드되지 않습니다. 그래도 선택한 모드를 비활성화할까요?\n\n%@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Andere mods kunnen niet worden geladen zonder de geselecteerde. De geselecteerde mods toch uitschakelen?\n\n%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Outros mods não podem ser carregados sem os selecionados. Desativar os mods selecionados mesmo assim?\n\n%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "其他模组缺少选定的模组时无法加载。仍要禁用选定的模组吗？\n\n%@"
+          }
+        }
+      }
+    },
+    "Some of the selected mods can't load without the mods they require. Would you like to enable them anyway?\n\n%@" : {
+      "comment" : "Question shown before several mods are enabled. The placeholder is a list with one line for each required mod, such as \"SpaceCore is not installed\".",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige der ausgewählten Mods können ohne die benötigten Mods nicht geladen werden. Trotzdem aktivieren?\n\n%@"
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some of the selected mods can't load without the mods they require. Would you like to enable them anyway?\n\n%@"
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunos de los mods seleccionados no pueden cargarse sin los mods que requieren. ¿Activarlos de todos modos?\n\n%@"
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certains des mods sélectionnés ne peuvent pas se charger sans les mods dont ils dépendent. Les activer quand même ?\n\n%@"
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alcune delle mod selezionate non possono essere caricate senza le mod richieste. Attivarle comunque?\n\n%@"
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "選択したMODの一部は、必要なMODがないと読み込まれません。それでも有効にしますか？\n\n%@"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "선택한 모드 중 일부는 필요한 모드가 없으면 로드되지 않습니다. 그래도 활성화할까요?\n\n%@"
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sommige geselecteerde mods kunnen niet worden geladen zonder de vereiste mods. Toch inschakelen?\n\n%@"
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alguns dos mods selecionados não podem ser carregados sem os mods que exigem. Ativar mesmo assim?\n\n%@"
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "部分选定的模组在缺少所需的模组时无法加载。仍要启用吗？\n\n%@"
+          }
+        }
+      }
+    },
     "A change in another Mods folder was interrupted, and %@ may be the only copy of that mod. Choose that folder again first, so Seed Box can undo the change." : {
       "comment" : "Shown when an archived mod can't be deleted. The placeholder is the mod's name. \"That folder\" is the other Mods folder.",
       "localizations" : {

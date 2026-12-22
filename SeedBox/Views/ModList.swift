@@ -12,7 +12,7 @@ struct ModList: View {
     var inheritanceContext: ModSetInheritanceContext?
     var canRevertToBase: (ModInfo) -> Bool
     var addMods: () -> Void
-    var requestSetModEnabled: (ModInfo, Bool) -> Void
+    var requestSetMods: ([ModInfo], Bool) -> Void
     var revealMod: (ModInfo) -> Void
     var requestDeleteMod: (ModInfo) -> Void
     var revertModToBase: (ModInfo) -> Void
@@ -41,7 +41,7 @@ struct ModList: View {
                             Toggle(row.mod.displayName, isOn: Binding(
                                 get: { row.mod.isEnabled },
                                 set: { enabled in
-                                    requestSetModEnabled(row.mod, enabled)
+                                    requestSetMods([row.mod], enabled)
                                 }
                             ))
                             .labelsHidden()
@@ -86,14 +86,45 @@ struct ModList: View {
             .contextMenu(forSelectionType: ModTableRow.ID.self) { clickedModIDs in
                 rowMenu(for: clickedModIDs)
             }
+            .onSpaceKey {
+                switchSelectedMods()
+            }
         }
     }
 
+    /// Space does what the checkbox does, for all selected mods.
+    private func switchSelectedMods() -> KeyPress.Result {
+        let selectedMods = mods.filter { selectedModIDs.contains($0.id) }
+        guard canEditModStates, !selectedMods.isEmpty else {
+            return .ignored
+        }
+
+        requestSetMods(selectedMods, selectedMods.contains { !$0.isEnabled })
+        return .handled
+    }
+
     /// The menu for the row that was clicked, which isn't always the selected
-    /// one. Its commands work on one mod at a time.
+    /// one. Only Enable and Disable work on more than one mod.
     @ViewBuilder
     private func rowMenu(for clickedModIDs: Set<ModTableRow.ID>) -> some View {
-        if let mod = mods.first(where: { clickedModIDs.contains($0.id) }) {
+        let clickedMods = mods.filter { clickedModIDs.contains($0.id) }
+        if let mod = clickedMods.first {
+            Button {
+                requestSetMods(clickedMods, true)
+            } label: {
+                Label(AppStrings.Table.enable, systemImage: ModManagerCommand.enableSelectedMods.systemImage)
+            }
+            .disabled(!canEditModStates || clickedMods.allSatisfy(\.isEnabled))
+
+            Button {
+                requestSetMods(clickedMods, false)
+            } label: {
+                Label(AppStrings.Table.disable, systemImage: ModManagerCommand.disableSelectedMods.systemImage)
+            }
+            .disabled(!canEditModStates || !clickedMods.contains(where: \.isEnabled))
+
+            Divider()
+
             if inheritanceContext != nil {
                 Button {
                     revertModToBase(mod)

@@ -277,7 +277,7 @@ struct ModManagerView: View {
                 inheritanceContext: presentationState.selectedSetInheritanceContext,
                 canRevertToBase: presentationState.canRevertToBase,
                 addMods: addMods,
-                requestSetModEnabled: requestSetModEnabled,
+                requestSetMods: requestSetMods,
                 revealMod: viewModel.revealMod,
                 requestDeleteMod: requestDeleteMod,
                 revertModToBase: revertModToBase

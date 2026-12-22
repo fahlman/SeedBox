@@ -51,7 +51,13 @@ extension ModManagerView {
             pruneExpiredArchives: pruneExpiredArchives,
             restorePreviousVersion: restorePreviousVersion,
             revealSelectedMod: revealSelectedMod,
-            deleteSelectedMod: requestDeleteSelectedMod
+            deleteSelectedMod: requestDeleteSelectedMod,
+            enableSelectedMods: {
+                requestSetMods(presentationState.selectedMods, enabled: true)
+            },
+            disableSelectedMods: {
+                requestSetMods(presentationState.selectedMods, enabled: false)
+            }
         )
     }
 
@@ -400,32 +406,22 @@ extension ModManagerView {
         }
     }
 
-    func requestSetModEnabled(_ mod: ModInfo, enabled: Bool) {
-        guard presentationState.canEditDisplayedModStates,
-              mod.isEnabled != enabled
-        else {
+    /// Enables or disables mods after asking about mods they need or that need them.
+    func requestSetMods(_ mods: [ModInfo], enabled: Bool) {
+        let mods = mods.filter { $0.isEnabled != enabled }
+        guard presentationState.canEditDisplayedModStates, !mods.isEmpty else {
             return
         }
 
-        if enabled {
-            if let confirmation = ModDependencyConfirmationFactory.enabling(
-                mod: mod,
-                dependencyGraph: presentationState.dependencyGraph
-            ) {
-                presentation.alert = .dependency(confirmation)
-                return
-            }
+        let dependencyGraph = presentationState.dependencyGraph
+        let confirmation = enabled
+            ? ModDependencyConfirmationFactory.enabling(mods, dependencyGraph: dependencyGraph)
+            : ModDependencyConfirmationFactory.disabling(mods, dependencyGraph: dependencyGraph)
+        if let confirmation {
+            presentation.alert = .dependency(confirmation)
         } else {
-            if let confirmation = ModDependencyConfirmationFactory.disabling(
-                mod: mod,
-                dependencyGraph: presentationState.dependencyGraph
-            ) {
-                presentation.alert = .dependency(confirmation)
-                return
-            }
+            setMods(mods, enabled: enabled)
         }
-
-        setMod(mod, enabled: enabled)
     }
 
     func setMod(_ mod: ModInfo, enabled: Bool) {
@@ -477,8 +473,6 @@ extension ModManagerView {
         presentation.dismissAlert()
 
         switch action {
-        case .setMod(let mod, let enabled):
-            setMod(mod, enabled: enabled)
         case .setMods(let mods, let enabled):
             setMods(mods, enabled: enabled)
         case .selectModSet(let id):
