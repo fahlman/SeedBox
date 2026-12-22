@@ -1,9 +1,10 @@
 # System Integration Entities
 
 `SeedBoxEntity` is the one shared vocabulary for Seed Box objects exposed to
-macOS system integrations — Spotlight, App Shortcuts, the (future) menu bar,
-Finder services, and notifications. A Mod Set has a single identity everywhere,
-not one per surface. Defined in `SeedBox/Presentation/SeedBoxEntity.swift`.
+macOS system integrations: Spotlight and App Shortcuts today, and Finder
+services and notifications if they are built. A Mod Set has a single identity
+everywhere, not one per surface. Defined in
+`SeedBox/Presentation/SeedBoxEntity.swift`.
 
 ## Identity
 
@@ -59,5 +60,7 @@ and permission checks.
 - **Spotlight** (`SeedBoxSpotlightIndexer`) indexes entities on the `spotlight`
   surface and renders them via `SeedBoxSpotlightIndex`.
 - **App Shortcuts** select Mod Sets via the same identities.
-- The menu bar, Finder services, and notification routing build on this model as
-  those features land.
+- **The menu bar item** (`MenuBarContentView`) doesn't use entities. It shows a
+  few fixed commands. The `menuBar` surface marks what it could list.
+- Finder services and notification routing build on this model if those features
+  are built.
