@@ -282,6 +282,10 @@ struct SettingsView: View {
                 }
             }
 
+            #if SEEDBOX_DIRECT
+            AppUpdateSettingsSection()
+            #endif
+
             Section(AppStrings.Settings.archivesSection) {
                 Toggle(
                     AppStrings.Settings.automaticallyPruneExpiredArchives,

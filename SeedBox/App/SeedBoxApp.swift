@@ -60,6 +60,9 @@ struct SeedBoxApp: App {
                 menuBarCompanion: menuBarCompanion,
                 settingsNavigation: settingsNavigation
             )
+                #if SEEDBOX_DIRECT
+                .environment(\.appUpdater, updaterController.updater)
+                #endif
         }
     }
 }

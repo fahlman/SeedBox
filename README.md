@@ -24,8 +24,9 @@ The download updates itself from GitHub. The second time you open it, Seed Box
 asks whether to check for new versions automatically. A separate choice in the
 same window, off unless you turn it on, lets Seed Box download new versions in
 the background and install them when you quit. Otherwise Seed Box shows what's new and installs a
-new version only when you agree. To check at any time, choose
-**Check for Updates…** in the Seed Box Mod Manager menu.
+new version only when you agree. You can change both choices later in Settings.
+To check at any time, choose **Check for Updates…** in the Seed Box Mod Manager
+menu.
 
 Release notes for each version are in [Docs/ReleaseNotes](Docs/ReleaseNotes).
 
