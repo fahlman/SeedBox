@@ -5,24 +5,21 @@ import SwiftUI
 struct ModManagerWindow: View {
     var settingsNavigation: SettingsNavigation
     private let viewModel = ModManagerViewModel.shared
-    @SceneStorage("modManager.selectedLibraryItemID") private var selectedLibraryItemID = ModLibrarySelection.initialID
+    @SceneStorage("modManager.libraryFilter") private var libraryFilter: ModLibraryFilter?
     @SceneStorage("modManager.searchText") private var searchText = ""
     @State private var selectedModIDs = Set<String>()
-    @State private var restoredWindowState = false
 
     var body: some View {
         ModManagerView(
             viewModel: viewModel,
             settingsNavigation: settingsNavigation,
             searchText: $searchText,
-            selectedLibraryItemID: $selectedLibraryItemID,
+            libraryFilter: $libraryFilter,
             selectedModIDs: $selectedModIDs
         )
         .navigationTitle(windowTitle)
         .task {
-            await restoreWindowStateIfNeeded()
             await viewModel.refresh()
-            synchronizeLibrarySelectionWithAvailableItems()
         }
         .onContinueUserActivity(CSSearchableItemActionType) { activity in
             openSpotlightResult(activity)
@@ -37,15 +34,10 @@ struct ModManagerWindow: View {
                 await viewModel.refreshAfterActivation()
             }
         }
-        .onChange(of: viewModel.state.selectedModSetID) { _, selectedModSetID in
-            selectedLibraryItemID = ModLibrarySelection.modSetID(selectedModSetID)
+        .onChange(of: viewModel.state.selectedModSetID) {
+            // Another set was selected, so show it instead of a filter.
+            libraryFilter = nil
             selectedModIDs = []
-        }
-        .onChange(of: viewModel.state.modSets) {
-            synchronizeLibrarySelectionWithAvailableItems()
-        }
-        .onChange(of: viewModel.state.userSmartModSets) {
-            synchronizeLibrarySelectionWithAvailableItems()
         }
         .onOpenURL { url in
             openSeedBoxSetFile(url)
@@ -75,38 +67,9 @@ struct ModManagerWindow: View {
     }
 
     private var windowTitle: String {
-        let resolvedID = ModLibrarySelection.resolvedID(
-            selectedLibraryItemID,
-            in: viewModel.state
-        )
-        return ModLibrarySelection(id: resolvedID).title(in: viewModel.state)
+        ModLibrarySelection(filter: libraryFilter, in: viewModel.state)
+            .title(in: viewModel.state)
     }
-
-    private func restoreWindowStateIfNeeded() async {
-        guard !restoredWindowState else {
-            return
-        }
-
-        if let selectedModSetID = ModLibrarySelection(id: selectedLibraryItemID).selectedModSetID {
-            await viewModel.restoreSelectedModSet(id: selectedModSetID)
-        }
-        restoredWindowState = true
-    }
-
-    private func synchronizeLibrarySelectionWithAvailableItems() {
-        let resolvedID = ModLibrarySelection.resolvedID(selectedLibraryItemID, in: viewModel.state)
-        guard selectedLibraryItemID != resolvedID else {
-            return
-        }
-
-        selectedLibraryItemID = resolvedID
-        if let restoredID = ModLibrarySelection(id: resolvedID).selectedModSetID {
-            Task {
-                await viewModel.restoreSelectedModSet(id: restoredID)
-            }
-        }
-    }
-
 }
 
 struct SettingsSceneView: View {

@@ -21,13 +21,12 @@ struct SeedBoxRouteDispatcher {
     func dispatch(
         _ route: SeedBoxRoute,
         presentation: inout ModManagerViewPresentation,
-        selectedLibraryItemID: inout String,
+        libraryFilter: inout ModLibraryFilter?,
         searchText: inout String,
         selectedModIDs: inout Set<String>
     ) -> SeedBoxRouteDispatchResult {
         switch route {
         case .library:
-            selectedLibraryItemID = ModLibrarySelection.resolvedID(selectedLibraryItemID, in: state)
             selectedModIDs = []
             presentation.dismissSheet()
             return .handled
@@ -38,7 +37,7 @@ struct SeedBoxRouteDispatcher {
             return dispatch(
                 .smartModSet(.warnings),
                 presentation: &presentation,
-                selectedLibraryItemID: &selectedLibraryItemID,
+                libraryFilter: &libraryFilter,
                 searchText: &searchText,
                 selectedModIDs: &selectedModIDs
             )
@@ -46,7 +45,7 @@ struct SeedBoxRouteDispatcher {
             return dispatch(
                 .smartModSet(.errors),
                 presentation: &presentation,
-                selectedLibraryItemID: &selectedLibraryItemID,
+                libraryFilter: &libraryFilter,
                 searchText: &searchText,
                 selectedModIDs: &selectedModIDs
             )
@@ -59,7 +58,7 @@ struct SeedBoxRouteDispatcher {
         case .diagnostics:
             return .opensSettings(.diagnostics)
         case .smartModSet(let smartSet):
-            selectedLibraryItemID = ModLibrarySelection.smartID(smartSet)
+            libraryFilter = .builtInSmart(smartSet)
             selectedModIDs = []
             presentation.dismissSheet()
             return .handled
@@ -67,7 +66,7 @@ struct SeedBoxRouteDispatcher {
             guard state.userSmartModSets.contains(where: { $0.id == id }) else {
                 return .unavailable
             }
-            selectedLibraryItemID = ModLibrarySelection.userSmartID(id)
+            libraryFilter = .userSmart(id)
             selectedModIDs = []
             presentation.dismissSheet()
             return .handled
@@ -78,7 +77,7 @@ struct SeedBoxRouteDispatcher {
             guard state.isUsingModSet(id: id) else {
                 return askToSwitch(to: set, presentation: &presentation)
             }
-            selectedLibraryItemID = ModLibrarySelection.modSetID(id)
+            libraryFilter = nil
             selectedModIDs = []
             presentation.dismissSheet()
             return .handled
@@ -87,20 +86,18 @@ struct SeedBoxRouteDispatcher {
                 return .unavailable
             }
 
-            let currentSelection = ModLibrarySelection(
-                id: ModLibrarySelection.resolvedID(selectedLibraryItemID, in: state)
-            )
+            let currentSelection = ModLibrarySelection(filter: libraryFilter, in: state)
             let context = ModFilterContext(
                 state: state,
                 dependencyGraph: ModDependencyGraph(mods: state.mods)
             )
             if !currentSelection.includes(mod, context: context) {
-                selectedLibraryItemID = ModLibrarySelection.smartID(.allMods)
+                libraryFilter = .builtInSmart(.allMods)
             }
             // Text left in the search field would hide the mod as well.
             let foundMods = ModFilterEngine.filteredMods(
                 context: context,
-                librarySelection: .builtInSmart(.allMods),
+                librarySelection: .filter(.builtInSmart(.allMods)),
                 searchText: searchText
             )
             if !foundMods.contains(where: { $0.id == mod.id }) {

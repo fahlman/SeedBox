@@ -2,8 +2,7 @@ import SwiftUI
 
 struct ModLibrarySidebar: View {
     var presentationState: ModManagerPresentationState
-    @Binding var selectedItemID: String
-    var selectItem: (String) -> Void
+    var selectItem: (ModLibrarySelection) -> Void
 
     var body: some View {
         List(selection: selectedItemBinding) {
@@ -47,19 +46,19 @@ struct ModLibrarySidebar: View {
             Image(systemName: item.systemImage)
         }
         .badge(item.count)
-        .tag(item.id)
+        .tag(item.selection)
     }
 
-    private var selectedItemBinding: Binding<String?> {
+    private var selectedItemBinding: Binding<ModLibrarySelection?> {
         Binding(
             get: {
-                selectedItemID
+                presentationState.librarySelection
             },
-            set: { newItemID in
-                guard let newItemID else {
+            set: { newSelection in
+                guard let newSelection else {
                     return
                 }
-                selectItem(newItemID)
+                selectItem(newSelection)
             }
         )
     }

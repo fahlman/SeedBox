@@ -133,7 +133,6 @@ final class ModSetTransferTests: SeedBoxTestCase {
         let relaunchedViewModel = makeViewModel(
             for: install,
             defaults: defaults,
-            selectedModSetID: ModSetStore.noneSetID,
             modsFolderMonitor: SpyModsFolderMonitor()
         )
         try await reviewAndImportModSet(from: url, with: relaunchedViewModel)

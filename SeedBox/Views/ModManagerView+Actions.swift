@@ -63,7 +63,7 @@ extension ModManagerView {
         let result = SeedBoxRouteDispatcher(state: presentationState.state).dispatch(
             route,
             presentation: &presentation,
-            selectedLibraryItemID: &selectedLibraryItemID,
+            libraryFilter: &libraryFilter,
             searchText: &searchText,
             selectedModIDs: &selectedModIDs
         )
@@ -197,18 +197,13 @@ extension ModManagerView {
         selectModSet(id: id)
     }
 
-    func selectLibraryItem(id: String) {
-        let resolvedID = ModLibrarySelection.resolvedID(id, in: presentationState.state)
-        let selection = ModLibrarySelection(id: resolvedID)
-
+    func selectLibraryItem(_ selection: ModLibrarySelection) {
         switch selection {
-        case .builtInSmart, .userSmart:
-            selectedLibraryItemID = resolvedID
-            selectedModIDs = []
+        case .filter(let filter):
+            showLibrary(filteredBy: filter)
         case .modSet(let id):
             if presentationState.modSetIsAlreadyApplied(id) {
-                selectedLibraryItemID = resolvedID
-                selectedModIDs = []
+                showLibrary(filteredBy: nil)
                 return
             }
             requestSelectModSet(id: id)
@@ -217,10 +212,13 @@ extension ModManagerView {
 
     func selectModSet(id: String) {
         let previousSetID = viewModel.state.selectedModSetID
-        selectedLibraryItemID = ModLibrarySelection.modSetID(id)
-        selectedModIDs = []
         Task {
             let didApply = await viewModel.selectModSet(id: id)
+            // If the set couldn't be applied, the window keeps showing what it
+            // showed before.
+            if viewModel.state.selectedModSetID == id {
+                showLibrary(filteredBy: nil)
+            }
 
             // Register undo only when the switch actually applied.
             if didApply, let undoManager {
@@ -234,14 +232,10 @@ extension ModManagerView {
         }
     }
 
-    func syncLibrarySelection(_ presentationState: ModManagerPresentationState) {
-        let resolvedID = ModLibrarySelection.resolvedID(
-            selectedLibraryItemID,
-            in: presentationState.state
-        )
-        if selectedLibraryItemID != resolvedID {
-            selectedLibraryItemID = resolvedID
-        }
+    /// Shows a filter, or without one the selected Mod Set.
+    private func showLibrary(filteredBy filter: ModLibraryFilter?) {
+        libraryFilter = filter
+        selectedModIDs = []
     }
 
     /// Checks for mod updates once per launch, unless the person turned checks

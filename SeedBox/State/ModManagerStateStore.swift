@@ -119,7 +119,7 @@ final class ModManagerStateStore: @unchecked Sendable {
         }
     }
 
-    func initialState(selectedModSetID: String) -> ModManagerState {
+    func initialState() -> ModManagerState {
         let bookmarkedDirectoryPath = try? folderAccess.resolveBookmarkURL()?.path
         let savedDirectoryPath = preferences.modsDirectoryPath
         let initialDirectoryPath = bookmarkedDirectoryPath
@@ -143,7 +143,7 @@ final class ModManagerStateStore: @unchecked Sendable {
             hasLoadedMods: false,
             modSets: [],
             userSmartModSets: smartModSetLoad.smartModSets,
-            selectedModSetID: selectedModSetID,
+            selectedModSetID: preferences.selectedModSetID ?? ModSetStore.defaultSetID,
             appliedModSetID: nil,
             activityStatus: smartModSetLoad.issue.map {
                 StatusEvent(severity: .error, message: $0.detail)

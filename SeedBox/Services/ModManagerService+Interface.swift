@@ -393,16 +393,6 @@ extension ModManagerService {
         )
     }
 
-    func restoreSelectedModSet(id: String) -> ModManagerState {
-        guard state.selectedModSetID != id else {
-            return state
-        }
-
-        var nextState = state
-        nextState.selectedModSetID = id
-        return commit(nextState)
-    }
-
     func deleteModSetResult(id: ModSet.ID) -> ModManagerServiceResult<Bool> {
         guard let set = state.modSets.first(where: { $0.id == id }) else {
             return ModManagerServiceResult(

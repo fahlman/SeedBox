@@ -43,7 +43,6 @@ final class ModManagerViewModel {
     init(
         defaults: UserDefaults,
         folders: AppFolders,
-        selectedModSetID: String = ModSetStore.defaultSetID,
         modsFolderMonitor: ModsFolderMonitoring = ModsFolderMonitor(),
         folderChangeNotifier: ModFolderChangeNotifying,
         sourceFileTrash: SourceFileTrashing,
@@ -61,7 +60,7 @@ final class ModManagerViewModel {
             folders: folders,
             preferences: preferences
         )
-        let initialState = stateStore.initialState(selectedModSetID: selectedModSetID)
+        let initialState = stateStore.initialState()
         state = initialState
         importPreviewCoordinator = ModImportPreviewCoordinator(folderAccess: folderAccess)
         self.folders = folders
@@ -379,10 +378,6 @@ final class ModManagerViewModel {
         )
         commit(result.state)
         return result.value
-    }
-
-    func restoreSelectedModSet(id: String) async {
-        commit(await service.restoreSelectedModSet(id: id))
     }
 
     @discardableResult

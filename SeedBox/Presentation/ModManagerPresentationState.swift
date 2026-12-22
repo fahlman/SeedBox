@@ -27,16 +27,14 @@ struct ModManagerPresentationState {
         state: ModManagerState,
         searchText: String,
         selectedModIDs: Set<String>,
-        selectedLibraryItemID: String = ModLibrarySelection.initialID
+        libraryFilter: ModLibraryFilter? = nil
     ) {
         let dependencyGraph = ModDependencyGraph(mods: state.mods)
         let filterContext = ModFilterContext(
             state: state,
             dependencyGraph: dependencyGraph
         )
-        let librarySelection = ModLibrarySelection(
-            id: ModLibrarySelection.resolvedID(selectedLibraryItemID, in: state)
-        )
+        let librarySelection = ModLibrarySelection(filter: libraryFilter, in: state)
         let filteredMods = ModFilterEngine.filteredMods(
             context: filterContext,
             librarySelection: librarySelection,
@@ -81,7 +79,7 @@ struct ModManagerPresentationState {
         if !state.mods.isEmpty, searchText.trimmedNonEmpty != nil {
             return .noSearchResults
         }
-        return librarySelection.isSmartModSet ? .emptySmartModSet : .noInstalledMods
+        return isShowingModSet ? .noInstalledMods : .emptySmartModSet
     }
 
     var archiveSummary: ModArchiveSummary {
@@ -118,12 +116,16 @@ struct ModManagerPresentationState {
         ModLibrarySelection.modSetItems(in: filterContext)
     }
 
-    var selectedSet: ModSet? {
-        guard let selectedModSetID = librarySelection.selectedModSetID else {
-            return nil
+    private var isShowingModSet: Bool {
+        if case .modSet = librarySelection {
+            return true
         }
+        return false
+    }
 
-        return modSet(withID: selectedModSetID)
+    /// The selected Mod Set, or nil while the window shows a filter instead.
+    var selectedSet: ModSet? {
+        isShowingModSet ? modSetSelection.selectedSet : nil
     }
 
     /// Inheritance context for the selected Mod Set, or nil when the selection
@@ -182,7 +184,7 @@ struct ModManagerPresentationState {
     }
 
     var canShowDisplayedModStates: Bool {
-        canManageMods && librarySelection.selectedModSetID != nil
+        canManageMods && isShowingModSet
     }
 
     var canEditDisplayedModStates: Bool {

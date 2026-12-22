@@ -167,8 +167,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         let restoredViewModel = makeViewModel(
             for: install,
-            defaults: defaults,
-            selectedModSetID: personalSetID
+            defaults: defaults
         )
         await restoredViewModel.refresh()
         XCTAssertEqual(restoredViewModel.state.appliedModSetID, personalSetID)
@@ -978,8 +977,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         let restoredViewModel = makeViewModel(
             for: install,
-            defaults: defaults,
-            selectedModSetID: favoritesSetID
+            defaults: defaults
         )
         await restoredViewModel.refresh()
 
@@ -1022,8 +1020,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         let restoredViewModel = makeViewModel(
             for: install,
-            defaults: defaults,
-            selectedModSetID: ModSetStore.noneSetID
+            defaults: defaults
         )
         await restoredViewModel.refresh()
 
@@ -1123,15 +1120,20 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         let restoredViewModel = makeViewModel(
             for: install,
-            defaults: defaults,
-            selectedModSetID: selectedSetID
+            defaults: defaults
         )
 
         XCTAssertEqual(restoredViewModel.state.modsDirectoryPath, install.modDirectoryURL.path)
         XCTAssertEqual(restoredViewModel.state.selectedModSetID, selectedSetID)
+    }
 
-        let freshViewModel = makeViewModel(for: install, defaults: defaults)
-        XCTAssertEqual(freshViewModel.state.selectedModSetID, ModSetStore.defaultSetID)
+    func testAppliedSetIsSelectedWhenNoSelectionWasSaved() throws {
+        let defaults = try makeIsolatedUserDefaults()
+        defaults.set("favorites", forKey: "lastAppliedModSetID")
+
+        let viewModel = makeViewModel(for: try makeInstall(), defaults: defaults)
+
+        XCTAssertEqual(viewModel.state.selectedModSetID, "favorites")
     }
 
     func testAuditTrailRecordsModAndModSetActions() async throws {
