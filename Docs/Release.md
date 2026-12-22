@@ -115,23 +115,29 @@ Terminal window that uses `$SPARKLE_BIN`, because a new window doesn't remember
 it. Start in the top folder of a clean, up-to-date copy of `main`:
 
 ```sh
-SPARKLE_DOWNLOAD="$(mktemp -d -t seedbox-sparkle)"
-xcodebuild -resolvePackageDependencies -project SeedBox.xcodeproj -scheme "Seed Box Direct" -derivedDataPath "$SPARKLE_DOWNLOAD" -onlyUsePackageVersionsFromResolvedFile
-SPARKLE_BIN="$SPARKLE_DOWNLOAD/SourcePackages/artifacts/sparkle/Sparkle/bin"
-ls "$SPARKLE_BIN/generate_keys" "$SPARKLE_BIN/generate_appcast"
+unset SPARKLE_BIN
+git diff --quiet HEAD -- SeedBox.xcodeproj &&
+  SPARKLE_DOWNLOAD="$(mktemp -d -t seedbox-sparkle)" &&
+  xcodebuild -resolvePackageDependencies -project SeedBox.xcodeproj -scheme "Seed Box Direct" -derivedDataPath "$SPARKLE_DOWNLOAD" -onlyUsePackageVersionsFromResolvedFile &&
+  test -x "$SPARKLE_DOWNLOAD/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys" &&
+  test -x "$SPARKLE_DOWNLOAD/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast" &&
+  SPARKLE_BIN="$SPARKLE_DOWNLOAD/SourcePackages/artifacts/sparkle/Sparkle/bin" &&
+  echo "Sparkle's tools are ready."
 ```
 
-The new folder holds only the Sparkle version that Seed Box pins, never one left
-by an older build or another app. If the last command doesn't list both tools,
-stop. On a shared Mac, this download needs a booking, as a build does.
+Each line runs only if the one before it worked. The new folder holds only the
+Sparkle version that Seed Box pins, never one left by an older build or another
+app. If the last line isn't `Sparkle's tools are ready.`, stop: `$SPARKLE_BIN`
+stays empty, and the commands below refuse to run without it. On a shared Mac,
+this download needs a booking, as a build does.
 
 #### Create the key
 
 This is done once, ever, on the release Mac. An agent may do it, but only as
-`REPO_AGENTS.md` › Keys and signing says. After getting Sparkle's tools, run:
+`REPO_AGENTS.md` › Keys and signing says. Once Sparkle's tools are ready, run:
 
 ```sh
-"$SPARKLE_BIN/generate_keys" --account seedbox
+"${SPARKLE_BIN:?Get the tools first}/generate_keys" --account seedbox
 ```
 
 `generate_keys` stores the private key in the login Keychain and prints the
@@ -145,6 +151,7 @@ configurations. The public key is safe to commit; the private key is not.
 Only Ryan does this, as soon as the key exists. It needs nothing from whoever
 created the key, and no command here can create or change one. If macOS asks to
 let `generate_keys` use the key, enter your Mac password and click **Allow**.
+Use one window for all the steps, and keep it open until step 6 is done.
 
 1. Open a new Terminal window and go to your copy of Seed Box:
 
@@ -153,40 +160,53 @@ let `generate_keys` use the key, enter your Mac password and click **Allow**.
    ```
 
 2. Run the commands under [Get Sparkle's tools](#get-sparkles-tools) in that
-   window.
+   window. If the last line isn't `Sparkle's tools are ready.`, stop and tell
+   Claude.
 3. Print the public key. It must match the one recorded on #113. If it doesn't,
    or no key is found, stop and tell Claude:
 
    ```sh
-   "$SPARKLE_BIN/generate_keys" --account seedbox -p
+   "${SPARKLE_BIN:?Get the tools first}/generate_keys" --account seedbox -p
    ```
 
 4. Export the private key into a new folder inside your own temporary folder.
-   Only you can open that folder, and iCloud and Time Machine skip it.
-   `umask 077` makes the file readable by you alone:
+   Only you can open that folder, and iCloud and Time Machine skip it. Each line
+   runs only if the one before it worked, and `umask 077` makes the file readable
+   by you alone:
 
    ```sh
-   SEEDBOX_KEY_BACKUP="$(mktemp -d -t seedbox-key)"
-   (umask 077 && "$SPARKLE_BIN/generate_keys" --account seedbox -x "$SEEDBOX_KEY_BACKUP/seedbox-sparkle-private-key")
-   stat -f '%Sp %N' "$SEEDBOX_KEY_BACKUP/seedbox-sparkle-private-key"
+   unset SEEDBOX_KEY_BACKUP
+   SEEDBOX_KEY_BACKUP="$(mktemp -d -t seedbox-key)" &&
+     (umask 077 && "${SPARKLE_BIN:?Get the tools first}/generate_keys" --account seedbox -x "$SEEDBOX_KEY_BACKUP/seedbox-sparkle-private-key") &&
+     test -s "$SEEDBOX_KEY_BACKUP/seedbox-sparkle-private-key" &&
+     test "$(stat -f '%Lp' "$SEEDBOX_KEY_BACKUP/seedbox-sparkle-private-key")" = 600 &&
+     echo "The key is exported."
    ```
 
-5. The last line must start with `-rw-------`. If it does, show the key and save
-   it in your password manager. Never send it to anyone, including Claude. If it
-   doesn't, skip this step, and don't export the key again until the cause is
-   found:
+5. Do this step only if the last line was `The key is exported.` Show the key and
+   save it in your password manager. Never send it to anyone, including Claude:
 
    ```sh
    cat "$SEEDBOX_KEY_BACKUP/seedbox-sparkle-private-key"
    ```
 
-6. Either way, delete the file and its folder, then close the window:
+   If the last line was anything else, skip this step, do step 6, and tell
+   Claude. Don't export the key again until the cause is found.
+6. Always do this step. It deletes only the exported file and the folder that
+   step 4 made:
 
    ```sh
-   rm -- "$SEEDBOX_KEY_BACKUP/seedbox-sparkle-private-key"
-   rmdir -- "$SEEDBOX_KEY_BACKUP"
+   if [ -d "$SEEDBOX_KEY_BACKUP" ]; then
+     rm -f -- "$SEEDBOX_KEY_BACKUP/seedbox-sparkle-private-key" &&
+       rmdir -- "$SEEDBOX_KEY_BACKUP" &&
+       echo "The exported copy is deleted."
+   else
+     echo "Step 4 made no folder, so there is nothing to delete."
+   fi
    ```
 
+   If you see either message, close the window. If you see neither, leave it open
+   and tell Claude.
 7. Tell Claude whether the backup is saved. That confirms only the backup.
    Signing an update still needs its own approval.
 
@@ -340,7 +360,7 @@ pre-release or draft, so **every GitHub release must attach an up-to-date
    rejects.
 
    ```sh
-   "$SPARKLE_BIN/generate_appcast" \
+   "${SPARKLE_BIN:?Get the tools first}/generate_appcast" \
      --account seedbox \
      --embed-release-notes \
      --download-url-prefix "https://github.com/fahlman/SeedBox/releases/download/v<version>/" \

@@ -214,13 +214,22 @@ asking again. Only the session that owns #113, the release record, may do this.
    - You are on the release Mac, in Ryan's own macOS account, and the login
      Keychain holds the Developer ID certificate above.
    - On current `main`, `SEEDBOX_SPARKLE_PUBLIC_ED_KEY` is empty in both
-     `Seed Box Direct` configurations. This prints nothing, so no commit has
-     ever set it:
+     `Seed Box Direct` configurations.
+   - No commit in the history this copy has gave the setting a value. The first
+     command must print `false`: the copy has its full history. The second lists
+     every added or removed line that names the setting, including in merges:
 
      ```sh
-     git fetch origin && git log --all --oneline -G'SEEDBOX_SPARKLE_PUBLIC_ED_KEY = "?[A-Za-z0-9+/]'
+     git fetch origin && git rev-parse --is-shallow-repository
+     git log --all --full-history -m -p --format= -G'SEEDBOX_SPARKLE_PUBLIC_ED_KEY' | grep -E '^[-+].*SEEDBOX_SPARKLE_PUBLIC_ED_KEY' | sort | uniq -c
      ```
 
+     Read every line. One that sets the setting must set it to nothing, as
+     `= ""` does, however it is spaced. Lines that only mention it, such as
+     documentation, don't count. Stop if any line sets a value or is unclear, or
+     if nothing is listed: the check failed, because the empty setting is always
+     there. This supports the other checks but can't prove them: a branch that
+     was deleted, or never fetched, isn't in it.
    - This answers that the item could not be found. Never add `-g` or `-w`,
      which show the private key:
 
@@ -228,7 +237,7 @@ asking again. Only the session that owns #113, the release record, may do this.
      security find-generic-password -s https://sparkle-project.org -a seedbox
      ```
 
-   The Keychain answer alone proves nothing: it covers only this Mac and this
+   No single answer is proof, and the Keychain one covers only this Mac and this
    account. Stop if it finds a key or answers anything else, or if any other
    point is false or unclear.
 3. **Create it.** Run `generate_keys --account seedbox` as `Docs/Release.md` ›
