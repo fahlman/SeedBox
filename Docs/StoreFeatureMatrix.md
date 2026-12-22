@@ -82,9 +82,12 @@ Legend:
   constraint was found. Verified with full `Seed Box` and `Seed Box Steam`
   scheme test runs.
 - 2026-06-20: SMAPI update checks are enabled by default, user-disableable,
-  use a fixed HTTPS endpoint with an ephemeral URL session, and send only each
-  mod's unique ID, installed version, update keys, plus detected SMAPI version
-  when available. The sandboxed build includes the network client entitlement.
+  and use a fixed HTTPS endpoint with an ephemeral URL session. Each check sends
+  each mod's unique ID, installed version, and update keys, the unique IDs of
+  missing mods that installed mods list as required or optional, and SMAPI's
+  version, or 4.0.0 when Seed Box can't tell. The request says it comes from
+  Seed Box on a Mac, with Seed Box's version. The sandboxed build includes the
+  network client entitlement.
   No App Store or Steam-specific constraint was found. Verified with full
   `Seed Box` and `Seed Box Steam` scheme test runs.
 - 2026-06-20: Missing dependency reporting is derived from installed mod

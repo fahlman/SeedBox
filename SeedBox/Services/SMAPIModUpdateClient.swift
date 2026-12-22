@@ -1,8 +1,11 @@
 import Foundation
 
 /// Checks for mod updates against the SMAPI web API, the community service
-/// SMAPI itself uses. One fixed HTTPS endpoint; the request carries only each
-/// mod's unique ID, installed version, and manifest update keys.
+/// SMAPI itself uses. One fixed HTTPS endpoint. The request carries each mod's
+/// unique ID, installed version, and manifest update keys, the unique IDs of
+/// missing dependencies, and a SMAPI version. Its User-Agent names Seed Box, its
+/// version, and macOS. The privacy texts in Settings and Help list all of this,
+/// so a change here changes them too.
 struct SMAPIModUpdateClient: ModUpdateChecking {
     static let endpoint = URL(string: "https://smapi.io/api/v3.0/mods")!
     static let maximumResponseByteCount = 8 * 1_024 * 1_024

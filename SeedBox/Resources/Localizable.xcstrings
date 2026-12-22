@@ -6805,71 +6805,6 @@
         }
       }
     },
-    "Checks send each mod's unique ID, version, and update keys to smapi.io." : {
-      "comment" : "Privacy explanation shown under the update check toggle in Settings. smapi.io is a service name; keep it as is.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bei der Suche werden die eindeutige ID, Version und Update-Schlüssel jeder Mod an smapi.io gesendet."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Checks send each mod's unique ID, version, and update keys to smapi.io."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Las comprobaciones envían el ID único, la versión y las claves de actualización de cada mod a smapi.io."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Les vérifications envoient l'ID unique, la version et les clés de mise à jour de chaque mod à smapi.io."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "I controlli inviano l'ID univoco, la versione e le chiavi di aggiornamento di ogni mod a smapi.io."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "確認時には各MODの固有ID、バージョン、アップデートキーがsmapi.ioに送信されます。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "확인 시 각 모드의 고유 ID, 버전, 업데이트 키가 smapi.io로 전송됩니다."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Bij controles worden de unieke ID, versie en update-sleutels van elke mod naar smapi.io gestuurd."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "As verificações enviam o ID exclusivo, a versão e as chaves de atualização de cada mod para smapi.io."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "检查时会将每个模组的唯一 ID、版本和更新密钥发送到 smapi.io。"
-          }
-        }
-      }
-    },
     "Choose Folder" : {
       "comment" : "Button label. Opens a folder picker.",
       "localizations" : {
@@ -14680,6 +14615,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "已解决重复项"
+          }
+        }
+      }
+    },
+    "Each check sends the ID, version, and update keys of every mod to smapi.io, plus the IDs of missing mods that your mods list as required or optional. The request says it comes from Seed Box on a Mac, with the versions of Seed Box and SMAPI." : {
+      "comment" : "Privacy explanation shown under the update check toggle in Settings. smapi.io is a service name; keep it as is. Say the same as the Privacy topic in Help.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bei jeder Suche werden ID, Version und Update-Schlüssel jedes Mods an smapi.io gesendet, dazu die IDs fehlender Mods, die deine Mods als erforderlich oder optional angeben. Die Anfrage nennt Seed Box auf einem Mac als Absender sowie die Versionen von Seed Box und SMAPI."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Each check sends the ID, version, and update keys of every mod to smapi.io, plus the IDs of missing mods that your mods list as required or optional. The request says it comes from Seed Box on a Mac, with the versions of Seed Box and SMAPI."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada búsqueda envía a smapi.io el ID, la versión y las claves de actualización de cada mod, además de los ID de los mods que faltan y que tus mods indican como requeridos u opcionales. La solicitud indica que procede de Seed Box en un Mac, con las versiones de Seed Box y SMAPI."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Chaque recherche envoie à smapi.io l’ID, la version et les clés de mise à jour de chaque mod, ainsi que les ID des mods manquants que vos mods indiquent comme requis ou optionnels. La demande précise qu’elle provient de Seed Box sur un Mac, avec les versions de Seed Box et de SMAPI."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Ogni ricerca invia a smapi.io l'ID, la versione e le chiavi di aggiornamento di ogni mod, oltre agli ID delle mod mancanti che le tue mod indicano come richieste o opzionali. La richiesta indica che proviene da Seed Box su un Mac, con le versioni di Seed Box e di SMAPI."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "確認のたびに、各MODのID、バージョン、アップデートキーと、お使いのMODが必須または任意として挙げている不足MODのIDがsmapi.ioに送信されます。リクエストには、Mac上のSeed Boxからのものであることと、Seed BoxおよびSMAPIのバージョンが含まれます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "확인할 때마다 각 모드의 ID, 버전, 업데이트 키와 함께, 설치된 모드가 필수 또는 선택으로 지정한 누락된 모드의 ID를 smapi.io로 보냅니다. 요청에는 Mac의 Seed Box에서 보냈다는 정보와 Seed Box 및 SMAPI의 버전이 포함됩니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Bij elke controle worden de ID, versie en update-sleutels van elke mod naar smapi.io gestuurd, plus de ID's van ontbrekende mods die je mods als vereist of optioneel vermelden. Het verzoek vermeldt dat het van Seed Box op een Mac komt, met de versies van Seed Box en SMAPI."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Cada verificação envia para smapi.io o ID, a versão e as chaves de atualização de cada mod, além dos IDs dos mods ausentes que seus mods indicam como obrigatórios ou opcionais. A solicitação informa que vem do Seed Box em um Mac, com as versões do Seed Box e do SMAPI."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "每次检查都会将每个模组的 ID、版本和更新密钥发送到 smapi.io，并附上你的模组列为必需或可选但缺失的模组的 ID。请求中会注明来自 Mac 上的 Seed Box，以及 Seed Box 和 SMAPI 的版本。"
           }
         }
       }
@@ -28782,67 +28782,67 @@
         }
       }
     },
-    "Seed Box keeps mod management local. When update checks are enabled, it sends each mod's ID, version, and update keys to smapi.io only when a check runs. Seed Box has no accounts, analytics, tracking, or automatic diagnostic uploads." : {
-      "comment" : "Privacy statement shown in the help window for local mod management and network update checks.",
+    "Seed Box keeps mod management local. When update checks are enabled, each check sends the ID, version, and update keys of every mod to smapi.io, plus the IDs of missing mods that your mods list as required or optional, so Seed Box can link to them. The request says it comes from Seed Box on a Mac, with the versions of Seed Box and SMAPI. Seed Box has no accounts, analytics, tracking, or automatic diagnostic uploads." : {
+      "comment" : "Privacy statement shown in the help window for local mod management and network update checks. \"Them\" is the missing mods.",
       "localizations" : {
         "de" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seed Box verwaltet deine Mods lokal. Ist die Update-Suche eingeschaltet, werden ID, Version und Update-Schlüssel jedes Mods nur dann an smapi.io gesendet, wenn eine Suche läuft. Seed Box hat keine Konten, keine Analysen, kein Tracking und lädt keine Diagnoseberichte automatisch hoch."
+            "value" : "Seed Box verwaltet deine Mods lokal. Ist die Update-Suche eingeschaltet, werden bei jeder Suche ID, Version und Update-Schlüssel jedes Mods an smapi.io gesendet, dazu die IDs fehlender Mods, die deine Mods als erforderlich oder optional angeben, damit Seed Box auf sie verlinken kann. Die Anfrage nennt Seed Box auf einem Mac als Absender sowie die Versionen von Seed Box und SMAPI. Seed Box hat keine Konten, keine Analysen, kein Tracking und lädt keine Diagnoseberichte automatisch hoch."
           }
         },
         "en" : {
           "stringUnit" : {
-            "state" : "new",
-            "value" : "Seed Box keeps mod management local. When update checks are enabled, it sends each mod's ID, version, and update keys to smapi.io only when a check runs. Seed Box has no accounts, analytics, tracking, or automatic diagnostic uploads."
+            "state" : "translated",
+            "value" : "Seed Box keeps mod management local. When update checks are enabled, each check sends the ID, version, and update keys of every mod to smapi.io, plus the IDs of missing mods that your mods list as required or optional, so Seed Box can link to them. The request says it comes from Seed Box on a Mac, with the versions of Seed Box and SMAPI. Seed Box has no accounts, analytics, tracking, or automatic diagnostic uploads."
           }
         },
         "es" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seed Box gestiona los mods de forma local. Cuando la búsqueda de actualizaciones está activada, envía el ID, la versión y las claves de actualización de cada mod a smapi.io solo cuando se realiza una búsqueda. Seed Box no tiene cuentas, análisis, rastreo ni envío automático de diagnósticos."
+            "value" : "Seed Box gestiona los mods de forma local. Cuando la búsqueda de actualizaciones está activada, cada búsqueda envía a smapi.io el ID, la versión y las claves de actualización de cada mod, además de los ID de los mods que faltan y que tus mods indican como requeridos u opcionales, para que Seed Box pueda enlazarlos. La solicitud indica que procede de Seed Box en un Mac, con las versiones de Seed Box y SMAPI. Seed Box no tiene cuentas, análisis, rastreo ni envío automático de diagnósticos."
           }
         },
         "fr" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seed Box gère les mods localement. Lorsque la recherche de mises à jour est activée, l’ID, la version et les clés de mise à jour de chaque mod sont envoyés à smapi.io uniquement lorsqu’une recherche a lieu. Seed Box n’a ni compte, ni statistiques, ni suivi, ni envoi automatique de diagnostics."
+            "value" : "Seed Box gère les mods localement. Lorsque la recherche de mises à jour est activée, chaque recherche envoie à smapi.io l’ID, la version et les clés de mise à jour de chaque mod, ainsi que les ID des mods manquants que vos mods indiquent comme requis ou optionnels, afin que Seed Box puisse proposer un lien vers eux. La demande précise qu’elle provient de Seed Box sur un Mac, avec les versions de Seed Box et de SMAPI. Seed Box n’a ni compte, ni statistiques, ni suivi, ni envoi automatique de diagnostics."
           }
         },
         "it" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seed Box gestisce le mod in locale. Quando la ricerca di aggiornamenti è attiva, invia l'ID, la versione e le chiavi di aggiornamento di ogni mod a smapi.io solo quando viene eseguita una ricerca. Seed Box non ha account, analisi, tracciamento né invio automatico della diagnostica."
+            "value" : "Seed Box gestisce le mod in locale. Quando la ricerca di aggiornamenti è attiva, ogni ricerca invia a smapi.io l'ID, la versione e le chiavi di aggiornamento di ogni mod, oltre agli ID delle mod mancanti che le tue mod indicano come richieste o opzionali, così Seed Box può mostrarne il link. La richiesta indica che proviene da Seed Box su un Mac, con le versioni di Seed Box e di SMAPI. Seed Box non ha account, analisi, tracciamento né invio automatico della diagnostica."
           }
         },
         "ja" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seed BoxはMODの管理をローカルで行います。アップデートの確認が有効な場合、各MODのID、バージョン、アップデートキーは、確認を実行したときにのみsmapi.ioに送信されます。Seed Boxにはアカウント、分析、追跡、診断データの自動アップロードはありません。"
+            "value" : "Seed BoxはMODの管理をローカルで行います。アップデートの確認が有効な場合、確認のたびに、各MODのID、バージョン、アップデートキーがsmapi.ioに送信されます。また、Seed Boxがリンクを表示できるように、お使いのMODが必須または任意として挙げている不足MODのIDも送信されます。リクエストには、Mac上のSeed Boxからのものであることと、Seed BoxおよびSMAPIのバージョンが含まれます。Seed Boxにはアカウント、分析、追跡、診断データの自動アップロードはありません。"
           }
         },
         "ko" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seed Box는 모드를 로컬에서 관리합니다. 업데이트 확인이 켜져 있으면 확인이 실행될 때만 각 모드의 ID, 버전, 업데이트 키를 smapi.io로 보냅니다. Seed Box에는 계정, 분석, 추적, 진단 데이터 자동 업로드가 없습니다."
+            "value" : "Seed Box는 모드를 로컬에서 관리합니다. 업데이트 확인이 켜져 있으면 확인할 때마다 각 모드의 ID, 버전, 업데이트 키를 smapi.io로 보냅니다. Seed Box가 링크를 제공할 수 있도록 설치된 모드가 필수 또는 선택으로 지정한 누락된 모드의 ID도 함께 보냅니다. 요청에는 Mac의 Seed Box에서 보냈다는 정보와 Seed Box 및 SMAPI의 버전이 포함됩니다. Seed Box에는 계정, 분석, 추적, 진단 데이터 자동 업로드가 없습니다."
           }
         },
         "nl" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seed Box beheert je mods lokaal. Als controleren op updates is ingeschakeld, worden de ID, versie en update-sleutels van elke mod alleen naar smapi.io gestuurd wanneer er wordt gecontroleerd. Seed Box heeft geen accounts, analyses, tracking of automatische uploads van diagnostische gegevens."
+            "value" : "Seed Box beheert je mods lokaal. Als controleren op updates is ingeschakeld, worden bij elke controle de ID, versie en update-sleutels van elke mod naar smapi.io gestuurd, plus de ID's van ontbrekende mods die je mods als vereist of optioneel vermelden, zodat Seed Box ernaar kan linken. Het verzoek vermeldt dat het van Seed Box op een Mac komt, met de versies van Seed Box en SMAPI. Seed Box heeft geen accounts, analyses, tracking of automatische uploads van diagnostische gegevens."
           }
         },
         "pt-BR" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "O Seed Box gerencia os mods localmente. Quando a verificação de atualizações está ativada, ele envia o ID, a versão e as chaves de atualização de cada mod para smapi.io somente quando a verificação é executada. O Seed Box não tem contas, análises, rastreamento nem envio automático de diagnósticos."
+            "value" : "O Seed Box gerencia os mods localmente. Quando a verificação de atualizações está ativada, cada verificação envia para smapi.io o ID, a versão e as chaves de atualização de cada mod, além dos IDs dos mods ausentes que seus mods indicam como obrigatórios ou opcionais, para que o Seed Box possa mostrar o link deles. A solicitação informa que vem do Seed Box em um Mac, com as versões do Seed Box e do SMAPI. O Seed Box não tem contas, análises, rastreamento nem envio automático de diagnósticos."
           }
         },
         "zh-Hans" : {
           "stringUnit" : {
             "state" : "translated",
-            "value" : "Seed Box 在本地管理模组。启用更新检查后，只有在执行检查时，才会将每个模组的 ID、版本和更新密钥发送到 smapi.io。Seed Box 没有账户、分析、跟踪，也不会自动上传诊断数据。"
+            "value" : "Seed Box 在本地管理模组。启用更新检查后，每次检查都会将每个模组的 ID、版本和更新密钥发送到 smapi.io，并附上你的模组列为必需或可选但缺失的模组的 ID，以便 Seed Box 提供它们的链接。请求中会注明来自 Mac 上的 Seed Box，以及 Seed Box 和 SMAPI 的版本。Seed Box 没有账户、分析、跟踪，也不会自动上传诊断数据。"
           }
         }
       }
