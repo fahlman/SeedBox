@@ -185,8 +185,8 @@ that behavior.
   mach-lookup exception.
 - Sign Seed Box updates only with its own Sparkle key, Keychain account
   `seedbox`; pass `--account seedbox` to every Sparkle key tool. Never use the
-  default `ed25519` account, which holds a key shared with other apps. Only Ryan
-  creates or exports the private key.
+  default `ed25519` account, which holds a key shared with other apps. See
+  [Keys and signing](#keys-and-signing) for who may create it.
 - Keep release versions and build numbers coordinated across channels, preserve
   signing and entitlement boundaries, and verify the exported artifact using
   the release procedure. Release scripts can upload for notarization; invoking
@@ -237,13 +237,89 @@ that are planned:
 A GitHub or Steam release also needs these from the release Mac's Keychain. #113
 says which exist, and lists Ryan's steps for this release. As the shared release
 rules say, creating, replacing or restoring any of them needs Ryan's explicit
-approval:
+approval. [Keys and signing](#keys-and-signing) records what Ryan has approved:
 
 | What | Name | If it goes missing |
 | --- | --- | --- |
 | Developer ID certificate | `Developer ID Application`, team `PUT2KYMV2W`. `security find-identity -v -p codesigning` lists it. | Make a new one in Xcode › Settings › Accounts › Manage Certificates. |
 | Notary profile | `seedbox-notary` | Run the `store-credentials` command in `Docs/Release.md` › Prerequisites with a new app-specific password. |
 | Sparkle signing key (GitHub only) | Sparkle account `seedbox` | Restore it from the backup in Ryan's password manager. Without a backup, the key must be replaced; see `Docs/Release.md` › Sparkle Signing Key. |
+
+### Keys and signing
+
+Ryan approved both of these for every app on 2026-12-21. The exact words are in
+the private record of the Claude cross-project manager, at 23:22:55 and 23:26:10
+UTC.
+
+**Creating the Sparkle key.** Seed Box's key is created once, ever. When the
+update feature is ready for its first release, an agent may create it without
+asking again. Only the session that owns #113, the release record, may do this.
+
+1. **Claim it.** Read all of #113, comment there that you are creating the key,
+   then read #113 again. Stop if someone else claimed it first, or if an earlier
+   claim has no recorded result. That attempt may have made a key.
+2. **Confirm that Seed Box has never had a key.** All of these must be true:
+   - #113 lists the key as not created, and nothing there says otherwise.
+   - You are on the release Mac, in Ryan's own macOS account, and the login
+     Keychain holds the Developer ID certificate above.
+   - On current `main`, `SEEDBOX_SPARKLE_PUBLIC_ED_KEY` is empty in both
+     `Seed Box Direct` configurations.
+   - No commit in the history this copy has gave the setting a value. The first
+     command must print `false`: the copy has its full history. The second lists
+     every added or removed line that names the setting, including in merges, and
+     must end with `History read.`:
+
+     ```sh
+     git fetch origin && git rev-parse --is-shallow-repository
+     (set -o pipefail; git log --all --full-history -m -p --format= -G'SEEDBOX_SPARKLE_PUBLIC_ED_KEY' | grep -E '^[-+].*SEEDBOX_SPARKLE_PUBLIC_ED_KEY' | sort | uniq -c) && echo "History read."
+     ```
+
+     Read every line. One that sets the setting must set it to nothing, as
+     `= ""` does, however it is spaced. Lines that only mention it, such as
+     documentation, don't count. Stop if any line sets a value or is unclear, or
+     if `History read.` is missing: the check failed. This supports the other
+     checks but can't prove them: a branch that was deleted, or never fetched,
+     isn't in it.
+   - This answers that the item could not be found. Never add `-g` or `-w`,
+     which show the private key:
+
+     ```sh
+     security find-generic-password -s https://sparkle-project.org -a seedbox
+     ```
+
+   No single answer is proof, and the Keychain one covers only this Mac and this
+   account. Stop if it finds a key or answers anything else, or if any other
+   point is false or unclear.
+3. **Create it.** Run `generate_keys --account seedbox` as `Docs/Release.md` ›
+   Create the key says, with no other option. Without `--account`, it uses the
+   key shared with other apps. It worked only if it exits with status 0 and says
+   `A key has been generated and saved in your keychain`. If it says
+   `A pre-existing signing key was found`, it made nothing, even though it also
+   exits with 0: stop.
+4. **Record it at once.** Comment on #113 with the date, the Sparkle version, the
+   public key, and that the key has no backup yet. Tell Ryan that it needs one,
+   and link `Docs/Release.md` › Back up the key.
+
+To stop here means to run nothing more, say on #113 what you saw, without any
+secret, and tell Ryan. Never run the command a second time, even after an
+interruption. Once a key has been created, a missing key is never a reason to
+make another: only Ryan recovers it.
+
+Sign no update with the key until Ryan confirms the backup. That confirmation
+doesn't approve signing an update, which needs its own approval.
+
+Never print, export (`-x`), import (`-f`), copy, log or commit the private key,
+and never replace, delete or reuse one. Only Ryan exports, backs up or restores
+it.
+
+**Signing and notarizing.** An agent may sign Seed Box with the Developer ID
+certificate and send it to Apple's notary service without asking, using only the
+certificate and notary profile already in the Keychain. Every other release step
+and the shared Mac's booking rules still apply.
+
+Neither approval covers publishing, tagging or releasing, signing a Sparkle
+update, creating a certificate or notary profile, or a new or changed
+entitlement. Only Ryan types a password or answers a Keychain prompt.
 
 ## Toolchain and platforms
 
@@ -290,7 +366,7 @@ Checked on 2026-12-21. Ryan does any step that needs a password or a sign-in.
 | --- | --- | --- |
 | Xcode: `xcodebuild`, `swift`, `git`, `notarytool`, `stapler` and the macOS SDK | `/Applications/Xcode.app`, from the Mac App Store. `xcode-select -p` prints `/Applications/Xcode.app/Contents/Developer`, and `xcrun --find <tool>` prints a tool's path. | Reinstall Xcode from the App Store and open it once. If `xcode-select -p` prints another path, run `sudo xcode-select --switch /Applications/Xcode.app`. |
 | GitHub CLI: `gh` | `/opt/local/bin/gh`, from MacPorts, already signed in. | `sudo port install gh`, then `gh auth login`. |
-| Sparkle's `generate_appcast`, `generate_keys` and `sign_update`, for GitHub releases only | `SourcePackages/artifacts/sparkle/Sparkle/bin` in Xcode's DerivedData folder for Seed Box. `Docs/Release.md` › Sparkle Signing Key shows how to find it. | Build the `Seed Box Direct` scheme, which downloads the Sparkle package again. |
+| Sparkle's `generate_appcast`, `generate_keys` and `sign_update`, for GitHub releases only | Nowhere until they are needed. `Docs/Release.md` › Get Sparkle's tools downloads the pinned version into a new temporary folder and sets `$SPARKLE_BIN` to it. | Run those commands again. Never use a copy left by an older build or another app. |
 | Everything else the checks and `Scripts/release-zip.zsh` run, such as `zsh`, `plutil`, `PlistBuddy`, `codesign`, `spctl`, `security` and `ditto` | Part of macOS, in `/bin`, `/usr/bin`, `/usr/libexec` and `/usr/sbin`. | Reinstall or update macOS. |
 
 `Package.resolved` in `SeedBox.xcodeproj` pins ZIPFoundation and Sparkle, and
