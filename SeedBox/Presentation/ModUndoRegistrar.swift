@@ -291,8 +291,39 @@ enum ModUndoRegistrar {
         deleted: Bool,
         actionName: String
     ) {
+        registerModSetExistence(
+            in: undoManager,
+            viewModel: viewModel,
+            snapshot: ModSetSnapshot(set: set, dependents: dependents),
+            deleted: deleted,
+            actionName: actionName
+        )
+    }
+
+    /// A Mod Set as it was when it was last removed, and the sets that used it as
+    /// their base. The removal fills it in, because earlier Undo steps can still
+    /// be waiting when the next one is registered.
+    @MainActor
+    private final class ModSetSnapshot {
+        var set: ModSet
+        var dependents: [ModSet]
+
+        init(set: ModSet, dependents: [ModSet]) {
+            self.set = set
+            self.dependents = dependents
+        }
+    }
+
+    private static func registerModSetExistence(
+        in undoManager: UndoManager,
+        viewModel: ModManagerViewModel,
+        snapshot: ModSetSnapshot,
+        deleted: Bool,
+        actionName: String
+    ) {
         undoManager.registerUndo(withTarget: viewModel) { viewModel in
-            let exists = viewModel.state.modSets.contains { $0.id == set.id }
+            let id = snapshot.set.id
+            let exists = viewModel.state.modSets.contains { $0.id == id }
             guard viewModel.hasPendingUndoOperation || exists == !deleted else {
                 return
             }
@@ -300,19 +331,23 @@ enum ModUndoRegistrar {
             registerModSetExistence(
                 in: undoManager,
                 viewModel: viewModel,
-                set: set,
-                dependents: dependents,
+                snapshot: snapshot,
                 deleted: !deleted,
                 actionName: actionName
             )
 
             if deleted {
                 viewModel.enqueueUndoOperation {
-                    await viewModel.restoreModSet(set, dependents: dependents)
+                    await viewModel.restoreModSet(snapshot.set, dependents: snapshot.dependents)
                 }
             } else {
                 viewModel.enqueueUndoOperation {
-                    await viewModel.deleteModSet(set)
+                    let modSets = viewModel.state.modSets
+                    if let currentSet = modSets.first(where: { $0.id == id }) {
+                        snapshot.set = currentSet
+                        snapshot.dependents = ModSetResolver.sets(directlyInheritingFrom: id, in: modSets)
+                    }
+                    return await viewModel.deleteModSet(snapshot.set)
                 }
             }
         }

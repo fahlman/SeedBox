@@ -338,6 +338,86 @@ final class ModUndoRegistrarTests: SeedBoxTestCase {
         XCTAssertEqual(try disabledTokensInWinter(), ["alpha"])
     }
 
+    func testRedoCreateModSetBringsBackItsLaterChanges() async throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Alpha", in: install)
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+        await viewModel.createModSet(named: "Favorites")
+        let favorites = try XCTUnwrap(viewModel.state.modSetSelection.selectedSet)
+        undoManager.beginUndoGrouping()
+        ModUndoRegistrar.registerModSetExistence(
+            in: undoManager,
+            viewModel: viewModel,
+            set: favorites,
+            deleted: false,
+            actionName: AppStrings.Undo.createModSet
+        )
+        undoManager.endUndoGrouping()
+        func storedSet(id: ModSet.ID) -> ModSet? {
+            viewModel.state.modSets.first { $0.id == id }
+        }
+
+        let alpha = try XCTUnwrap(viewModel.state.mods.first)
+        await viewModel.setMod(alpha, enabled: false)
+        await viewModel.createModSet(named: "Winter", parentID: favorites.id)
+        let winter = try XCTUnwrap(viewModel.state.modSetSelection.selectedSet)
+        undoManager.undo()
+        try await waitUntil { storedSet(id: favorites.id) == nil }
+        undoManager.redo()
+        try await waitUntil { storedSet(id: favorites.id) != nil }
+
+        XCTAssertEqual(storedSet(id: favorites.id)?.disabledFolderNames, ["Alpha"])
+        XCTAssertEqual(storedSet(id: winter.id)?.parentID, favorites.id)
+    }
+
+    func testRedoAfterTwoQuickUndosBringsBackTheSetAsItWasRemoved() async throws {
+        let install = try makeInstall()
+        for name in ["Alpha", "Bravo"] {
+            try makeInstalledMod(name: name, in: install)
+        }
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+        await viewModel.createModSet(named: "Favorites")
+        let favorites = try XCTUnwrap(viewModel.state.modSetSelection.selectedSet)
+        undoManager.beginUndoGrouping()
+        ModUndoRegistrar.registerModSetExistence(
+            in: undoManager,
+            viewModel: viewModel,
+            set: favorites,
+            deleted: false,
+            actionName: AppStrings.Undo.createModSet
+        )
+        undoManager.endUndoGrouping()
+        let alpha = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "Alpha" })
+        let bravo = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "Bravo" })
+        await viewModel.setMod(bravo, enabled: false)
+        await viewModel.setMod(alpha, enabled: false)
+        undoManager.beginUndoGrouping()
+        ModUndoRegistrar.registerModToggle(
+            in: undoManager,
+            viewModel: viewModel,
+            modID: alpha.id,
+            restoringTo: true,
+            appliedValue: false
+        )
+        undoManager.endUndoGrouping()
+        func storedFavorites() -> ModSet? {
+            viewModel.state.modSets.first { $0.id == favorites.id }
+        }
+
+        // The first is still running when the second is registered.
+        undoManager.undo()
+        undoManager.undo()
+        try await waitUntil { storedFavorites() == nil }
+        undoManager.redo()
+        try await waitUntil { storedFavorites() != nil }
+
+        XCTAssertEqual(storedFavorites()?.disabledFolderNames, ["Bravo"])
+    }
+
     func testUndoCreateModSetDeletesIt() async throws {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()
