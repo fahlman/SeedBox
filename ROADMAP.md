@@ -54,8 +54,10 @@ A regular Mod Set can inherit from another regular Mod Set, so a player can
 start with a baseline set and layer optional collections on top. Seed Box
 already stores and resolves these chains, and shows what is inherited.
 
-- Let users choose a Mod Set's base in the app (#37).
-- Settle what happens to a Mod Set when its base is missing or deleted (#36).
+- Let users change the base of a Mod Set they already have (#37). New and
+  duplicated sets already offer the choice.
+- When a base is deleted, keep each dependent set's mods on or off as they were,
+  and let Undo restore the base and the links (#36).
 - Keep Saved Searches separate from inheritance because they are filters, not
   enable/disable configurations.
 

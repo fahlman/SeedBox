@@ -1,9 +1,9 @@
 # System Integration Entities
 
 `SeedBoxEntity` is the one shared vocabulary for Seed Box objects exposed to
-macOS system integrations: Spotlight and App Shortcuts today, and Finder
-services and notifications if they are built. A Mod Set has a single identity
-everywhere, not one per surface. Defined in
+macOS system integrations. Spotlight uses it today. Finder services, and
+notifications that open a mod or a Mod Set, would use it if they are built. A Mod
+Set keeps the same raw id everywhere. Defined in
 `SeedBox/Presentation/SeedBoxEntity.swift`.
 
 ## Identity
@@ -46,7 +46,8 @@ titles, symbols, and routes):
 - `symbolName` (SF Symbol)
 - `keywords` (safe search terms — author, version, folder name, etc.)
 - `route`
-- `surfaces` — which integrations expose it (`spotlight`, `shortcuts`, `menuBar`)
+- `surfaces` — where it may be shown (`spotlight`, `shortcuts`, `menuBar`).
+  [Consumers](#consumers) says which ones read the catalog.
 
 ## Excluded for privacy
 
@@ -59,8 +60,12 @@ and permission checks.
 
 - **Spotlight** (`SeedBoxSpotlightIndexer`) indexes entities on the `spotlight`
   surface and renders them via `SeedBoxSpotlightIndex`.
-- **App Shortcuts** select Mod Sets via the same identities.
+- **App Shortcuts** don't read the catalog. `ModSetEntity` is made from the app's
+  Mod Sets, with the same raw id, and opens a set by the same route. The
+  `shortcuts` surface marks what Shortcuts could list.
 - **The menu bar item** (`MenuBarContentView`) doesn't use entities. It shows a
   few fixed commands. The `menuBar` surface marks what it could list.
-- Finder services and notification routing build on this model if those features
-  are built.
+- **The Mods folder alert** (`ModFolderChangeNotifier`) says only that the folder
+  changed. It names no object, so it uses no entity.
+- **Not built:** Finder services, and notifications that open a mod or a Mod Set.
+  They would build on this model.
