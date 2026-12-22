@@ -125,7 +125,7 @@ extension ModManagerService {
     }
 
     private func updateQueries(in state: ModManagerState) -> [ModUpdateQuery] {
-        var queries = state.mods.compactMap { mod -> ModUpdateQuery? in
+        var queries = copiesToCheck(in: state.mods).compactMap { mod -> ModUpdateQuery? in
             guard let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty else {
                 return nil
             }
@@ -159,6 +159,36 @@ extension ModManagerService {
             )
         }
         return queries
+    }
+
+    /// One copy of each mod that has an ID. The game ignores copies that are
+    /// off, so a copy that is on goes first, and then the newest one.
+    private func copiesToCheck(in mods: [ModInfo]) -> [ModInfo] {
+        var copies: [ModInfo] = []
+        var indexesByID: [String: Int] = [:]
+
+        for mod in mods {
+            guard let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID else {
+                continue
+            }
+            guard let index = indexesByID[uniqueID] else {
+                indexesByID[uniqueID] = copies.count
+                copies.append(mod)
+                continue
+            }
+
+            let otherCopy = copies[index]
+            let isNewer = ModVersionComparator.compare(
+                mod.manifest?.version ?? "",
+                to: otherCopy.manifest?.version ?? ""
+            ) == .orderedDescending
+            let isBetterCopy = mod.isEnabled == otherCopy.isEnabled ? isNewer : mod.isEnabled
+            if isBetterCopy {
+                copies[index] = mod
+            }
+        }
+
+        return copies
     }
 
     private func missingDependencyIDs(in mods: [ModInfo]) -> Set<String> {
@@ -199,14 +229,10 @@ extension ModManagerService {
         mods: [ModInfo]
     ) -> [ModAvailableUpdate] {
         var modsByID: [String: ModInfo] = [:]
-        for mod in mods {
-            guard let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID,
-                  modsByID[uniqueID] == nil
-            else {
-                continue
+        for mod in copiesToCheck(in: mods) {
+            if let uniqueID = mod.manifest?.uniqueID?.normalizedDependencyID {
+                modsByID[uniqueID] = mod
             }
-
-            modsByID[uniqueID] = mod
         }
 
         return results.compactMap { result -> ModAvailableUpdate? in
