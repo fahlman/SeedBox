@@ -39,6 +39,8 @@ struct ModSetComparison: Identifiable, Equatable, Sendable {
 struct ModArchiveSummary: Equatable, Sendable {
     var archivedModCount: Int = 0
     var totalByteCount: Int64 = 0
+    /// The earliest date the cleanup counts from. It is later than the archive
+    /// date for a mod that an interrupted move left in the archive.
     var oldestArchiveDate: Date?
     var newestArchiveDate: Date?
 
@@ -57,6 +59,14 @@ struct InvalidModFolder: Identifiable, Equatable, Sendable {
 struct ModLibraryScanResult: Equatable, Sendable {
     var mods: [ModInfo]
     var invalidFolders: [InvalidModFolder]
+    var interruptedMove: InterruptedMoveIssue?
+}
+
+/// A folder move that was interrupted and couldn't be undone.
+struct InterruptedMoveIssue: Equatable, Sendable {
+    var detail: String
+    /// Whether the next scan tries to undo the move again.
+    var willRetry: Bool
 }
 
 enum ModManagerInsights {

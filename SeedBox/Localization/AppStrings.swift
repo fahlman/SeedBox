@@ -931,6 +931,7 @@ enum AppStrings {
 
     enum Problems {
         static let savedDataSection = String(localized: "Saved Data")
+        static let interruptedMove = String(localized: "Interrupted Folder Change")
         static let dependenciesSection = String(localized: "Dependencies")
         static let duplicatesSection = String(localized: "Duplicates")
         static let invalidFoldersSection = String(localized: "Invalid Folders")
@@ -1155,6 +1156,14 @@ enum AppStrings {
         static func archivedModOutsideArchive(at path: String) -> String {
             String(localized: "The archived mod is outside Seed Box's archive folder at \(path).")
         }
+
+        static func interruptedMoveCouldNotBeUndone(folderPaths: [String]) -> String {
+            let explanation = String(localized: "A change to your mod folders was interrupted, and Seed Box couldn't undo it. Check these folders:")
+            return ([explanation] + folderPaths).joined(separator: "\n")
+        }
+
+        static let interruptedMoveRecordUnusable = String(localized: "A change to your mod folders was interrupted, and Seed Box couldn't use its record of it. Check your Mods folder and Restore History.")
+        static let interruptedMoveMustBeUndoneFirst = String(localized: "Seed Box must first undo a change to your mod folders that was interrupted. Open Problems for details.")
 
         static func modSetNotFound(_ id: String) -> String {
             String(localized: "Mod set \(id) was not found.")

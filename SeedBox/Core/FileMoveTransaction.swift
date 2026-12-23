@@ -79,6 +79,26 @@ enum FileMoveTransactionSecurityError: Error, Equatable, LocalizedError, Sendabl
     }
 }
 
+/// An interrupted move that Seed Box couldn't fully undo.
+enum InterruptedMoveError: Error, Equatable, LocalizedError, Sendable {
+    /// These folders are as the interruption left them.
+    case couldNotUndo(folderPaths: [String])
+    /// The record of the move is damaged or names a folder it must not.
+    case unusableRecord
+    case undoPending
+
+    var errorDescription: String? {
+        switch self {
+        case .couldNotUndo(let folderPaths):
+            AppStrings.Errors.interruptedMoveCouldNotBeUndone(folderPaths: folderPaths)
+        case .unusableRecord:
+            AppStrings.Errors.interruptedMoveRecordUnusable
+        case .undoPending:
+            AppStrings.Errors.interruptedMoveMustBeUndoneFirst
+        }
+    }
+}
+
 enum FileMoveTransaction {
     private static let schemaVersion = 3
     private static let maximumJournalByteCount = 4 * 1024 * 1024
@@ -202,15 +222,194 @@ enum FileMoveTransaction {
         }
     }
 
+    /// Whether an interrupted move still has to be undone.
+    static func isUndoPending(context: FileMoveTransactionContext) -> Bool {
+        fileSystemEntryExists(at: context.journalURL)
+    }
+
+    /// Call this before deleting an archived mod. The undo may need that folder,
+    /// and it can be the only copy.
+    static func requireNoPendingUndo(context: FileMoveTransactionContext) throws {
+        guard !isUndoPending(context: context) else {
+            throw InterruptedMoveError.undoPending
+        }
+    }
+
+    /// Undoes a move that a crash or restart interrupted.
+    ///
+    /// Throws `InterruptedMoveError` when folders are left as they were found.
+    /// The journal stays only if trying again could help. Otherwise it is set
+    /// aside, because it would block every later scan and move. The archived mods
+    /// it names are then kept for another full period, so a cleanup can't delete a
+    /// copy that the person still has to look at.
     static func recoverIfNeeded(
         context: FileMoveTransactionContext,
         fileManager: FileManager = .default,
         moveItem: ((URL, URL) throws -> Void)? = nil
     ) throws {
-        guard fileManager.fileExists(atPath: context.journalURL.path) else {
+        guard isUndoPending(context: context) else {
             return
         }
 
+        let journalOperations: [JournalOperation]
+        do {
+            journalOperations = try loadJournalOperations(
+                context: context,
+                fileManager: fileManager
+            )
+        } catch let error as FileMoveTransactionSecurityError {
+            AppLog.scan.error("Refused the record of an interrupted move: \(error)")
+            // The record can't say which archived mods matter.
+            try ModArchive.restartRetention(
+                ofContainersIn: context.allowedRootPaths.map {
+                    URL(fileURLWithPath: $0, isDirectory: true)
+                },
+                fileManager: fileManager
+            )
+            try setAsideJournal(context: context, fileManager: fileManager)
+            throw InterruptedMoveError.unusableRecord
+        }
+
+        let mover = moveItem ?? { sourceURL, destinationURL in
+            try fileManager.moveItem(at: sourceURL, to: destinationURL)
+        }
+        var remainingPaths: [String] = []
+        var canRetry = false
+
+        for (index, journalOperation) in journalOperations.enumerated().reversed() {
+            let operation = journalOperation.operation
+            let sourceExists = fileSystemEntryExists(at: operation.sourceURL)
+            let destinationExists = fileSystemEntryExists(at: operation.destinationURL)
+
+            switch (sourceExists, destinationExists) {
+            case (true, false):
+                // The folder never moved, or it is already back.
+                continue
+            case (false, true):
+                guard matchesMovedEndpoint(
+                    journalOperation,
+                    at: operation.destinationURL
+                ),
+                // An update puts the new version where the old one was. If the
+                // old one is gone, the new one is all there is, so it stays.
+                canReturnFolderReplaced(byOperationAt: index, in: journalOperations)
+                else {
+                    remainingPaths.append(operation.destinationURL.path)
+                    continue
+                }
+                do {
+                    try recreateParentFolder(of: operation.sourceURL, fileManager: fileManager)
+                    try mover(operation.destinationURL, operation.sourceURL)
+                    guard matchesMovedEndpoint(
+                        journalOperation,
+                        at: operation.sourceURL
+                    ),
+                    !fileSystemEntryExists(at: operation.destinationURL)
+                    else {
+                        throw FileMoveTransactionSecurityError.fileIdentityChanged
+                    }
+                } catch {
+                    AppLog.scan.error("Couldn't undo part of an interrupted move: \(error)")
+                    remainingPaths.append(operation.destinationURL.path)
+                    if nearestExistingParentIsFolder(of: operation.sourceURL, fileManager: fileManager) {
+                        canRetry = true
+                    }
+                }
+            case (true, true):
+                // On one volume a move is a rename, so this folder never moved.
+                // The other one is what it was going to replace.
+                if journalOperation.preservesFileIdentity,
+                   journalOperation.sourceIdentity.matchesFile(at: operation.sourceURL) {
+                    continue
+                }
+                // Between two volumes a move is a copy and then a deletion, so
+                // either folder can be the complete one.
+                remainingPaths += [operation.sourceURL.path, operation.destinationURL.path]
+            case (false, false):
+                remainingPaths.append(operation.sourceURL.path)
+            }
+        }
+
+        // While the journal is there, no cleanup runs.
+        if !canRetry {
+            for operation in journalOperations.map(\.operation) {
+                for url in [operation.sourceURL, operation.destinationURL]
+                where fileSystemEntryExists(at: url) {
+                    try ModArchive.restartRetention(
+                        ofContainerAt: url.deletingLastPathComponent()
+                    )
+                }
+            }
+        }
+        guard !remainingPaths.isEmpty else {
+            try fileManager.removeItem(at: context.journalURL)
+            return
+        }
+        if !canRetry {
+            try setAsideJournal(context: context, fileManager: fileManager)
+        }
+        // Two moves can share a folder, as when an update replaces a mod.
+        var seenPaths: Set<String> = []
+        throw InterruptedMoveError.couldNotUndo(
+            folderPaths: remainingPaths.filter { seenPaths.insert($0).inserted }
+        )
+    }
+
+    /// Whether the folder that was in this operation's destination before can go
+    /// back there. True if nothing was.
+    private static func canReturnFolderReplaced(
+        byOperationAt index: Int,
+        in journalOperations: [JournalOperation]
+    ) -> Bool {
+        let destinationURL = journalOperations[index].operation.destinationURL
+        guard let replacedIndex = journalOperations[..<index].lastIndex(where: {
+            $0.operation.sourceURL == destinationURL
+        }) else {
+            return true
+        }
+        return matchesMovedEndpoint(
+            journalOperations[replacedIndex],
+            at: journalOperations[replacedIndex].operation.destinationURL
+        ) && canReturnFolderReplaced(byOperationAt: replacedIndex, in: journalOperations)
+    }
+
+    /// The person may have removed the folder around a mod since. Its path was
+    /// checked with the journal.
+    private static func recreateParentFolder(
+        of url: URL,
+        fileManager: FileManager
+    ) throws {
+        let parentURL = url.deletingLastPathComponent()
+        guard !fileSystemEntryExists(at: parentURL) else {
+            return
+        }
+        if ModInstallWorkflow.isStagingDirectory(parentURL) {
+            try ModInstallWorkflow.createStagingDirectory(at: parentURL, fileManager: fileManager)
+        } else {
+            try fileManager.createDirectory(at: parentURL, withIntermediateDirectories: true)
+        }
+    }
+
+    /// False if a file has taken the place of a folder on the way to `url`. Then
+    /// moving something there fails every time.
+    private static func nearestExistingParentIsFolder(
+        of url: URL,
+        fileManager: FileManager
+    ) -> Bool {
+        var parentURL = url.deletingLastPathComponent()
+        while !fileSystemEntryExists(at: parentURL), parentURL.path != "/" {
+            parentURL = parentURL.deletingLastPathComponent()
+        }
+        return fileManager.directoryExists(at: parentURL)
+    }
+
+    /// Reads the journal and checks that every move in it stays inside the
+    /// approved folders. Throws `FileMoveTransactionSecurityError` for a journal
+    /// that must not be used.
+    private static func loadJournalOperations(
+        context: FileMoveTransactionContext,
+        fileManager: FileManager
+    ) throws -> [JournalOperation] {
         let values = try context.journalURL.resourceValues(
             forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey]
         )
@@ -251,86 +450,35 @@ enum FileMoveTransaction {
             throw FileMoveTransactionSecurityError.invalidJournal
         }
 
-        let operations = journal.operations.map {
-            FileMoveOperation(
-                sourceURL: $0.operation.sourceURL.standardizedFileURL,
-                destinationURL: $0.operation.destinationURL.standardizedFileURL
-            )
-        }
-        try validateSecurityBoundary(
-            operations,
-            context: context,
-            fileManager: fileManager
-        )
-
-        let mover = moveItem ?? { sourceURL, destinationURL in
-            try fileManager.moveItem(at: sourceURL, to: destinationURL)
-        }
-        var recoveryErrors: [String] = []
-
-        let normalizedJournalOperations = zip(journal.operations, operations).map {
+        let journalOperations = journal.operations.map {
             JournalOperation(
-                operation: $1,
+                operation: FileMoveOperation(
+                    sourceURL: $0.operation.sourceURL.standardizedFileURL,
+                    destinationURL: $0.operation.destinationURL.standardizedFileURL
+                ),
                 sourceIdentity: $0.sourceIdentity,
                 preservesFileIdentity: $0.preservesFileIdentity
             )
         }
-        for journalOperation in normalizedJournalOperations.reversed() {
-            let operation = journalOperation.operation
-            let sourceExists = fileSystemEntryExists(at: operation.sourceURL)
-            let destinationExists = fileSystemEntryExists(at: operation.destinationURL)
+        try validateSecurityBoundary(
+            journalOperations.map(\.operation),
+            context: context,
+            fileManager: fileManager
+        )
+        return journalOperations
+    }
 
-            switch (sourceExists, destinationExists) {
-            case (true, false):
-                guard journalOperation.sourceIdentity.matchesFile(
-                    at: operation.sourceURL
-                ) else {
-                    recoveryErrors.append(
-                        FileMoveTransactionSecurityError.fileIdentityChanged
-                            .localizedDescription
-                    )
-                    continue
-                }
-                continue
-            case (false, true):
-                do {
-                    guard matchesMovedEndpoint(
-                        journalOperation,
-                        at: operation.destinationURL
-                    ) else {
-                        throw FileMoveTransactionSecurityError.fileIdentityChanged
-                    }
-                    try mover(operation.destinationURL, operation.sourceURL)
-                    guard matchesMovedEndpoint(
-                        journalOperation,
-                        at: operation.sourceURL
-                    ),
-                    !fileSystemEntryExists(at: operation.destinationURL)
-                    else {
-                        throw FileMoveTransactionSecurityError.fileIdentityChanged
-                    }
-                } catch {
-                    recoveryErrors.append(error.localizedDescription)
-                }
-            case (true, true):
-                recoveryErrors.append(
-                    "Both \(operation.sourceURL.path) and \(operation.destinationURL.path) exist."
-                )
-            case (false, false):
-                recoveryErrors.append(
-                    "Neither \(operation.sourceURL.path) nor \(operation.destinationURL.path) exists."
-                )
-            }
-        }
-
-        guard recoveryErrors.isEmpty else {
-            throw FileMoveTransactionError(
-                primaryErrorDescription: "Seed Box found an interrupted folder operation.",
-                rollbackErrorDescriptions: recoveryErrors
-            )
-        }
-
-        try fileManager.removeItem(at: context.journalURL)
+    private static func setAsideJournal(
+        context: FileMoveTransactionContext,
+        fileManager: FileManager
+    ) throws {
+        let recoveryURL = try RecoveredData.preserve(
+            context.journalURL,
+            fileManager: fileManager
+        )
+        AppLog.scan.error(
+            "Kept the record of an interrupted move as \(recoveryURL.lastPathComponent, privacy: .public)"
+        )
     }
 
     private static func prepareJournalDirectory(

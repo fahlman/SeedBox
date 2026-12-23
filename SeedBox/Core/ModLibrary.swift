@@ -46,14 +46,13 @@ enum ModLibrary {
         guard fileManager.directoryExists(at: install.modDirectoryURL) else {
             throw ModLibraryError.modFolderMissing(install.modDirectoryURL)
         }
-        try FileMoveTransaction.recoverIfNeeded(
-            context: install.fileMoveTransactionContext(),
+        let interruptedMove = try undoInterruptedMove(
+            in: install,
             fileManager: fileManager
         )
-        try ModInstallWorkflow.removeAbandonedStagingDirectories(
-            in: install.modDirectoryURL,
-            fileManager: fileManager
-        )
+        // Staged mods are gone by now unless an interrupted install still has to
+        // be undone. They aren't installed, so they don't count as mods.
+        let keepsStagedMods = interruptedMove?.willRetry == true
 
         var invalidFolders: [InvalidModFolder] = []
         var folders: [URL] = []
@@ -63,6 +62,9 @@ enum ModLibrary {
             options: []
         ) {
             guard url.lastPathComponent != ".DS_Store" else {
+                continue
+            }
+            if keepsStagedMods, ModInstallWorkflow.isStagingDirectory(url) {
                 continue
             }
 
@@ -121,8 +123,39 @@ enum ModLibrary {
 
         return ModLibraryScanResult(
             mods: ModDependencyGraph(mods: sortedMods).resolvedMods(),
-            invalidFolders: sortedInvalidFolders
+            invalidFolders: sortedInvalidFolders,
+            interruptedMove: interruptedMove
         )
+    }
+
+    /// Undoes an interrupted move before a scan. A move that can't be undone is
+    /// returned instead of thrown, so the mods that are there still show.
+    private static func undoInterruptedMove(
+        in install: StardewInstall,
+        fileManager: FileManager
+    ) throws -> InterruptedMoveIssue? {
+        let context = install.fileMoveTransactionContext()
+        var issue: InterruptedMoveIssue?
+        do {
+            try FileMoveTransaction.recoverIfNeeded(
+                context: context,
+                fileManager: fileManager
+            )
+        } catch {
+            issue = InterruptedMoveIssue(
+                detail: error.localizedDescription,
+                willRetry: FileMoveTransaction.isUndoPending(context: context)
+            )
+        }
+
+        // The move may still need a mod that an interrupted install staged.
+        if issue?.willRetry != true {
+            try ModInstallWorkflow.removeAbandonedStagingDirectories(
+                in: install.modDirectoryURL,
+                fileManager: fileManager
+            )
+        }
+        return issue
     }
 
     static func setEnabled(
@@ -449,9 +482,15 @@ enum ModLibrary {
     @discardableResult
     static func deleteArchivedMods(
         _ archivedMods: [ArchivedModInfo],
-        archiveDirectory: URL,
+        in install: StardewInstall,
+        archiveDirectory: URL? = nil,
         fileManager: FileManager = .default
     ) throws -> Int {
+        let archiveDirectory = archiveDirectory ?? install.archivedModsDirectoryURL
+        try FileMoveTransaction.requireNoPendingUndo(
+            context: install.fileMoveTransactionContext(archiveDirectory: archiveDirectory)
+        )
+
         var deletedCount = 0
         let resolvedArchiveDirectory = archiveDirectory
             .standardizedFileURL
