@@ -130,6 +130,12 @@ struct ModManagerState: Equatable, Sendable {
         )
     }
 
+    /// Whether a set is both the one being edited and the one applied to the
+    /// Mods folder, so choosing it again would change nothing.
+    func isUsingModSet(id: String) -> Bool {
+        selectedModSetID == id && appliedModSetID == id
+    }
+
     /// String-level access to the current status event, kept for the many
     /// call sites that only deal in messages. Setting a message produces an
     /// info-severity event; clearing it removes the event.

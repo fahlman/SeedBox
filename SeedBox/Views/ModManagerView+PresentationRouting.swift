@@ -200,6 +200,15 @@ extension ModManagerView {
             Button(AppStrings.Common.cancel, role: .cancel) {
                 presentation.dismissAlert()
             }
+        case .switchModSet(let set):
+            Button(AppStrings.Alerts.switchModSet) {
+                presentation.dismissAlert()
+                selectModSet(id: set.id)
+            }
+
+            Button(AppStrings.Common.cancel, role: .cancel) {
+                presentation.dismissAlert()
+            }
         case .dependency(let confirmation):
             Button(AppStrings.Common.cancel, role: .cancel) {
                 presentation.dismissAlert()
@@ -264,6 +273,8 @@ extension ModManagerView {
             ))
         case .deleteModSet(let set):
             Text(AppStrings.Alerts.deleteModSetMessage(set.name))
+        case .switchModSet:
+            Text(AppStrings.Alerts.switchModSetMessage)
         case .dependency(let confirmation):
             Text(confirmation.message)
         case .lastSessionNotice(let notice):

@@ -263,6 +263,8 @@ enum AppStrings {
         static let unresolvedRequiredDependencies = String(localized: "Unresolved Required Dependencies")
         static let applyAnyway = String(localized: "Apply Anyway")
         static let couldNotPreviewModsTitle = String(localized: "Could Not Preview Mods")
+        static let switchModSet = String(localized: "Switch")
+        static let switchModSetMessage = String(localized: "This turns mods on and off to match it.")
         static let allowModUpdateNetworkAccessTitle = String(localized: "Allow Network Update Checks?")
         static let allowModUpdateNetworkAccessMessage = String(localized: "Seed Box can check smapi.io for mod updates. It sends each mod's ID, version, and update keys only when a check runs.")
         static let enableAndCheckNow = String(localized: "Enable and Check Now")
@@ -280,6 +282,10 @@ enum AppStrings {
 
         static func deleteModMessage(_ modName: String, retentionDays: Int) -> String {
             String(localized: "Delete \(modName)? A restorable copy will be archived for \(retentionDays) days.")
+        }
+
+        static func switchModSetTitle(_ setName: String) -> String {
+            String(localized: "Switch to \(setName)?")
         }
 
         static func deleteModSetMessage(_ setName: String) -> String {
