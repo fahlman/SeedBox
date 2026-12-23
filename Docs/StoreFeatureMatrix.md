@@ -36,7 +36,7 @@ Legend:
 | **Have:** Problem-mod bisection | Risky | Yes |
 | **Have:** Audit trail | Yes | Yes |
 | **Have:** MetricKit diagnostics | Yes | Yes |
-| **Planned:** Mod Set export/import | Yes | Yes |
+| **Have:** Mod Set export/import | Yes | Yes |
 | **Planned:** Profile-specific mod config snapshots | Risky | Yes |
 | **Planned:** Per-mod notes | Yes | Yes |
 | **Planned:** `.7z` / `.rar` import support | Risky | Yes |
