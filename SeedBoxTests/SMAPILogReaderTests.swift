@@ -164,6 +164,9 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         await setupViewModel.chooseModsFolder(install.modDirectoryURL)
         await setupViewModel.chooseSMAPILogFolder(logFolderURL)
 
+        // Listing the Mod Sets for Shortcuts shows no notice, so it uses none up.
+        _ = await makeViewModel(for: install, defaults: defaults).currentModSets()
+
         // A fresh launch announces the problematic session.
         let firstLaunch = makeViewModel(for: install, defaults: defaults)
         await firstLaunch.refresh()

@@ -26,11 +26,6 @@ final class ModManagerViewModel {
 
     private(set) var state: ModManagerState
 
-    /// Whether the library has loaded at least once. Before that, mods and Mod
-    /// Sets are empty, so one that is missing looks the same as one that just
-    /// hasn't loaded.
-    private(set) var hasLoadedLibrary = false
-
     @ObservationIgnored private let importPreviewCoordinator: ModImportPreviewCoordinator
     @ObservationIgnored private let folders: AppFolders
     @ObservationIgnored private let service: ModManagerService
@@ -104,13 +99,11 @@ final class ModManagerViewModel {
 
     func refresh() async {
         commit(await service.refresh())
-        hasLoadedLibrary = true
     }
 
-    func loadLibraryIfNeeded() async {
-        if !hasLoadedLibrary {
-            await refresh()
-        }
+    /// The Mod Sets, even before the window has loaded the library.
+    func currentModSets() async -> [ModSet] {
+        await service.currentModSets()
     }
 
     func refreshAfterActivation() async {

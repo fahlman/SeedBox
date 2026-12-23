@@ -1,6 +1,19 @@
 import Foundation
 
 extension ModManagerService {
+    func reloadFolderStatus(in state: inout ModManagerState) {
+        state.hasSavedFolderAccess = folderAccessCoordinator.hasBookmark
+        let install = install(for: state)
+
+        if state.hasSavedFolderAccess {
+            state.status = withFolderAccess(state: &state) {
+                install.status()
+            } ?? install.status()
+        } else {
+            state.status = install.status()
+        }
+    }
+
     func reloadMods(in state: inout ModManagerState) {
         guard state.readiness.canManageMods else {
             state.mods = []

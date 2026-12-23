@@ -51,28 +51,46 @@ final class SeedBoxShortcutsTests: SeedBoxTestCase {
         XCTAssertTrue(otherEntities.compactMap(SmartModSetEntity.init(entity:)).isEmpty)
     }
 
-    func testLibraryLoadsOnceBeforeRequestsAreHandled() async throws {
+    /// Shortcuts can start Seed Box, list the Mod Sets, and leave before a window
+    /// opens. The next launch still has to know which set was in use.
+    func testListingModSetsBeforeTheWindowLoadsSavesNothing() async throws {
         let install = try makeInstall()
-        try makeInstalledMod(name: "Content Patcher", in: install)
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Alpha", in: install)
         let viewModel = makeViewModel(
             for: install,
-            defaults: try makeIsolatedUserDefaults(),
+            defaults: defaults,
             modsFolderMonitor: SpyModsFolderMonitor()
         )
-        XCTAssertFalse(viewModel.hasLoadedLibrary)
-        XCTAssertTrue(viewModel.state.modSets.isEmpty)
-
         await viewModel.chooseModsFolder(install.modDirectoryURL)
-        XCTAssertFalse(viewModel.hasLoadedLibrary, "Only a finished refresh counts as loaded.")
+        await viewModel.createModSet(named: "Winter")
+        await viewModel.selectModSet(id: ModSetStore.noneSetID)
+        let savedSetIDs = viewModel.state.modSets.map(\.id)
 
-        await viewModel.loadLibraryIfNeeded()
-        XCTAssertTrue(viewModel.hasLoadedLibrary)
-        XCTAssertFalse(viewModel.state.modSets.isEmpty)
+        let addedModURL = try makeInstalledMod(name: "Bravo", in: install)
+        let askedByShortcuts = makeViewModel(
+            for: install,
+            defaults: defaults,
+            modsFolderMonitor: SpyModsFolderMonitor()
+        )
+        let listedSets = await askedByShortcuts.currentModSets()
+        XCTAssertEqual(listedSets.map(\.id), savedSetIDs)
+        XCTAssertFalse(askedByShortcuts.state.hasLoadedMods)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: addedModURL.path))
+        XCTAssertEqual(
+            ModManagerPreferences(defaults: defaults).lastAppliedModSetID,
+            ModSetStore.noneSetID
+        )
 
-        // Later requests use what is loaded. The folder watcher finds changes.
-        try makeInstalledMod(name: "Automate", in: install)
-        await viewModel.loadLibraryIfNeeded()
-        XCTAssertEqual(viewModel.state.mods.map(\.displayName), ["Content Patcher"])
+        let reopened = makeViewModel(
+            for: install,
+            defaults: defaults,
+            selectedModSetID: ModSetStore.noneSetID,
+            modsFolderMonitor: SpyModsFolderMonitor()
+        )
+        await reopened.refresh()
+        XCTAssertTrue(reopened.state.isUsingModSet(id: ModSetStore.noneSetID))
+        XCTAssertFalse(try mod(named: "Bravo", in: reopened).isEnabled)
     }
 
     /// The window remembers the set it shows, and after a relaunch that set gets
@@ -154,22 +172,14 @@ final class SeedBoxShortcutsTests: SeedBoxTestCase {
         XCTAssertNil(presentation.alert)
     }
 
-    func testShortcutRouterStoresAndConsumesPendingRequest() {
+    func testRouterKeepsOnlyTheNewestRequest() {
         let router = SeedBoxShortcutRouter(notificationCenter: NotificationCenter())
 
+        router.request(route: .smartModSet(.warnings))
         router.request(.showProblems)
 
-        XCTAssertEqual(router.consumePendingRequest(), .showProblems)
-        XCTAssertNil(router.consumePendingRequest())
-    }
-
-    func testShortcutRouterKeepsLatestPendingRequest() {
-        let router = SeedBoxShortcutRouter(notificationCenter: NotificationCenter())
-
-        router.request(.showProblems)
-        router.request(.showRestoreHistory)
-
-        XCTAssertEqual(router.consumePendingRequest(), .showRestoreHistory)
+        XCTAssertEqual(router.consumePendingRoute(), .problems)
+        XCTAssertNil(router.consumePendingRoute())
     }
 
     /// Winter has Bravo off. Summer, the set in use, has Alpha and Bravo on.

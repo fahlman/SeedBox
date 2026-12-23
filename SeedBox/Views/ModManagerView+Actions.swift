@@ -401,9 +401,6 @@ extension ModManagerView {
         guard canOpenAppShortcutRequest else {
             return
         }
-        if let request = SeedBoxShortcutRouter.shared.consumePendingRequest() {
-            openRoute(request.route)
-        }
         if let route = SeedBoxShortcutRouter.shared.consumePendingRoute() {
             openRoute(route)
         }

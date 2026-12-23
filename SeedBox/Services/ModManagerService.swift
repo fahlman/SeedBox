@@ -51,17 +51,7 @@ actor ModManagerService {
 
     func refreshedState(from state: ModManagerState) -> ModManagerState {
         var nextState = state
-        nextState.hasSavedFolderAccess = folderAccessCoordinator.hasBookmark
-        let install = install(for: nextState)
-
-        if nextState.hasSavedFolderAccess {
-            nextState.status = withFolderAccess(state: &nextState) {
-                install.status()
-            } ?? install.status()
-        } else {
-            nextState.status = install.status()
-        }
-
+        reloadFolderStatus(in: &nextState)
         automaticallyPruneExpiredArchivedMods(in: &nextState)
         reloadMods(in: &nextState)
         reloadArchivedMods(in: &nextState)
@@ -69,6 +59,22 @@ actor ModManagerService {
         reloadAuditTrail(in: &nextState)
         reloadSMAPILogReport(in: &nextState)
         return nextState
+    }
+
+    /// The Mod Sets, for a reader outside the window. Shortcuts can ask before the
+    /// window has restored its Mod Set and loaded the library. A refresh then
+    /// would save a state that has forgotten which set is in use, so this reads
+    /// into a copy and keeps nothing.
+    func currentModSets() -> [ModSet] {
+        guard !state.hasLoadedMods else {
+            return state.modSets
+        }
+
+        var unsavedState = stateStore.stateByRestoringSavedFolder(from: state)
+        reloadFolderStatus(in: &unsavedState)
+        reloadMods(in: &unsavedState)
+        reloadModSets(in: &unsavedState)
+        return unsavedState.modSets
     }
 
     func reconcileStartupModsFolderChange(

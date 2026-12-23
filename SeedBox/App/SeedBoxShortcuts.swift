@@ -35,7 +35,6 @@ final class SeedBoxShortcutRouter {
     static let didRequestShortcutNotification = Notification.Name("SeedBoxShortcutRouterDidRequestShortcut")
 
     private let notificationCenter: NotificationCenter
-    private var pendingRequest: SeedBoxShortcutRequest?
     private var pendingRoute: SeedBoxRoute?
 
     init(notificationCenter: NotificationCenter = .default) {
@@ -43,27 +42,17 @@ final class SeedBoxShortcutRouter {
     }
 
     func request(_ request: SeedBoxShortcutRequest) {
-        pendingRequest = request
-        notificationCenter.post(
-            name: Self.didRequestShortcutNotification,
-            object: request
-        )
+        self.request(route: request.route)
     }
 
     /// Requests navigation to an arbitrary route (e.g. from a Spotlight result).
+    /// Only the newest request is kept while the window can't open one.
     func request(route: SeedBoxRoute) {
         pendingRoute = route
         notificationCenter.post(
             name: Self.didRequestShortcutNotification,
             object: nil
         )
-    }
-
-    func consumePendingRequest() -> SeedBoxShortcutRequest? {
-        defer {
-            pendingRequest = nil
-        }
-        return pendingRequest
     }
 
     func consumePendingRoute() -> SeedBoxRoute? {
@@ -145,9 +134,7 @@ struct ModSetEntityQuery: EntityQuery {
 
     @MainActor
     func suggestedEntities() async throws -> [ModSetEntity] {
-        // Shortcuts can ask before the app's window has loaded anything.
-        await ModManagerViewModel.shared.loadLibraryIfNeeded()
-        return ModManagerViewModel.shared.state.modSets.map(ModSetEntity.init(modSet:))
+        await ModManagerViewModel.shared.currentModSets().map(ModSetEntity.init(modSet:))
     }
 }
 
