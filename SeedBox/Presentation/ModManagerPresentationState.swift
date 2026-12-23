@@ -1,5 +1,12 @@
 import Foundation
 
+/// Why the mod list has nothing to show.
+enum EmptyModListReason: Equatable {
+    case noInstalledMods
+    case noSearchResults
+    case emptySmartModSet
+}
+
 struct ModManagerPresentationState {
     var filterContext: ModFilterContext
     var searchText: String
@@ -64,6 +71,17 @@ struct ModManagerPresentationState {
 
     var statusLineSeverity: StatusEvent.Severity {
         state.statusLineSeverity
+    }
+
+    /// Nil while there are mods to list.
+    var emptyModListReason: EmptyModListReason? {
+        guard filteredMods.isEmpty else {
+            return nil
+        }
+        if !state.mods.isEmpty, searchText.trimmedNonEmpty != nil {
+            return .noSearchResults
+        }
+        return librarySelection.isSmartModSet ? .emptySmartModSet : .noInstalledMods
     }
 
     var archiveSummary: ModArchiveSummary {
