@@ -12,17 +12,17 @@ struct ExportableModSet: Transferable, Equatable, Sendable {
     var name: String
     var data: Data
 
-    /// Builds a shareable item for a set, or nil if the export cannot be
-    /// produced. Inheritance is resolved so the shared set is self-contained.
+    /// Builds a shareable item for a set. Inheritance is resolved so the shared
+    /// set is self-contained.
     static func make(
         for set: ModSet,
         mods: [ModInfo],
         in allSets: [ModSet]
-    ) -> ExportableModSet? {
-        guard let data = try? ModSetTransfer.exportData(for: set, mods: mods, in: allSets) else {
-            return nil
-        }
-        return ExportableModSet(name: set.name, data: data)
+    ) throws -> ExportableModSet {
+        ExportableModSet(
+            name: set.name,
+            data: try ModSetTransfer.exportData(for: set, mods: mods, in: allSets)
+        )
     }
 
     /// A filesystem-safe base name for the shared file.

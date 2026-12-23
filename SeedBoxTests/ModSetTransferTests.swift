@@ -97,7 +97,7 @@ final class ModSetTransferTests: SeedBoxTestCase {
         let cp = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "Content Patcher" })
         await viewModel.setMod(cp, enabled: false)
 
-        let exportable = try XCTUnwrap(viewModel.exportableSelectedModSet())
+        let exportable = try XCTUnwrap(try viewModel.exportableSelectedModSet())
         let url = temporaryDirectory.appendingPathComponent("Travelers.seedboxset")
         try exportable.data.write(to: url)
 
@@ -187,7 +187,7 @@ final class ModSetTransferTests: SeedBoxTestCase {
         let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
         await viewModel.createModSet(named: "Travelers")
 
-        let exportable = try XCTUnwrap(viewModel.exportableSelectedModSet())
+        let exportable = try XCTUnwrap(try viewModel.exportableSelectedModSet())
         let document = try SeedBoxSetCodec.decode(exportable.data)
         XCTAssertEqual(exportable.suggestedFileName, "Travelers.seedboxset")
         XCTAssertEqual(document.modSet.name, "Travelers")

@@ -84,11 +84,17 @@ extension ModManagerView {
     }
 
     func exportModSet() {
-        guard let exportable = viewModel.exportableSelectedModSet() else {
-            return
+        do {
+            guard let exportable = try viewModel.exportableSelectedModSet() else {
+                return
+            }
+            presentation.exportedModSet = exportable
+            presentation.isExportingModSet = true
+        } catch {
+            Task {
+                await viewModel.recordModSetExportError(error)
+            }
         }
-        presentation.exportedModSet = exportable
-        presentation.isExportingModSet = true
     }
 
     func createModFolder() {

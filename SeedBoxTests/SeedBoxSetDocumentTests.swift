@@ -51,6 +51,60 @@ final class SeedBoxSetDocumentTests: SeedBoxTestCase {
         XCTAssertEqual(set.disabledFolderNames, ["ContentPatcher"])
     }
 
+    func testNamesCanHoldAnyEmojiOrLanguage() throws {
+        // The farmer is a man and a sheaf of rice with an invisible joiner between
+        // them, and the Persian word has an invisible break in the middle.
+        for name in ["\u{1F468}\u{200D}\u{1F33E} Farm", "می\u{200C}خواهم", "🏴\u{E0067}\u{E0062}\u{E0073}\u{E0063}\u{E0074}\u{E007F}"] {
+            let document = SeedBoxSetCodec.makeDocument(
+                name: name,
+                disabledFolderNames: [name],
+                installedMods: [makeMod(folder: name, name: name, uniqueID: name, version: "1.0.0")]
+            )
+
+            let decoded = try SeedBoxSetCodec.decode(SeedBoxSetCodec.encode(document))
+
+            XCTAssertEqual(decoded.modSet.name, name)
+            XCTAssertEqual(decoded.modSet.disabledMods.map(\.folderName), [name])
+            XCTAssertEqual(decoded.modSet.disabledMods.map(\.modName), [name])
+        }
+    }
+
+    func testNamesCannotHoldControlCharactersOrChangeTheOrderOfText() {
+        for name in ["Bell\u{7}", "Line\nbreak", "\u{202E}tesdoobdees", "\u{2066}Isolated"] {
+            let document = SeedBoxSetCodec.makeDocument(
+                name: name,
+                disabledFolderNames: [],
+                installedMods: []
+            )
+
+            XCTAssertThrowsError(try SeedBoxSetCodec.encode(document), name) { error in
+                XCTAssertEqual(error as? SeedBoxSetError, .invalidContents)
+            }
+        }
+    }
+
+    func testExportLeavesOutAManifestDetailItCannotUse() throws {
+        let document = SeedBoxSetCodec.makeDocument(
+            name: "Favorites",
+            disabledFolderNames: ["ContentPatcher"],
+            installedMods: [
+                makeMod(
+                    folder: "ContentPatcher",
+                    name: "Content\nPatcher",
+                    uniqueID: "Pathoschild.ContentPatcher",
+                    version: "2.0.0"
+                )
+            ]
+        )
+
+        let mod = try XCTUnwrap(
+            SeedBoxSetCodec.decode(SeedBoxSetCodec.encode(document)).modSet.disabledMods.first
+        )
+        XCTAssertEqual(mod.folderName, "ContentPatcher")
+        XCTAssertNil(mod.modName)
+        XCTAssertEqual(mod.uniqueID, "Pathoschild.ContentPatcher")
+    }
+
     func testExportContainsNoPrivatePathsOrSensitiveData() throws {
         let mods = [makeMod(
             folder: "ContentPatcher",
