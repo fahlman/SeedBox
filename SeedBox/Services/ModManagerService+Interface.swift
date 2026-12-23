@@ -10,24 +10,19 @@ struct ModManagerServiceResult<Value: Sendable>: Sendable {
 /// caller to mirror.
 extension ModManagerService {
     func refresh() -> ModManagerState {
-        var nextState = stateStore.stateByRestoringSavedFolder(from: state)
-        if stateStore.hasLastKnownModFolderTokens {
-            nextState = reconcileStartupModsFolderChange(
-                from: nextState,
-                previousModFolderTokens: stateStore.lastKnownModFolderTokens,
-                appliedModSetID: stateStore.lastAppliedModSetID
-            )
-        } else {
-            nextState = refreshedState(from: nextState)
-        }
+        var nextState = reconcileWithLastReadMods(
+            from: stateStore.stateByRestoringSavedFolder(from: state)
+        )
         prepareLastSessionNotice(in: &nextState)
         return commit(nextState)
     }
 
     /// Refreshes state when the user returns to the app, catching changes —
     /// most importantly a new SMAPI log — written while Seed Box stayed open.
+    /// It can find a new mod before the watcher or the first refresh does, and
+    /// neither would then see it as new, so it reconciles the folder as well.
     func refreshAfterActivation() -> ModManagerState {
-        var nextState = refreshedState(from: state)
+        var nextState = reconcileModsFolderChange(from: state).state
         prepareLastSessionNotice(in: &nextState)
         return commit(nextState)
     }
@@ -77,7 +72,20 @@ extension ModManagerService {
     /// rescan is compared against the current state: only a real difference
     /// counts as an external change worth surfacing.
     func reconcileObservedModsFolderChange() -> (state: ModManagerState, didObserveExternalChange: Bool) {
-        let previousState = state
+        let result = reconcileModsFolderChange(from: state)
+        return (commit(result.state), result.didObserveExternalChange)
+    }
+
+    private func reconcileModsFolderChange(
+        from previousState: ModManagerState
+    ) -> (state: ModManagerState, didObserveExternalChange: Bool) {
+        // Until the folder has been read, the state lists no mods. Comparing
+        // with that would count every mod as new and turn it on.
+        guard previousState.hasLoadedMods else {
+            let reconciled = reconcileWithLastReadMods(from: previousState)
+            return (reconciled, reconciled.mods != previousState.mods)
+        }
+
         var refreshed = refreshedState(from: previousState)
         let addedMods = addedMods(in: refreshed, comparedTo: previousState)
 
@@ -90,7 +98,7 @@ extension ModManagerService {
                 appliedModSetID: previousState.appliedModSetID,
                 in: refreshed
             )
-            return (commit(reconciled), true)
+            return (reconciled, true)
         }
 
         let didObserveExternalChange = refreshed.mods != previousState.mods
@@ -98,7 +106,21 @@ extension ModManagerService {
         if didObserveExternalChange {
             record(AppStrings.Status.modsFolderChangedRefreshed, in: &refreshed)
         }
-        return (commit(refreshed), didObserveExternalChange)
+        return (refreshed, didObserveExternalChange)
+    }
+
+    /// Reconciles the folder with the mods it held when it was last read, which
+    /// may have been before Seed Box quit.
+    private func reconcileWithLastReadMods(from state: ModManagerState) -> ModManagerState {
+        guard stateStore.hasLastKnownModFolderTokens else {
+            return refreshedState(from: state)
+        }
+
+        return reconcileStartupModsFolderChange(
+            from: state,
+            previousModFolderTokens: stateStore.lastKnownModFolderTokens,
+            appliedModSetID: stateStore.lastAppliedModSetID
+        )
     }
 
     func chooseModsFolder(_ selectedURL: URL) -> ModManagerState {
@@ -458,7 +480,10 @@ extension ModManagerService {
     }
 
     func importModSet(fromFileAt url: URL) -> ModManagerState {
-        commit(importModSet(fromFileAt: url, in: state))
+        // Opening a file can launch Seed Box. The import then comes before the
+        // first refresh, when no mods or Mod Sets are loaded yet.
+        let currentState = state.hasLoadedMods ? state : reconcileWithLastReadMods(from: state)
+        return commit(importModSet(fromFileAt: url, in: currentState))
     }
 
     func moveSourceFilesToTrash(
