@@ -109,50 +109,107 @@ kept in the login Keychain under the Sparkle account `seedbox`. Ryan decided on
 command below passes `--account seedbox`. Without it, the tools use the default
 `ed25519` account, which holds that shared key.
 
-Create the key once on the release Mac. Sparkle's tools come with the Swift
-package, so build the `Seed Box Direct` scheme once first, then run:
+#### Get Sparkle's tools
+
+Sparkle's tools come with its Swift package. Do this at the start of every new
+Terminal window that uses `$SPARKLE_BIN`, because a new window doesn't remember
+it. Start in the top folder of a clean, up-to-date copy of `main`:
 
 ```sh
-SPARKLE_BIN="$(find ~/Library/Developer/Xcode/DerivedData -path '*/SeedBox-*/SourcePackages/artifacts/sparkle/Sparkle/bin' -type d | head -1)"
-"$SPARKLE_BIN/generate_keys" --account seedbox
+unset SPARKLE_BIN
+git diff --quiet HEAD -- SeedBox.xcodeproj &&
+  SPARKLE_DOWNLOAD="$(mktemp -d -t seedbox-sparkle)" &&
+  xcodebuild -resolvePackageDependencies -project SeedBox.xcodeproj -scheme "Seed Box Direct" -derivedDataPath "$SPARKLE_DOWNLOAD" -onlyUsePackageVersionsFromResolvedFile &&
+  test -x "$SPARKLE_DOWNLOAD/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_keys" &&
+  test -x "$SPARKLE_DOWNLOAD/SourcePackages/artifacts/sparkle/Sparkle/bin/generate_appcast" &&
+  SPARKLE_BIN="$SPARKLE_DOWNLOAD/SourcePackages/artifacts/sparkle/Sparkle/bin" &&
+  echo "Sparkle's tools are ready."
 ```
 
-The `SeedBox-*` pattern skips other apps' copies of Sparkle's tools.
+Each line runs only if the one before it worked. The new folder holds only the
+Sparkle version that Seed Box pins, never one left by an older build or another
+app. If the last line isn't `Sparkle's tools are ready.`, stop: `$SPARKLE_BIN`
+stays empty, and the commands below refuse to run without it. On a shared Mac,
+this download needs a booking, as a build does.
+
+#### Create the key
+
+This is done once, ever, on the release Mac. An agent may do it, but only as
+`REPO_AGENTS.md` › Keys and signing says. Once Sparkle's tools are ready, run:
+
+```sh
+"${SPARKLE_BIN:?Get the tools first}/generate_keys" --account seedbox
+```
+
 `generate_keys` stores the private key in the login Keychain and prints the
 public key. If the `seedbox` account already holds a key, it prints that key's
 public key and makes no new one. Put the public key in the
 `SEEDBOX_SPARKLE_PUBLIC_ED_KEY` build setting of both `Seed Box Direct`
-configurations. The public key is safe to commit; the private key is not. To
-print the public key again later:
+configurations. The public key is safe to commit; the private key is not.
 
-```sh
-"$SPARKLE_BIN/generate_keys" --account seedbox -p
-```
+#### Back up the key
 
-Back up the private key immediately. In the same Terminal window, export it into
-a new folder inside your own temporary folder. Only you can open that folder,
-and iCloud and Time Machine skip it. `umask 077` makes the exported file
-readable by you alone:
+Only Ryan does this, as soon as the key exists. It needs nothing from whoever
+created the key, and no command here can create or change one. If macOS asks to
+let `generate_keys` use the key, enter your Mac password and click **Allow**.
+Use one window for all the steps, and keep it open until step 6 is done.
 
-```sh
-SEEDBOX_KEY_BACKUP="$(mktemp -d -t seedbox-key)"
-(umask 077 && "$SPARKLE_BIN/generate_keys" --account seedbox -x "$SEEDBOX_KEY_BACKUP/seedbox-sparkle-private-key")
-stat -f '%Sp %N' "$SEEDBOX_KEY_BACKUP/seedbox-sparkle-private-key"
-```
+1. Open a new Terminal window and go to your copy of Seed Box:
 
-The last command prints the file's permissions and location. The permissions
-must be `-rw-------`. If they are, save the file's contents in a password
-manager. Either way, then delete the file and its folder from the same Terminal
-window:
+   ```sh
+   cd ~/Developer/SeedBox
+   ```
 
-```sh
-rm -- "$SEEDBOX_KEY_BACKUP/seedbox-sparkle-private-key"
-rmdir -- "$SEEDBOX_KEY_BACKUP"
-unset SEEDBOX_KEY_BACKUP
-```
+2. Run the commands under [Get Sparkle's tools](#get-sparkles-tools) in that
+   window. If the last line isn't `Sparkle's tools are ready.`, stop and tell
+   Claude.
+3. Print the public key. It must match the one recorded on #113. If it doesn't,
+   or no key is found, stop and tell Claude:
 
-If the permissions were anything else, don't export the key again until the
-cause is found.
+   ```sh
+   "${SPARKLE_BIN:?Get the tools first}/generate_keys" --account seedbox -p
+   ```
+
+4. Export the private key into a new folder inside your own temporary folder.
+   Only you can open that folder, and iCloud and Time Machine skip it. Each line
+   runs only if the one before it worked, and `umask 077` makes the file readable
+   by you alone:
+
+   ```sh
+   unset SEEDBOX_KEY_BACKUP
+   SEEDBOX_KEY_BACKUP="$(mktemp -d -t seedbox-key)" &&
+     (umask 077 && "${SPARKLE_BIN:?Get the tools first}/generate_keys" --account seedbox -x "$SEEDBOX_KEY_BACKUP/seedbox-sparkle-private-key") &&
+     test -s "$SEEDBOX_KEY_BACKUP/seedbox-sparkle-private-key" &&
+     test "$(stat -f '%Lp' "$SEEDBOX_KEY_BACKUP/seedbox-sparkle-private-key")" = 600 &&
+     echo "The key is exported."
+   ```
+
+5. Do this step only if the last line was `The key is exported.` Show the key and
+   save it in your password manager. Never send it to anyone, including Claude:
+
+   ```sh
+   cat "$SEEDBOX_KEY_BACKUP/seedbox-sparkle-private-key"
+   ```
+
+   If the last line was anything else, skip this step, do step 6, and tell
+   Claude. Don't export the key again until the cause is found.
+6. Always do this step. It deletes only the exported file and the folder that
+   step 4 made:
+
+   ```sh
+   if [ -d "$SEEDBOX_KEY_BACKUP" ]; then
+     rm -f -- "$SEEDBOX_KEY_BACKUP/seedbox-sparkle-private-key" &&
+       rmdir -- "$SEEDBOX_KEY_BACKUP" &&
+       echo "The exported copy is deleted."
+   else
+     echo "Step 4 made no folder, so there is nothing to delete."
+   fi
+   ```
+
+   If you see either message, close the window. If you see neither, leave it open
+   and tell Claude.
+7. Tell Claude whether the backup is saved. That confirms only the backup.
+   Signing an update still needs its own approval.
 
 Without the private key, existing installs cannot accept new updates until the
 key is rotated, which is a slower, multi-release process.
@@ -315,12 +372,13 @@ pre-release or draft, so **every GitHub release must attach an up-to-date
    ```
 
 4. Generate and sign the appcast with Seed Box's private key from the Keychain.
+   In a new Terminal window, first [get Sparkle's tools](#get-sparkles-tools).
    If the output warns that `SUPublicEDKey` in the app does not match the key
    in the Keychain, stop: the update would be signed with a key the app
    rejects.
 
    ```sh
-   "$SPARKLE_BIN/generate_appcast" \
+   "${SPARKLE_BIN:?Get the tools first}/generate_appcast" \
      --account seedbox \
      --embed-release-notes \
      --download-url-prefix "https://github.com/fahlman/SeedBox/releases/download/v<version>/" \
