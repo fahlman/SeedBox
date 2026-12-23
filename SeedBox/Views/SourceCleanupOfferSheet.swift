@@ -34,10 +34,11 @@ struct SourceCleanupOfferSheet: View {
                         keepFiles()
                     }
 
+                    // Return does nothing here: it adds the mods in the sheet
+                    // before this one, and a second press would come here.
                     Button(AppStrings.SourceCleanup.moveToTrash, role: .destructive) {
                         moveToTrash()
                     }
-                    .keyboardShortcut(.defaultAction)
                 }
             }
         }
