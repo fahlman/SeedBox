@@ -31,20 +31,12 @@ extension ModManagerService {
 
     func prepareSourceCleanupPresentation(
         for installResult: ModInstallResult,
-        source: AddedModSource,
         importSummary: String,
         settings: SourceCleanupSettings,
         in state: inout ModManagerState
     ) {
-        guard installResult.didChangeInstalledMods,
-              case .selectedSources(let selectedURLs) = source
-        else {
-            state.pendingSourceCleanupOffer = nil
-            return
-        }
-
         let cleanableCandidates = cleanableSourceCandidates(
-            selectedURLs,
+            installResult.completedSourceURLs,
             excludingDescendantsOf: install(for: state).modDirectoryURL
         )
         guard !cleanableCandidates.isEmpty else {
@@ -106,7 +98,10 @@ extension ModManagerService {
             defer {
                 token.stop()
             }
-            guard let identity = SourceFileIdentity(url: sourceURL) else {
+            // A chosen folder can also hold things that Seed Box didn't add.
+            guard ModInstallSourceResolver.holdsOnlyMods(at: sourceURL),
+                  let identity = SourceFileIdentity(url: sourceURL)
+            else {
                 continue
             }
 

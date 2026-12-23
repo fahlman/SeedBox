@@ -57,6 +57,7 @@ enum ModInstallWorkflow {
                 throw ModLibraryError.noInstallableMods(sourceURL)
             }
 
+            let skippedCount = result.skipped.count
             for candidate in installSource.candidates {
                 switch try classifier.classify(candidate).resolution {
                 case .duplicateInSelection(let pendingURL):
@@ -111,6 +112,9 @@ enum ModInstallWorkflow {
                 case .install(let destinationURL):
                     pendingOperations.append(.install(candidate: candidate, destinationURL: destinationURL))
                 }
+            }
+            if result.skipped.count == skippedCount {
+                result.completedSourceURLs.append(sourceURL)
             }
         }
 
@@ -367,6 +371,7 @@ enum ModInstallWorkflow {
 
                 items.append(
                     ModImportPreviewItem(
+                        selectedURL: sourceURL,
                         sourceURL: candidate.sourceURL,
                         displayName: ModInstallPlanner.displayName(for: candidate, fallback: existingMod?.displayName),
                         selectedVersion: candidate.manifest?.version?.trimmedNonEmpty,
@@ -395,7 +400,7 @@ enum ModInstallWorkflow {
         archiveDirectory: URL? = nil,
         fileManager: FileManager = .default
     ) throws -> ModInstallResult {
-        try installMods(
+        var result = try installMods(
             from: preview.installableItems.map(\.sourceURL),
             into: install,
             enabled: enabled,
@@ -403,6 +408,14 @@ enum ModInstallWorkflow {
             archiveDirectory: archiveDirectory,
             fileManager: fileManager
         )
+        // These are the mods' own folders. Report the files the person chose.
+        let completedModURLs = Set(result.completedSourceURLs)
+        result.completedSourceURLs = preview.sourceURLs.filter { selectedURL in
+            preview.items.allSatisfy { item in
+                item.selectedURL != selectedURL || completedModURLs.contains(item.sourceURL)
+            }
+        }
+        return result
     }
 
     static func discardImportPreview(

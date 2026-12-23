@@ -61,13 +61,12 @@ struct ModInstallResult: Equatable, Sendable {
     var installed: [InstalledModResult] = []
     var updated: [UpdatedModResult] = []
     var skipped: [SkippedModInstallResult] = []
+    /// The chosen files and folders whose mods were all installed. Any other one
+    /// still holds a mod that isn't in the Mods folder.
+    var completedSourceURLs: [URL] = []
 
     var installedURLs: [URL] {
         installed.map(\.destinationURL) + updated.map(\.destinationURL)
-    }
-
-    var didChangeInstalledMods: Bool {
-        !installed.isEmpty || !updated.isEmpty
     }
 }
 
@@ -88,6 +87,9 @@ struct ModImportPreview: Identifiable, Equatable, Sendable {
 
 struct ModImportPreviewItem: Identifiable, Equatable, Sendable {
     var id = UUID()
+    /// The file or folder the person chose.
+    var selectedURL: URL
+    /// The mod's own folder, unpacked if it came from a ZIP.
     var sourceURL: URL
     var displayName: String
     var selectedVersion: String?
