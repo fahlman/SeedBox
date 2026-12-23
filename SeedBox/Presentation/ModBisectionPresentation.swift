@@ -10,10 +10,13 @@ struct ModBisectionPresentation: Equatable, Sendable {
     var safetyNote: String
 
     init(session: ModBisectionSession, mods: [ModInfo]) {
+        // A mod can have a copy that is on and one that is off, and both have
+        // the same token.
         let namesByToken = Dictionary(
-            uniqueKeysWithValues: mods.map {
+            mods.map {
                 ($0.enabledFolderName.normalizedFolderToken, $0.displayName)
-            }
+            },
+            uniquingKeysWith: { first, _ in first }
         )
         let testingTokens = Set(session.testingTokens)
         let disabledTokens = session.originalEnabledTokens.filter {
