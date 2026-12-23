@@ -3,6 +3,7 @@ import UniformTypeIdentifiers
 
 struct ModManagerView: View {
     var viewModel: ModManagerViewModel
+    var isReadyForRequests: Bool
     @Binding var searchText: String
     @Binding var selectedLibraryItemID: String
     @Binding var selectedModIDs: Set<String>
@@ -159,6 +160,11 @@ struct ModManagerView: View {
                 syncAppShortcutRequest()
             }
             .focusedValue(\.modManagerCommandContext, commandContext(presentationState))
+            .onChange(of: canOpenAppShortcutRequest) {
+                // Both may have waited for an alert that has just closed.
+                syncLastSessionNotice()
+                syncAppShortcutRequest()
+            }
     }
 
     @ViewBuilder

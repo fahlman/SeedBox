@@ -63,6 +63,8 @@ and permission checks.
 - **App Shortcuts** don't read the catalog. `ModSetEntity` is made from the app's
   Mod Sets, with the same raw id, and opens a set by the same route. The
   `shortcuts` surface marks what Shortcuts could list.
+- Opening a Mod Set that isn't in use asks before switching to it, because
+  switching turns mods on and off.
 - **The menu bar item** (`MenuBarContentView`) doesn't use entities. It shows a
   few fixed commands. The `menuBar` surface marks what it could list.
 - **The Mods folder alert** (`ModFolderChangeNotifier`) says only that the folder

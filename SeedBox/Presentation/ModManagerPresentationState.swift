@@ -265,7 +265,7 @@ struct ModManagerPresentationState {
     }
 
     func modSetIsAlreadyApplied(_ id: String) -> Bool {
-        state.selectedModSetID == id && state.appliedModSetID == id
+        state.isUsingModSet(id: id)
     }
 
     private static func selectedMod(

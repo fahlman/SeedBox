@@ -60,12 +60,16 @@ extension ModManagerView {
 
     @discardableResult
     func openRoute(_ route: SeedBoxRoute) -> SeedBoxRouteDispatchResult {
-        SeedBoxRouteDispatcher(state: presentationState.state).dispatch(
+        let result = SeedBoxRouteDispatcher(state: presentationState.state).dispatch(
             route,
             presentation: &presentation,
             selectedLibraryItemID: &selectedLibraryItemID,
             selectedModIDs: &selectedModIDs
         )
+        // A route closes the open sheet, but a problem search keeps its own
+        // until the search ends.
+        syncBisectionSheet()
+        return result
     }
 
     func addMods() {
@@ -202,10 +206,12 @@ extension ModManagerView {
 
     func selectModSet(id: String) {
         let previousSetID = viewModel.state.selectedModSetID
-        selectedLibraryItemID = ModLibrarySelection.modSetID(id)
-        selectedModIDs = []
         Task {
             let didApply = await viewModel.selectModSet(id: id)
+            if let itemID = ModLibrarySelection.itemID(afterSwitchingTo: id, in: viewModel.state) {
+                selectedLibraryItemID = itemID
+                selectedModIDs = []
+            }
 
             // Register undo only when the switch actually applied.
             if didApply, let undoManager {
@@ -379,7 +385,18 @@ extension ModManagerView {
         }
     }
 
+    /// Whether a request from Shortcuts, Spotlight, or the menu bar can open now.
+    /// One that opened the window waits until that is ready, because before the
+    /// first load every Mod Set and mod looks missing. Any request waits for an
+    /// alert that is already open, so it can't replace an unanswered question.
+    var canOpenAppShortcutRequest: Bool {
+        isReadyForRequests && presentation.alert == nil
+    }
+
     func syncAppShortcutRequest() {
+        guard canOpenAppShortcutRequest else {
+            return
+        }
         if let request = SeedBoxShortcutRouter.shared.consumePendingRequest() {
             openRoute(request.route)
         }
@@ -526,13 +543,9 @@ extension ModManagerView {
     }
 
     func syncLastSessionNotice() {
-        guard let notice = viewModel.state.pendingLastSessionNotice,
-              presentation.alert == nil
-        else {
-            return
+        if let notice = viewModel.state.pendingLastSessionNotice {
+            presentation.showLastSessionNotice(notice)
         }
-
-        presentation.alert = .lastSessionNotice(notice)
     }
 
     func syncSourceCleanupOffer() {
