@@ -27,6 +27,17 @@ final class ModVersionComparatorTests: XCTestCase {
         XCTAssertEqual(ModVersionComparator.compare("1.0.0-1", to: "1.0.0-alpha"), .orderedAscending)
     }
 
+    func testOrdersUnofficialUpdatesLikeSMAPI() {
+        XCTAssertEqual(
+            ModVersionComparator.compare("1.2.3-unofficial.2-author", to: "1.2.3-unofficial.10-author"),
+            .orderedAscending
+        )
+        XCTAssertEqual(ModVersionComparator.compare("1.2.3-unofficial.2", to: "1.2.3-beta"), .orderedAscending)
+        XCTAssertEqual(ModVersionComparator.compare("1.2.3-1", to: "1.2.3-Unofficial.2"), .orderedDescending)
+        XCTAssertEqual(ModVersionComparator.compare("1.2.3-unofficial.2-author", to: "1.2.3"), .orderedAscending)
+        XCTAssertEqual(ModVersionComparator.compare("1.2.3-unofficial.1-author", to: "1.2.2"), .orderedDescending)
+    }
+
     func testIgnoresBuildMetadata() {
         XCTAssertEqual(ModVersionComparator.compare("1.0.0+build.5", to: "1.0.0"), .orderedSame)
         XCTAssertEqual(ModVersionComparator.compare("1.0.0+abc", to: "1.0.0+xyz"), .orderedSame)
