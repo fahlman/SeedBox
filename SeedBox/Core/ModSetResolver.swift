@@ -307,6 +307,10 @@ enum ModSetResolver {
     /// `knownFolderNames` are the folders the state covers. A folder outside it
     /// that the base disables stays inherited instead of being re-enabled.
     ///
+    /// A mod that `set` already turns on itself stays its own choice even if the
+    /// base has it on. No Mods and Default list only the mods installed right
+    /// now, so they say nothing about a mod that is missing.
+    ///
     /// A base can be missing for a while, when its file can't be read. What it
     /// turns off isn't known then, so the set keeps the whole state itself.
     static func storing(
@@ -336,9 +340,10 @@ enum ModSetResolver {
         storedSet.disabledFolderNames = disabledFolderNames.filter {
             !parentDisabledTokens.contains($0.normalizedFolderToken)
         }
+        let tokensToTurnOn = parentDisabledTokens.union(set.enabledFolderTokens)
+            .subtracting(disabledTokens)
         storedSet.enabledFolderNames = knownFolderNames.filter {
-            let token = $0.normalizedFolderToken
-            return parentDisabledTokens.contains(token) && !disabledTokens.contains(token)
+            tokensToTurnOn.contains($0.normalizedFolderToken)
         }
         return storedSet
     }

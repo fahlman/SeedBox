@@ -273,6 +273,17 @@ final class ModSetInheritanceTests: SeedBoxTestCase {
         // Charlie follows the new base.
         XCTAssertEqual(rebased.disabledFolderNames, ["Alpha"])
         XCTAssertEqual(rebased.enabledFolderNames, ["Bravo"])
+
+        // No Mods doesn't list a mod that isn't installed.
+        let noMods = makeSet(id: ModSetStore.noneSetID)
+        let rebasedOnNoMods = ModSetResolver.changingBase(
+            of: child,
+            to: noMods.id,
+            installedFolderNames: [],
+            in: [oldBase, noMods, child]
+        )
+        XCTAssertEqual(rebasedOnNoMods.disabledFolderNames, ["Alpha"])
+        XCTAssertEqual(rebasedOnNoMods.enabledFolderNames, ["Bravo"])
     }
 
     // MARK: - Recording changes

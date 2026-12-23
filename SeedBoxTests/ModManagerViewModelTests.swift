@@ -1174,6 +1174,141 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         )
     }
 
+    /// No Mods lists only the installed mods, so a set based on it has to
+    /// remember by itself what it turns on.
+    func testSetBasedOnNoModsKeepsAModOnWhileItIsMissing() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        let alphaURL = try makeInstalledMod(name: "Alpha", in: install)
+        try makeInstalledMod(name: "Bravo", in: install)
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        await viewModel.createModSet(named: "Favorites", parentID: ModSetStore.noneSetID)
+        let favoritesSetID = viewModel.state.selectedModSetID
+
+        try FileManager.default.removeItem(at: alphaURL)
+        await viewModel.refresh()
+        let bravo = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "Bravo" })
+        await viewModel.setMod(bravo, enabled: false)
+        XCTAssertEqual(
+            viewModel.state.modSetSelection.selectedSet?.enabledFolderNames,
+            ["Alpha"]
+        )
+
+        try makeInstalledMod(name: "Alpha", in: install)
+        await viewModel.refresh()
+
+        XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, favoritesSetID)
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
+            "Alpha": true,
+            "Bravo": false
+        ])
+    }
+
+    func testSetBasedOnNoModsKeepsItsModsOnInAnotherModsFolder() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Alpha", in: install)
+        let otherModsDirectory = temporaryDirectory
+            .appendingPathComponent("Other Game", isDirectory: true)
+            .appendingPathComponent(StardewInstall.modFolderName, isDirectory: true)
+        try makeModPackage(name: "Bravo", in: otherModsDirectory)
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        await viewModel.createModSet(named: "Favorites", parentID: ModSetStore.noneSetID)
+        let favoritesSetID = viewModel.state.selectedModSetID
+
+        await viewModel.chooseModsFolder(otherModsDirectory)
+        XCTAssertEqual(viewModel.state.selectedModSetID, favoritesSetID)
+        let bravo = try XCTUnwrap(viewModel.state.mods.first)
+        await viewModel.setMod(bravo, enabled: false)
+
+        XCTAssertEqual(
+            viewModel.state.modSetSelection.selectedSet?.enabledFolderNames,
+            ["Alpha"]
+        )
+    }
+
+    /// A mod put in the Mods folder outside Seed Box can't be told from one the
+    /// set had left off, so it follows the set. Adding it in Seed Box turns it on.
+    func testSetBasedOnNoModsTurnsOnOnlyModsAddedInSeedBox() async throws {
+        let install = try makeInstall()
+        let downloadsURL = try makeDownloadsDirectory()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Alpha", in: install)
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        await viewModel.createModSet(named: "Favorites", parentID: ModSetStore.noneSetID)
+        let favoritesSetID = viewModel.state.selectedModSetID
+
+        try makeInstalledMod(name: "Bravo", in: install)
+        await viewModel.refresh()
+        await viewModel.addMods(from: [try makeModPackage(name: "Charlie", in: downloadsURL)])
+
+        XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, favoritesSetID)
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
+            "Alpha": true,
+            "Bravo": false,
+            "Charlie": true
+        ])
+    }
+
+    func testSetThatIsNotAppliedKeepsItsChoiceForAModThatComesBack() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Alpha", in: install)
+        let bravoURL = try makeInstalledMod(name: "Bravo", in: install)
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        await viewModel.createModSet(named: "Favorites")
+        let alpha = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "Alpha" })
+        await viewModel.setMod(alpha, enabled: false)
+
+        // Turning Bravo off in the Finder leaves the set selected, not applied.
+        try FileManager.default.moveItem(
+            at: bravoURL,
+            to: install.modDirectoryURL.appendingPathComponent(".Bravo")
+        )
+        let alphaURL = install.modDirectoryURL.appendingPathComponent(".Alpha")
+        let movedAlphaURL = temporaryDirectory.appendingPathComponent("Moved Alpha")
+        try FileManager.default.moveItem(at: alphaURL, to: movedAlphaURL)
+        await viewModel.refresh()
+        XCTAssertFalse(viewModel.state.modSetSelection.selectedSetIsApplied)
+
+        try FileManager.default.moveItem(at: movedAlphaURL, to: alphaURL)
+        await viewModel.refresh()
+
+        XCTAssertEqual(
+            viewModel.state.modSetSelection.selectedSet?.disabledFolderNames,
+            ["Alpha"]
+        )
+    }
+
+    func testAppliedSetStaysInUseWhenAModComesBackWhileAnotherSetIsSelected() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Alpha", in: install)
+        try makeInstalledMod(name: "Bravo", in: install)
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        await viewModel.createModSet(named: "Favorites")
+        let favoritesSetID = viewModel.state.selectedModSetID
+        let alpha = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "Alpha" })
+        await viewModel.setMod(alpha, enabled: false)
+        try FileManager.default.removeItem(
+            at: install.modDirectoryURL.appendingPathComponent(".Alpha")
+        )
+        await viewModel.refresh()
+
+        var state = viewModel.state
+        state.selectedModSetID = ModSetStore.allSetID
+        let service = makeService(defaults: defaults, install: install, initialState: state)
+        try makeInstalledMod(name: "Alpha", in: install)
+        let (reconciledState, _) = await service.reconcileObservedModsFolderChange()
+
+        XCTAssertEqual(reconciledState.selectedModSetID, ModSetStore.allSetID)
+        XCTAssertEqual(reconciledState.modSetSelection.appliedSetID, favoritesSetID)
+        XCTAssertEqual(modEnabledStates(in: reconciledState.mods), [
+            "Alpha": false,
+            "Bravo": true
+        ])
+    }
+
     func testObservedAddedModIsEnabledAndSavedIntoCustomSet() async throws {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()
