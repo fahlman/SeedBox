@@ -57,6 +57,12 @@ Release notes for each version are in [Docs/ReleaseNotes](Docs/ReleaseNotes).
   automatically only with the user's permission. It installs a new version when
   the user agrees. If the user has opted in to automatic installs (off by
   default), it can also download one in the background and install it on quit.
+- Lists mods by built-in Library filters, such as Updates Available, Errors, and
+  Recently Added.
+- Exports or shares a mod set as a `.seedboxset` file, and imports one.
+- Opens mods, mod sets, and Library filters from Spotlight, and Problems,
+  Activity, Restore History, and mod sets from Shortcuts.
+- Offers an optional menu bar item, off by default.
 - Can read SMAPI's latest log, surface last-session mod problems, and start
   problem-mod bisection.
 - Stores local-only MetricKit diagnostic payloads, surfaces recent diagnostics
@@ -102,6 +108,12 @@ Seed Box stores:
 - archived deleted/replaced mods in `Application Support/Seed Box/Archived Mods`
 - the audit log at `Application Support/Seed Box/Audit Log.plist`
 - MetricKit diagnostic payloads in `Application Support/Seed Box/Diagnostics`
+- saved searches in `Application Support/Seed Box/Smart Mod Sets.plist`
+- a record of each folder move while it runs, in
+  `Application Support/Seed Box/File Transactions`, so an interrupted move can be
+  undone
+- a saved-search file it couldn't read, kept in
+  `Application Support/Seed Box/Recovered Data`
 
 The selected Stardew Valley `Mods` folder remains the only place Seed Box puts
 active mods.
