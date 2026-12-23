@@ -193,11 +193,11 @@ struct ModManagerState: Equatable, Sendable {
 
         var skippedReasonsByName: [String: String] = [:]
         for skippedMod in lastSessionReport.skippedMods {
-            skippedReasonsByName[skippedMod.name.lowercased()] = skippedMod.reason
+            skippedReasonsByName[SMAPILogReport.nameKey(for: skippedMod.name)] = skippedMod.reason
         }
 
         return mods.compactMap { mod in
-            let nameKey = mod.displayName.lowercased()
+            let nameKey = SMAPILogReport.nameKey(for: mod.displayName)
             let skippedReason = skippedReasonsByName[nameKey]
             let errorCount = lastSessionReport.modErrorCounts[nameKey] ?? 0
             guard skippedReason != nil || errorCount > 0 else {
