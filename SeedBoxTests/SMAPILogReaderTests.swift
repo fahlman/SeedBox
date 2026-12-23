@@ -1,7 +1,15 @@
 import XCTest
 @testable import SeedBox
 
-final class SMAPILogReaderTests: XCTestCase {
+private extension String {
+    /// SMAPI ends every message with "\r\n", even on a Mac. Line breaks inside a
+    /// message, such as in a stack trace, stay "\n".
+    var withSMAPILineEndings: String {
+        replacing("\n[", with: "\r\n[")
+    }
+}
+
+final class SMAPILogReaderTests: SeedBoxTestCase {
     private let fixtureLog = """
     [12:00:00 INFO  SMAPI] SMAPI 4.1.10 with Stardew Valley 1.6.15 (build 24356) on macOS
     [12:00:01 DEBUG SMAPI] Mods go here: /path/Mods
@@ -19,7 +27,7 @@ final class SMAPILogReaderTests: XCTestCase {
     [12:00:11 ERROR Fine Mod] Something failed again
     [12:00:12 ERROR game] game-level error is not attributed to a mod
     not a log line at all
-    """
+    """.withSMAPILineEndings
 
     func testParsesVersionsSkippedModsAndErrorCounts() {
         let report = SMAPILogReader.parse(fixtureLog)
@@ -39,6 +47,20 @@ final class SMAPILogReaderTests: XCTestCase {
         XCTAssertEqual(report.skippedMods.last?.reason, "its DLL is missing.")
 
         XCTAssertEqual(report.modErrorCounts, ["fine mod": 2], "Continuation and game lines don't count.")
+    }
+
+    func testReadsDottedTimesAndSplitScreenEntries() {
+        let report = SMAPILogReader.parse("""
+        [12.00.00 INFO  SMAPI] SMAPI 4.1.10 with Stardew Valley 1.6.15 on macOS
+        [12.00.04 ERROR SMAPI]       - Broken Mod 1.0.0 because its DLL is missing.
+        [12.00.10 ERROR screen_0 Fine Mod] Something failed
+        [12.00.11 ERROR screen_1 Fine Mod] Something failed
+        [12.00.12 ERROR screen_1 game] not attributed to a mod
+        """.withSMAPILineEndings)
+
+        XCTAssertEqual(report.smapiVersion, "4.1.10")
+        XCTAssertEqual(report.skippedMods.map(\.name), ["Broken Mod"])
+        XCTAssertEqual(report.modErrorCounts, ["fine mod": 2])
     }
 
     func testParsingGarbageProducesEmptyReport() {
@@ -66,6 +88,19 @@ final class SMAPILogReaderTests: XCTestCase {
         let secondReport = try XCTUnwrap(SMAPILogReader.loadReport(inLogFolder: folderURL))
         XCTAssertEqual(secondReport.smapiVersion, "4.2.0")
         XCTAssertTrue(secondReport.skippedMods.isEmpty)
+    }
+
+    func testReadsALogThatEndsInTheMiddleOfACharacter() throws {
+        let folderURL = temporaryDirectory.appendingPathComponent("HalfWritten", isDirectory: true)
+        try FileManager.default.createDirectory(at: folderURL, withIntermediateDirectories: true)
+        var log = Data("""
+        [12:00:00 INFO  SMAPI] SMAPI 4.1.10 with Stardew Valley 1.6.15 on macOS
+        [12:00:01 INFO  SMAPI] é
+        """.utf8)
+        log.removeLast()
+        try log.write(to: folderURL.appendingPathComponent(SMAPILogReader.fileName))
+
+        XCTAssertEqual(SMAPILogReader.loadReport(inLogFolder: folderURL)?.smapiVersion, "4.1.10")
     }
 
     func testLoadReportDoesNotFollowSymbolicLinks() throws {
@@ -98,7 +133,7 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()
 
-        for (folder, name) in [("BrokenMod", "Broken Mod"), ("FineMod", "Fine Mod")] {
+        for (folder, name) in [("BrokenMod", "Broken Mod"), ("FineMod", "[CP] Fine Mod")] {
             let modURL = install.modDirectoryURL.appendingPathComponent(folder)
             try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
             try writeManifest(name: name, to: modURL)
@@ -110,8 +145,8 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         [12:00:00 INFO  SMAPI] SMAPI 4.1.10 with Stardew Valley 1.6.15 on macOS
         [12:00:04 ERROR SMAPI]       - Broken Mod 1.2.3 because it's no longer compatible.
         [12:00:04 ERROR SMAPI]       - Uninstalled Mod because its DLL is missing.
-        [12:00:10 ERROR Fine Mod] Something failed
-        """.write(
+        [12:00:10 ERROR (CP) Fine Mod] Something failed
+        """.withSMAPILineEndings.write(
             to: logFolderURL.appendingPathComponent(SMAPILogReader.fileName),
             atomically: true,
             encoding: .utf8
@@ -130,12 +165,12 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         let issues = viewModel.state.lastSessionIssues
         XCTAssertEqual(
             issues.map(\.mod.displayName).sorted(),
-            ["Broken Mod", "Fine Mod"],
+            ["Broken Mod", "[CP] Fine Mod"],
             "Issues for mods no longer installed are dropped."
         )
         let brokenIssue = try XCTUnwrap(issues.first { $0.mod.displayName == "Broken Mod" })
         XCTAssertEqual(brokenIssue.skippedReason, "it's no longer compatible.")
-        let fineIssue = try XCTUnwrap(issues.first { $0.mod.displayName == "Fine Mod" })
+        let fineIssue = try XCTUnwrap(issues.first { $0.mod.displayName == "[CP] Fine Mod" })
         XCTAssertEqual(fineIssue.errorCount, 1)
         XCTAssertTrue(viewModel.state.hasProblems)
 
@@ -157,7 +192,7 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         [12:00:00 INFO  SMAPI] SMAPI 4.1.10 with Stardew Valley 1.6.15 on macOS
         [12:00:04 ERROR SMAPI]       - Broken Mod 1.2.3 because it's no longer compatible.
         [12:00:10 ERROR Broken Mod] also threw an error
-        """.write(to: logURL, atomically: true, encoding: .utf8)
+        """.withSMAPILineEndings.write(to: logURL, atomically: true, encoding: .utf8)
 
         // First app session grants both folders.
         let setupViewModel = makeViewModel(for: install, defaults: defaults)
@@ -184,7 +219,7 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         try """
         [13:00:00 INFO  SMAPI] SMAPI 4.1.10 with Stardew Valley 1.6.15 on macOS
         [13:00:04 ERROR SMAPI]       - Broken Mod 1.2.3 because it's no longer compatible.
-        """.write(to: logURL, atomically: true, encoding: .utf8)
+        """.withSMAPILineEndings.write(to: logURL, atomically: true, encoding: .utf8)
 
         let thirdLaunch = makeViewModel(for: install, defaults: defaults)
         await thirdLaunch.refresh()
@@ -219,7 +254,7 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         try """
         [13:00:00 INFO  SMAPI] SMAPI 4.1.10 with Stardew Valley 1.6.15 on macOS
         [13:00:04 ERROR SMAPI]       - Broken Mod 1.2.3 because it crashed during launch.
-        """.write(to: logURL, atomically: true, encoding: .utf8)
+        """.withSMAPILineEndings.write(to: logURL, atomically: true, encoding: .utf8)
 
         // The user returns to Seed Box.
         await viewModel.refreshAfterActivation()
@@ -232,7 +267,7 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         // again must not re-announce.
         let fileHandle = try FileHandle(forWritingTo: logURL)
         try fileHandle.seekToEnd()
-        try fileHandle.write(contentsOf: Data("\n[13:05:00 ERROR Broken Mod] more errors\n".utf8))
+        try fileHandle.write(contentsOf: Data("\r\n[13:05:00 ERROR Broken Mod] more errors\r\n".utf8))
         try fileHandle.close()
 
         await viewModel.refreshAfterActivation()
@@ -243,7 +278,7 @@ final class SMAPILogInsightsTests: SeedBoxTestCase {
         try """
         [14:00:00 INFO  SMAPI] SMAPI 4.1.10 with Stardew Valley 1.6.15 on macOS
         [14:00:04 ERROR SMAPI]       - Broken Mod 1.2.3 because it crashed again.
-        """.write(to: logURL, atomically: true, encoding: .utf8)
+        """.withSMAPILineEndings.write(to: logURL, atomically: true, encoding: .utf8)
 
         await viewModel.refreshAfterActivation()
         XCTAssertNotNil(viewModel.state.pendingLastSessionNotice)

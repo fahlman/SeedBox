@@ -17,8 +17,18 @@ struct SMAPILogReport: Equatable, Sendable {
     /// still appending to the log.
     var sessionStartedAt: Date?
     var skippedMods: [SMAPISkippedMod] = []
-    /// ERROR-level log lines per mod, keyed by lowercased mod name.
+    /// ERROR-level log lines per mod, keyed by `nameKey(for:)`.
     var modErrorCounts: [String: Int] = [:]
+
+    /// Matches a mod's name to the log. SMAPI logs a name's square brackets as
+    /// round ones, because its log format uses square brackets itself.
+    static func nameKey(for modName: String) -> String {
+        modName
+            .trimmingCharacters(in: .whitespacesAndNewlines)
+            .replacing("[", with: "(")
+            .replacing("]", with: ")")
+            .lowercased()
+    }
 }
 
 /// A last-session problem attributed to a currently installed mod.
@@ -99,14 +109,14 @@ enum SMAPILogReader {
         guard let data = try? BoundedFileReader.readRegularFile(
             at: logURL,
             maximumByteCount: maximumLogByteCount
-        ),
-        let text = String(data: data, encoding: .utf8)
-        else {
-            AppLog.logInsights.error("SMAPI log exists but couldn't be read as UTF-8.")
+        ) else {
+            AppLog.logInsights.error("SMAPI log exists but couldn't be read.")
             return nil
         }
 
-        var report = parse(text)
+        // While the game runs, the log can end in the middle of a character.
+        // That mustn't hide everything before it.
+        var report = parse(String(decoding: data, as: UTF8.self))
         AppLog.logInsights.info("Parsed SMAPI log: \(report.skippedMods.count, privacy: .public) skipped, \(report.modErrorCounts.count, privacy: .public) erroring mods, found SMAPI version: \(report.smapiVersion != nil, privacy: .public).")
         report.generatedAt = modificationDate
         report.sessionStartedAt = attributes[.creationDate] as? Date
@@ -120,13 +130,18 @@ enum SMAPILogReader {
     /// Tolerant line-oriented parse of SMAPI's log format:
     /// `[HH:mm:ss LEVEL Source] message`, with unprefixed continuation lines
     /// (stack traces) attributed to the preceding entry and ignored here.
+    ///
+    /// Some regions separate the time with dots, and split screen puts
+    /// `screen_1` before the source.
     static func parse(_ text: String) -> SMAPILogReport {
         var report = SMAPILogReport()
-        let linePattern = /^\[\d{2}:\d{2}:\d{2} (TRACE|DEBUG|INFO|WARN|ERROR|ALERT)\s+([^\]]+)\] (.*)$/
+        let linePattern = /^\[\d{2}[.:]\d{2}[.:]\d{2} (TRACE|DEBUG|INFO|WARN|ERROR|ALERT)\s+(?:screen_\d+\s+)?([^\]]+)\] (.*)$/
         let versionPattern = /SMAPI (\S+) with Stardew Valley (\S+)/
         let skippedPattern = /^\s*-\s+(.+?)\s+because\s+(.+)$/
 
-        for line in text.split(separator: "\n", omittingEmptySubsequences: true) {
+        // SMAPI ends every message with "\r\n", even on a Mac. Swift reads that
+        // as one character, which isn't equal to "\n".
+        for line in text.split(whereSeparator: \.isNewline) {
             guard let match = line.firstMatch(of: linePattern) else {
                 continue
             }
@@ -154,7 +169,7 @@ enum SMAPILogReader {
             }
 
             if level == "ERROR", source != "SMAPI", source.lowercased() != "game" {
-                report.modErrorCounts[source.lowercased(), default: 0] += 1
+                report.modErrorCounts[SMAPILogReport.nameKey(for: source), default: 0] += 1
             }
         }
 
