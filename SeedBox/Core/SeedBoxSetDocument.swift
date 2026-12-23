@@ -125,9 +125,9 @@ enum SeedBoxSetCodec {
             disabledMods.append(
                 SeedBoxSetDocument.ExportedMod(
                     folderName: canonicalName,
-                    modName: manifest?.name?.trimmedNonEmpty,
-                    uniqueID: manifest?.uniqueID?.trimmedNonEmpty,
-                    version: manifest?.version?.trimmedNonEmpty
+                    modName: usableMetadata(manifest?.name),
+                    uniqueID: usableMetadata(manifest?.uniqueID),
+                    version: usableMetadata(manifest?.version)
                 )
             )
         }
@@ -142,6 +142,15 @@ enum SeedBoxSetCodec {
             generator: SeedBoxSetDocument.generatorName,
             modSet: SeedBoxSetDocument.ExportedModSet(name: name, disabledMods: disabledMods)
         )
+    }
+
+    /// A detail from a mod's manifest, or nil if the format doesn't allow it. The
+    /// folder name is what matters, so one odd detail doesn't stop an export.
+    private static func usableMetadata(_ text: String?) -> String? {
+        guard let text = text?.trimmedNonEmpty, optionalMetadataIsSafe(text) else {
+            return nil
+        }
+        return text
     }
 
     static func encode(_ document: SeedBoxSetDocument) throws -> Data {
@@ -309,8 +318,17 @@ enum SeedBoxSetCodec {
         guard text.utf8.count <= maximumByteCount else {
             return false
         }
-        return text.unicodeScalars.allSatisfy {
-            !CharacterSet.controlCharacters.contains($0)
+        return !text.unicodeScalars.contains(where: isUnsafe)
+    }
+
+    /// Control characters, and the ones that show text in another order than it
+    /// is stored. Other invisible characters are part of ordinary words and emoji.
+    private static func isUnsafe(_ scalar: Unicode.Scalar) -> Bool {
+        switch scalar.value {
+        case 0x202A...0x202E, 0x2066...0x2069:
+            true
+        default:
+            scalar.properties.generalCategory == .control
         }
     }
 
