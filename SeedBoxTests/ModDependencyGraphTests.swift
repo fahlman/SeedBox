@@ -150,6 +150,50 @@ final class ModDependencyGraphTests: SeedBoxTestCase {
         XCTAssertEqual(repairMods.map(\.enabledFolderName), ["B Library", "Pack"])
     }
 
+    /// Addon accepts any Library, but Pack needs the newer copy.
+    func testEnablingOffersOneCopyThatSuitsEveryMod() throws {
+        let install = try makeInstall()
+        for (folderName, version) in [("A Library", "1.0.0"), ("B Library", "2.0.0")] {
+            try makeInstalledMod(
+                name: "Library",
+                in: install,
+                folderName: folderName,
+                enabled: false,
+                version: version,
+                uniqueID: "Test.Library"
+            )
+        }
+        try makeInstalledMod(
+            name: "Addon",
+            in: install,
+            enabled: false,
+            uniqueID: "Test.Addon",
+            dependencies: [("Test.Library", true)]
+        )
+        try writeManifest(
+            name: "Pack",
+            to: makeInstalledMod(name: "Pack", in: install, enabled: false),
+            uniqueID: "Test.Pack",
+            dependencies: [("Test.Addon", true), ("Test.Library", true)],
+            dependencyMinimumVersions: ["Test.Library": "2.0.0"]
+        )
+        let mods = try ModLibrary.scan(install: install)
+        let pack = try XCTUnwrap(mods.first { $0.displayName == "Pack" })
+
+        for listedMods in [mods, mods.reversed()] {
+            let confirmation = try XCTUnwrap(
+                ModDependencyConfirmationFactory.enabling(
+                    mod: pack,
+                    dependencyGraph: ModDependencyGraph(mods: listedMods)
+                )
+            )
+            guard case .setMods(let repairMods, enabled: true) = confirmation.repairAction else {
+                return XCTFail("Expected an offer to turn on the required mods.")
+            }
+            XCTAssertEqual(repairMods.map(\.enabledFolderName), ["Addon", "B Library", "Pack"])
+        }
+    }
+
     /// Pack requires Library, which requires Core.
     private func makeChain(in install: StardewInstall, enabled: Bool) throws {
         try makeInstalledMod(name: "Core", in: install, enabled: enabled, uniqueID: "Test.Core")

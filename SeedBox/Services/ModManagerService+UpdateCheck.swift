@@ -161,34 +161,21 @@ extension ModManagerService {
         return queries
     }
 
-    /// One copy of each mod that has an ID. The game ignores copies that are
-    /// off, so a copy that is on goes first, and then the newest one.
+    /// The copy in use of each mod that has an ID.
     private func copiesToCheck(in mods: [ModInfo]) -> [ModInfo] {
-        var copies: [ModInfo] = []
-        var indexesByID: [String: Int] = [:]
-
+        var uniqueIDs: [String] = []
+        var copiesByID: [String: [ModInfo]] = [:]
         for mod in mods {
             guard let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID else {
                 continue
             }
-            guard let index = indexesByID[uniqueID] else {
-                indexesByID[uniqueID] = copies.count
-                copies.append(mod)
-                continue
+            if copiesByID[uniqueID] == nil {
+                uniqueIDs.append(uniqueID)
             }
-
-            let otherCopy = copies[index]
-            let isNewer = ModVersionComparator.compare(
-                mod.manifest?.version ?? "",
-                to: otherCopy.manifest?.version ?? ""
-            ) == .orderedDescending
-            let isBetterCopy = mod.isEnabled == otherCopy.isEnabled ? isNewer : mod.isEnabled
-            if isBetterCopy {
-                copies[index] = mod
-            }
+            copiesByID[uniqueID, default: []].append(mod)
         }
 
-        return copies
+        return uniqueIDs.compactMap { copiesByID[$0]?.copyInUse() }
     }
 
     private func missingDependencyIDs(in mods: [ModInfo]) -> Set<String> {

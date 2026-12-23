@@ -243,14 +243,16 @@ struct ModManagerState: Equatable, Sendable {
 
     /// The known update for a mod, if it is still newer than what's installed.
     /// Check results are point-in-time; installing or updating a mod after a
-    /// check makes its entry stale, so freshness is decided here.
+    /// check makes its entry stale, so freshness is decided here. With several
+    /// copies of a mod, only the one in use has an update.
     func availableUpdate(for mod: ModInfo) -> ModAvailableUpdate? {
         guard let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID,
               let update = availableUpdates.first(where: { $0.modID == uniqueID }),
               !ModVersionComparator.version(
                 mod.manifest?.version,
                 satisfiesMinimum: update.latestVersion
-              )
+              ),
+              mods.filter({ $0.manifest?.uniqueID?.normalizedDependencyID == uniqueID }).copyInUse()?.id == mod.id
         else {
             return nil
         }

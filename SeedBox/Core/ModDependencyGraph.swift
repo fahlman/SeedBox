@@ -218,27 +218,13 @@ struct ModDependencyGraph: Sendable {
         return chain
     }
 
-    /// The installed copy that decides whether `requirement` is met. The game
-    /// ignores copies that are off, so a copy that is on goes first, and then
-    /// one that is new enough.
+    /// The installed copy that decides whether `requirement` is met.
     private func installedMod(
         for requirement: ModDependencyRequirement,
         enabledModIDs: Set<ModInfo.ID>
     ) -> ModInfo? {
-        let copies = copiesByUniqueID[requirement.normalizedUniqueID] ?? []
-        func isEnabled(_ mod: ModInfo) -> Bool {
-            enabledModIDs.contains(mod.id)
-        }
-        func isNewEnough(_ mod: ModInfo) -> Bool {
-            ModVersionComparator.version(
-                mod.manifest?.version?.trimmedNonEmpty,
-                satisfiesMinimum: requirement.minimumVersion
-            )
-        }
-        return copies.first { isEnabled($0) && isNewEnough($0) }
-            ?? copies.first(where: isEnabled)
-            ?? copies.first(where: isNewEnough)
-            ?? copies.first
+        copiesByUniqueID[requirement.normalizedUniqueID]?
+            .copyInUse { enabledModIDs.contains($0.id) }
     }
 
     func dependents(of mod: ModInfo) -> [ModInfo] {
