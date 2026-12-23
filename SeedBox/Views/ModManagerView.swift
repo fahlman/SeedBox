@@ -141,6 +141,11 @@ struct ModManagerView: View {
             .onChange(of: presentationState.state.modSets) {
                 syncLibrarySelection(presentationState)
             }
+            .onChange(of: presentationState.state.modsDirectoryPath) {
+                // A mod in the new folder can have the same ID, and undoing
+                // something done in the old one would change it.
+                undoManager?.removeAllActions(withTarget: viewModel)
+            }
             .onChange(of: presentationState.state.hasLoadedMods) {
                 syncLaunchModUpdateCheck(presentationState)
             }
