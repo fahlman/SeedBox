@@ -30,6 +30,7 @@
 		94174B012FD6000000CC009E /* Release.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = Release.md; sourceTree = "<group>"; };
 		94174B042FD6000000CC009E /* StoreFeatureMatrix.md */ = {isa = PBXFileReference; lastKnownFileType = net.daringfireball.markdown; path = StoreFeatureMatrix.md; sourceTree = "<group>"; };
 		94174B032FD6000000CC009E /* release-zip.zsh */ = {isa = PBXFileReference; lastKnownFileType = text.script.sh; path = "release-zip.zsh"; sourceTree = "<group>"; };
+		94174B052FD6000000CC009E /* Version.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Version.xcconfig; sourceTree = "<group>"; };
 		F00300000000000000000001 /* Seed Box Mod Manager.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Seed Box Mod Manager.app"; sourceTree = BUILT_PRODUCTS_DIR; };
 		F00300000000000000000002 /* SeedBoxTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = SeedBoxTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		F00300000000000000000003 /* Seed Box Mod Manager.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = "Seed Box Mod Manager.app"; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -98,6 +99,7 @@
 				94174AFD2FD45E5800CC009E /* README.md */,
 				94174AFE2FD45E5900CC009E /* ROADMAP.md */,
 				94174AFF2FD45E5A00CC009E /* THIRD_PARTY_NOTICES.md */,
+				94174B052FD6000000CC009E /* Version.xcconfig */,
 				94174B002FD6000000CC009E /* Docs */,
 				94174B022FD6000000CC009E /* Scripts */,
 				G00100000000000000000001 /* SeedBox */,
@@ -292,6 +294,7 @@
 /* Begin XCBuildConfiguration section */
 		C00000000000000000000001 /* Debug configuration for PBXProject "SeedBox" */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 94174B052FD6000000CC009E /* Version.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -349,6 +352,7 @@
 		};
 		C00000000000000000000008 /* Debug Tests configuration for PBXProject "SeedBox" */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 94174B052FD6000000CC009E /* Version.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -406,6 +410,7 @@
 		};
 		C00000000000000000000002 /* Release configuration for PBXProject "SeedBox" */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 94174B052FD6000000CC009E /* Version.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -457,6 +462,7 @@
 		};
 		C00000000000000000000004 /* Debug Steam configuration for PBXProject "SeedBox" */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 94174B052FD6000000CC009E /* Version.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -505,10 +511,7 @@
 				ONLY_ACTIVE_ARCH = YES;
 				SDKROOT = macosx;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = (
-					DEBUG,
-					SEEDBOX_STEAM,
-				);
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
 				SWIFT_VERSION = 6.0;
@@ -517,6 +520,7 @@
 		};
 		C00000000000000000000005 /* Release Steam configuration for PBXProject "SeedBox" */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 94174B052FD6000000CC009E /* Version.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -558,7 +562,6 @@
 				MTL_ENABLE_DEBUG_INFO = NO;
 				SDKROOT = macosx;
 				STRING_CATALOG_GENERATE_SYMBOLS = YES;
-				SWIFT_ACTIVE_COMPILATION_CONDITIONS = SEEDBOX_STEAM;
 				SWIFT_COMPILATION_MODE = wholemodule;
 				SWIFT_EMIT_LOC_STRINGS = YES;
 				SWIFT_OPTIMIZATION_LEVEL = "-O";
@@ -569,6 +572,7 @@
 		};
 		C00000000000000000000006 /* Debug Direct configuration for PBXProject "SeedBox" */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 94174B052FD6000000CC009E /* Version.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -626,6 +630,7 @@
 		};
 		C00000000000000000000007 /* Release Direct configuration for PBXProject "SeedBox" */ = {
 			isa = XCBuildConfiguration;
+			baseConfigurationReference = 94174B052FD6000000CC009E /* Version.xcconfig */;
 			buildSettings = {
 				ALWAYS_SEARCH_USER_PATHS = NO;
 				ASSETCATALOG_COMPILER_GENERATE_SWIFT_ASSET_SYMBOL_EXTENSIONS = YES;
@@ -682,7 +687,6 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = PUT2KYMV2W;
 				ENABLE_APP_SANDBOX = YES;
@@ -700,12 +704,10 @@
 				EXECUTABLE_NAME = SeedBox;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SeedBox/Info.plist;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBox;
 				PRODUCT_NAME = "Seed Box Mod Manager";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -738,7 +740,6 @@
 				EXECUTABLE_NAME = SeedBox;
 				GENERATE_INFOPLIST_FILE = YES;
 				INFOPLIST_KEY_CFBundleDisplayName = "Seed Box Test Host";
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
 				INFOPLIST_KEY_NSPrincipalClass = NSApplication;
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
@@ -760,7 +761,6 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = PUT2KYMV2W;
 				ENABLE_APP_SANDBOX = YES;
@@ -778,12 +778,10 @@
 				EXECUTABLE_NAME = SeedBox;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SeedBox/Info.plist;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBox;
 				PRODUCT_NAME = "Seed Box Mod Manager";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -798,7 +796,6 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = PUT2KYMV2W;
 				ENABLE_APP_SANDBOX = NO;
@@ -816,12 +813,10 @@
 				EXECUTABLE_NAME = SeedBox;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SeedBox/Info.plist;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBox;
 				PRODUCT_NAME = "Seed Box Mod Manager";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -836,7 +831,6 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = PUT2KYMV2W;
 				ENABLE_APP_SANDBOX = NO;
@@ -854,12 +848,10 @@
 				EXECUTABLE_NAME = SeedBox;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SeedBox/Info.plist;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBox;
 				PRODUCT_NAME = "Seed Box Mod Manager";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -874,11 +866,9 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = PUT2KYMV2W;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBoxTests;
 				PRODUCT_NAME = SeedBoxTests;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Seed Box Mod Manager.app/Contents/MacOS/SeedBox";
@@ -910,11 +900,9 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = PUT2KYMV2W;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBoxTests;
 				PRODUCT_NAME = SeedBoxTests;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Seed Box Mod Manager.app/Contents/MacOS/SeedBox";
@@ -928,11 +916,9 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = PUT2KYMV2W;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBoxTests;
 				PRODUCT_NAME = SeedBoxTests;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Seed Box Mod Manager.app/Contents/MacOS/SeedBox";
@@ -946,11 +932,9 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = PUT2KYMV2W;
 				GENERATE_INFOPLIST_FILE = YES;
-				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBoxTests;
 				PRODUCT_NAME = SeedBoxTests;
 				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/Seed Box Mod Manager.app/Contents/MacOS/SeedBox";
@@ -964,7 +948,6 @@
 				CODE_SIGN_IDENTITY = "Apple Development";
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = PUT2KYMV2W;
 				ENABLE_APP_SANDBOX = YES;
@@ -982,12 +965,10 @@
 				EXECUTABLE_NAME = SeedBox;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SeedBox/Info.plist;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBox;
 				PRODUCT_NAME = "Seed Box Mod Manager";
 				PROVISIONING_PROFILE_SPECIFIER = "";
@@ -1007,7 +988,6 @@
 				"CODE_SIGN_IDENTITY[sdk=macosx*]" = "Apple Development";
 				CODE_SIGN_INJECT_BASE_ENTITLEMENTS = NO;
 				CODE_SIGN_STYLE = Automatic;
-				CURRENT_PROJECT_VERSION = 1;
 				DEAD_CODE_STRIPPING = YES;
 				DEVELOPMENT_TEAM = PUT2KYMV2W;
 				ENABLE_APP_SANDBOX = YES;
@@ -1025,12 +1005,10 @@
 				EXECUTABLE_NAME = SeedBox;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SeedBox/Info.plist;
-				INFOPLIST_KEY_LSApplicationCategoryType = "public.app-category.games";
 				LD_RUNPATH_SEARCH_PATHS = (
 					"$(inherited)",
 					"@executable_path/../Frameworks",
 				);
-				MARKETING_VERSION = 1.0.0;
 				PRODUCT_BUNDLE_IDENTIFIER = com.fahlsing.SeedBox;
 				PRODUCT_NAME = "Seed Box Mod Manager";
 				PROVISIONING_PROFILE_SPECIFIER = "";

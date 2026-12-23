@@ -87,9 +87,9 @@ how the app builds or runs:
   `swift --version` and `xcrun --sdk macosx --show-sdk-version`. No build or
   test.
 - Version and build numbers (`MARKETING_VERSION`, `CURRENT_PROJECT_VERSION`):
-  `plutil -lint SeedBox.xcodeproj/project.pbxproj`, and confirm with `grep`
-  that every target configuration except `Debug Tests`, which is never released
-  and stays at 0.0.0 (0), has the new value. About shows these numbers, but
+  they are set once, in `Version.xcconfig`. Confirm with `grep` that
+  `SeedBox.xcodeproj/project.pbxproj` sets them only for `Debug Tests`, which is
+  never released and stays at 0.0.0 (0). About shows these numbers, but
   changing only the numbers needs no screen check. A change to how About shows
   them does.
 - `Scripts/release-zip.zsh`: `zsh -n Scripts/release-zip.zsh`, which checks
