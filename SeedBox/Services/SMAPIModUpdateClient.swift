@@ -41,12 +41,7 @@ struct SMAPIModUpdateClient: ModUpdateChecking {
         request.httpMethod = "POST"
         request.setValue("application/json", forHTTPHeaderField: "Content-Type")
         request.setValue("application/json", forHTTPHeaderField: "Accept")
-        request.httpBody = try JSONEncoder().encode(
-            RequestBody(
-                mods: queries.map(RequestMod.init),
-                apiVersion: apiVersion?.trimmedNonEmpty ?? Self.fallbackAPIVersion
-            )
-        )
+        request.httpBody = try Self.requestBody(for: queries, apiVersion: apiVersion)
 
         AppLog.updateCheck.debug("Checking updates for \(queries.count, privacy: .public) entries.")
         let (bytes, response) = try await session.bytes(for: request)
@@ -69,6 +64,32 @@ struct SMAPIModUpdateClient: ModUpdateChecking {
             AppLog.updateCheck.error("Update check response couldn't be decoded: \(error)")
             throw error
         }
+    }
+
+    static func requestBody(for queries: [ModUpdateQuery], apiVersion: String?) throws -> Data {
+        try JSONEncoder().encode(
+            RequestBody(
+                mods: queries.map(RequestMod.init),
+                apiVersion: readableVersion(apiVersion) ?? fallbackAPIVersion
+            )
+        )
+    }
+
+    /// The version if the service can read it. One version it can't read makes
+    /// it answer the whole request with an empty list, so no mod gets an update.
+    static func readableVersion(_ version: String?) -> String? {
+        let format = /((?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){1,2})(?:-[0-9A-Za-z]+(?:[.\-][0-9A-Za-z]+)*)?(?:\+[0-9A-Za-z]+(?:[.\-][0-9A-Za-z]+)*)?/
+        guard let version = version?.trimmedNonEmpty,
+              let numbers = version.wholeMatch(of: format)?.output.1
+                .split(separator: ".")
+                .map({ Int32($0) }),
+              !numbers.contains(nil),
+              numbers.contains(where: { $0 != 0 })
+        else {
+            return nil
+        }
+
+        return version
     }
 
     private static func collectResponse(
@@ -132,7 +153,7 @@ struct SMAPIModUpdateClient: ModUpdateChecking {
         init(_ query: ModUpdateQuery) {
             id = query.uniqueID
             updateKeys = query.updateKeys
-            installedVersion = query.installedVersion
+            installedVersion = SMAPIModUpdateClient.readableVersion(query.installedVersion)
         }
     }
 
