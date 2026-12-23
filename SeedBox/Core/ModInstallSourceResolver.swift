@@ -141,8 +141,13 @@ enum ModInstallSourceResolver {
             markerFileName: ModImportSecurity.extractionMarkerFileName,
             fileManager: fileManager
         )
+        // A mod at the top of a ZIP takes the ZIP's name. Unpacking into a folder
+        // with that name lets the preview and the install both read it from there.
         let extractionDirectory = temporaryExtractionDirectory
-            .appendingPathComponent("Contents", isDirectory: true)
+            .appendingPathComponent(
+                sourceURL.deletingPathExtension().lastPathComponent,
+                isDirectory: true
+            )
         try fileManager.createDirectory(
             at: extractionDirectory,
             withIntermediateDirectories: false,
@@ -159,9 +164,6 @@ enum ModInstallSourceResolver {
             return ModInstallSource(
                 candidates: try installCandidates(
                     from: extractionDirectory,
-                    rootDestinationFolderName: sourceURL
-                        .deletingPathExtension()
-                        .lastPathComponent,
                     fileManager: fileManager
                 ),
                 temporaryExtractionDirectory: temporaryExtractionDirectory,
@@ -181,7 +183,6 @@ enum ModInstallSourceResolver {
 
     private static func installCandidates(
         from sourceURL: URL,
-        rootDestinationFolderName: String? = nil,
         fileManager: FileManager
     ) throws -> [ModInstallCandidate] {
         guard fileManager.directoryExists(at: sourceURL) else {
@@ -192,8 +193,7 @@ enum ModInstallSourceResolver {
             return [
                 ModInstallCandidate(
                     sourceURL: sourceURL,
-                    destinationFolderName: rootDestinationFolderName
-                        ?? sourceURL.lastPathComponent,
+                    destinationFolderName: sourceURL.lastPathComponent,
                     manifest: ModManifestReader.loadManifest(
                         at: sourceURL.appendingPathComponent(ModManifestReader.fileName)
                     )
