@@ -230,15 +230,14 @@ struct ModManagerView: View {
                 canEditModStates: presentationState.canEditDisplayedModStates,
                 modFolderName: viewModel.modFolderName,
                 selectedModIDs: $selectedModIDs,
-                selectedMod: presentationState.selection.mod,
                 availableUpdate: presentationState.state.availableUpdate(for:),
                 inheritanceContext: presentationState.selectedSetInheritanceContext,
-                canRevertSelectedMod: presentationState.canRevertSelectedModToBase,
+                canRevertToBase: presentationState.canRevertToBase,
                 addMods: addMods,
                 requestSetModEnabled: requestSetModEnabled,
-                revealSelectedMod: revealSelectedMod,
-                requestDeleteSelectedMod: requestDeleteSelectedMod,
-                revertSelectedModToBase: revertSelectedModToBase
+                revealMod: viewModel.revealMod,
+                requestDeleteMod: requestDeleteMod,
+                revertModToBase: revertModToBase
             )
             .frame(maxWidth: .infinity, maxHeight: .infinity)
 

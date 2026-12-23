@@ -385,9 +385,14 @@ extension ModManagerView {
     }
 
     func requestDeleteSelectedMod() {
-        if presentationState.canEditDisplayedModStates,
-           let selectedMod = presentationState.selection.mod {
-            presentation.alert = .deleteMod(selectedMod)
+        if let selectedMod = presentationState.selection.mod {
+            requestDeleteMod(selectedMod)
+        }
+    }
+
+    func requestDeleteMod(_ mod: ModInfo) {
+        if presentationState.canEditDisplayedModStates {
+            presentation.alert = .deleteMod(mod)
         }
     }
 
@@ -457,14 +462,13 @@ extension ModManagerView {
         }
     }
 
-    /// Reverts the selected mod's local override back to the base set's state.
+    /// Reverts a mod's local override back to the base set's state.
     /// Setting the mod to the inherited value lets the set's delta recompute
     /// drop the override automatically.
-    func revertSelectedModToBase() {
+    func revertModToBase(_ mod: ModInfo) {
         guard
-            let mod = presentationState.selection.mod,
-            let context = presentationState.selectedSetInheritanceContext,
-            context.state(for: mod) == .overridden
+            presentationState.canRevertToBase(mod),
+            let context = presentationState.selectedSetInheritanceContext
         else {
             return
         }

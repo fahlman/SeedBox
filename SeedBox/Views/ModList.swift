@@ -7,15 +7,14 @@ struct ModList: View {
     var canEditModStates: Bool
     var modFolderName: String
     @Binding var selectedModIDs: Set<String>
-    var selectedMod: ModInfo?
     var availableUpdate: (ModInfo) -> ModAvailableUpdate?
     var inheritanceContext: ModSetInheritanceContext?
-    var canRevertSelectedMod: Bool
+    var canRevertToBase: (ModInfo) -> Bool
     var addMods: () -> Void
     var requestSetModEnabled: (ModInfo, Bool) -> Void
-    var revealSelectedMod: () -> Void
-    var requestDeleteSelectedMod: () -> Void
-    var revertSelectedModToBase: () -> Void
+    var revealMod: (ModInfo) -> Void
+    var requestDeleteMod: (ModInfo) -> Void
+    var revertModToBase: (ModInfo) -> Void
     @SceneStorage("modList.sortColumn") private var storedSortColumn = ModListSortColumn.mod.rawValue
     @SceneStorage("modList.sortDirection") private var storedSortDirection = ModListSortDirection.forward.rawValue
 
@@ -83,32 +82,41 @@ struct ModList: View {
                 }
                 .width(min: 110, ideal: 130, max: 170)
             }
-            .contextMenu {
-                if inheritanceContext != nil {
-                    Button {
-                        revertSelectedModToBase()
-                    } label: {
-                        Label(AppStrings.Table.revertToBaseSet, systemImage: "arrow.uturn.backward")
-                    }
-                    .disabled(!canRevertSelectedMod)
-
-                    Divider()
-                }
-
-                Button {
-                    revealSelectedMod()
-                } label: {
-                    Label(AppStrings.Toolbar.revealInFinder, systemImage: "eye")
-                }
-                .disabled(selectedMod == nil || !canManageMods)
-
-                Button(role: .destructive) {
-                    requestDeleteSelectedMod()
-                } label: {
-                    Label(AppStrings.Toolbar.deleteMod, systemImage: "trash")
-                }
-                .disabled(selectedMod == nil || !canEditModStates)
+            .contextMenu(forSelectionType: ModTableRow.ID.self) { clickedModIDs in
+                rowMenu(for: clickedModIDs)
             }
+        }
+    }
+
+    /// The menu for the row that was clicked, which isn't always the selected
+    /// one. Its commands work on one mod at a time.
+    @ViewBuilder
+    private func rowMenu(for clickedModIDs: Set<ModTableRow.ID>) -> some View {
+        if let mod = mods.first(where: { clickedModIDs.contains($0.id) }) {
+            if inheritanceContext != nil {
+                Button {
+                    revertModToBase(mod)
+                } label: {
+                    Label(AppStrings.Table.revertToBaseSet, systemImage: "arrow.uturn.backward")
+                }
+                .disabled(clickedModIDs.count > 1 || !canRevertToBase(mod))
+
+                Divider()
+            }
+
+            Button {
+                revealMod(mod)
+            } label: {
+                Label(AppStrings.Toolbar.revealInFinder, systemImage: "eye")
+            }
+            .disabled(clickedModIDs.count > 1 || !canManageMods)
+
+            Button(role: .destructive) {
+                requestDeleteMod(mod)
+            } label: {
+                Label(AppStrings.Toolbar.deleteMod, systemImage: "trash")
+            }
+            .disabled(clickedModIDs.count > 1 || !canEditModStates)
         }
     }
 

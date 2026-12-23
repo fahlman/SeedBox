@@ -621,6 +621,9 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         // Alpha is disabled by the base, Beta is not.
         XCTAssertFalse(context.baseEnabled(for: alpha))
         XCTAssertTrue(context.baseEnabled(for: beta))
+        // Only an override can be reverted, whether or not the mod is selected.
+        XCTAssertFalse(presentationState.canRevertToBase(alpha))
+        XCTAssertTrue(presentationState.canRevertToBase(beta))
     }
 
     func testStandaloneSetHasNoInheritanceContext() throws {
@@ -637,7 +640,6 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         )
 
         XCTAssertNil(presentationState.selectedSetInheritanceContext)
-        XCTAssertFalse(presentationState.canRevertSelectedModToBase)
     }
 
     func testModSetItemsCarryInheritanceIndicator() throws {
