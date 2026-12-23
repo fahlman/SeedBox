@@ -214,7 +214,7 @@ struct ModManagerPresentationState {
     }
 
     func canPruneExpiredArchives(asOf date: Date) -> Bool {
-        guard state.archiveSummary.archivedModCount > 0,
+        guard state.hasArchivedMods,
               let oldestArchiveDate = state.archiveSummary.oldestArchiveDate
         else {
             return false
@@ -224,7 +224,7 @@ struct ModManagerPresentationState {
     }
 
     var canShowRestoreHistory: Bool {
-        state.archiveSummary.archivedModCount > 0
+        state.hasArchivedMods
     }
 
     var canRestorePreviousVersion: Bool {

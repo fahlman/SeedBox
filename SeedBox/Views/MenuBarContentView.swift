@@ -25,22 +25,29 @@ struct MenuBarContentView: View {
         Divider()
 
         Button(AppStrings.MenuBar.openProblems) { open(.problems) }
+            .disabled(!status.canOpenProblems)
         Button(AppStrings.MenuBar.openWarnings) { open(.warnings) }
+            .disabled(!status.canManageMods)
         Button(AppStrings.MenuBar.openErrors) { open(.errors) }
+            .disabled(!status.canManageMods)
         Button(AppStrings.MenuBar.openRestoreHistory) { open(.restoreHistory) }
+            .disabled(!status.canOpenRestoreHistory)
 
         if status.checksForUpdates {
             Divider()
             Button(AppStrings.MenuBar.checkForUpdates) {
                 Task { await viewModel.checkForModUpdates() }
             }
+            .disabled(!status.canManageMods)
         }
     }
 
     @MainActor @ViewBuilder
     private var statusSection: some View {
         let status = self.status
-        if status.hasFolderAccess {
+        if let folderProblem = status.folderProblem {
+            Text(folderProblem)
+        } else {
             if let name = status.selectedSetName {
                 Text(AppStrings.MenuBar.currentSet(name))
             }
@@ -56,8 +63,6 @@ struct MenuBarContentView: View {
             if status.hasLastSessionIssues {
                 Text(AppStrings.MenuBar.lastSessionProblems)
             }
-        } else {
-            Text(AppStrings.MenuBar.noFolder)
         }
     }
 
