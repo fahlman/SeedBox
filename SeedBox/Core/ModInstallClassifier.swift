@@ -11,8 +11,8 @@ struct ClassifiedInstallCandidate {
         case existingDiffers(InstalledModLocation)
         /// The candidate is the installed copy itself.
         case alreadyInstalledSameSource(InstalledModLocation)
-        /// A folder with the same normalized name exists but wasn't matched
-        /// as a mod by unique ID.
+        /// A folder in Mods already has this name, but it groups other mods, so
+        /// it can't be replaced.
         case alreadyInstalledByFolderName(URL)
         /// An earlier candidate in the same selection claims this mod.
         case duplicateInSelection(pendingURL: URL?)
@@ -29,7 +29,7 @@ struct ModInstallClassifier {
     private let modDirectoryURL: URL
     private let enabled: Bool
     private let installedMods: [InstalledModLocation]
-    private let existingModURLsByToken: [String: URL]
+    private let topFolderURLsByToken: [String: URL]
     private let fileManager: FileManager
     private var pendingIdentities: Set<ModInstallIdentity> = []
     private var pendingDestinationURLsByToken: [String: URL] = [:]
@@ -42,7 +42,7 @@ struct ModInstallClassifier {
             in: install.modDirectoryURL,
             fileManager: fileManager
         )
-        existingModURLsByToken = ModInstalledCatalog.urlsByToken(for: installedMods)
+        topFolderURLsByToken = ModInstalledCatalog.topFolderURLsByToken(for: installedMods)
     }
 
     mutating func classify(_ candidate: ModInstallCandidate) throws -> ClassifiedInstallCandidate {
@@ -100,7 +100,7 @@ struct ModInstallClassifier {
             throw ModLibraryError.destinationExists(destinationURL)
         }
 
-        if let existingURL = existingModURLsByToken[destinationToken] {
+        if let existingURL = topFolderURLsByToken[destinationToken] {
             pendingIdentities.insert(operationIdentity)
             return .alreadyInstalledByFolderName(existingURL)
         }

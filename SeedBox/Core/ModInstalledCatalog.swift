@@ -1,9 +1,17 @@
 import Foundation
 
+/// An installed mod, at the folder that holds its manifest. Replacing or
+/// archiving that folder affects no other mod.
 struct InstalledModLocation: Equatable {
     var url: URL
-    var folderName: String
+    /// The folder directly inside Mods that `url` is in. It is the mod's own
+    /// folder unless the mod is grouped inside another one.
+    var topFolderURL: URL
     var manifest: ModManifest?
+
+    var folderName: String {
+        url.lastPathComponent
+    }
 
     var displayName: String {
         manifest?.name ?? folderName.trimmingPrefix(Character("."))
@@ -16,6 +24,10 @@ struct InstalledModLocation: Equatable {
     var normalizedUniqueID: String? {
         manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID
     }
+
+    fileprivate var isDirectlyInsideMods: Bool {
+        url.standardizedFileURL.path == topFolderURL.standardizedFileURL.path
+    }
 }
 
 enum ModInstalledCatalog {
@@ -23,40 +35,56 @@ enum ModInstalledCatalog {
         in modsDirectory: URL,
         fileManager: FileManager
     ) -> [InstalledModLocation] {
-        let installedURLs = (try? fileManager.contentsOfDirectory(
+        let topFolderURLs = (try? fileManager.contentsOfDirectory(
             at: modsDirectory,
             includingPropertiesForKeys: [.isDirectoryKey],
             options: []
         )) ?? []
 
-        return installedURLs
+        return topFolderURLs
             .filter { fileManager.directoryExists(at: $0) }
-            .map { installedURL in
-                InstalledModLocation(
-                    url: installedURL,
-                    folderName: installedURL.lastPathComponent,
-                    manifest: ModManifestReader.findManifest(in: installedURL, fileManager: fileManager)
-                        .flatMap { ModManifestReader.loadManifest(at: $0) }
+            .flatMap { topFolderURL -> [InstalledModLocation] in
+                let manifestURLs = ModManifestReader.findManifests(
+                    in: topFolderURL,
+                    fileManager: fileManager
                 )
+                guard !manifestURLs.isEmpty else {
+                    return [
+                        InstalledModLocation(
+                            url: topFolderURL,
+                            topFolderURL: topFolderURL,
+                            manifest: nil
+                        )
+                    ]
+                }
+
+                return manifestURLs.map { manifestURL in
+                    InstalledModLocation(
+                        url: manifestURL.deletingLastPathComponent(),
+                        topFolderURL: topFolderURL,
+                        manifest: ModManifestReader.loadManifest(at: manifestURL)
+                    )
+                }
             }
     }
 
-    static func urlsByToken(for locations: [InstalledModLocation]) -> [String: URL] {
+    static func topFolderURLsByToken(for locations: [InstalledModLocation]) -> [String: URL] {
         var urlsByToken: [String: URL] = [:]
         for location in locations {
-            let token = location.folderName.normalizedFolderToken
+            let token = location.topFolderURL.lastPathComponent.normalizedFolderToken
             guard !token.isEmpty, urlsByToken[token] == nil else {
                 continue
             }
 
-            urlsByToken[token] = location.url
+            urlsByToken[token] = location.topFolderURL
         }
 
         return urlsByToken
     }
 
     /// Matches by manifest unique ID when one is available, falling back to
-    /// the normalized destination folder name.
+    /// the normalized destination folder name. The name of a folder that groups
+    /// other mods never matches, because replacing it would remove them.
     static func matchingInstalledMod(
         normalizedUniqueID: String?,
         destinationToken: String,
@@ -70,7 +98,8 @@ enum ModInstalledCatalog {
         }
 
         return installedMods.first { installedMod in
-            installedMod.folderName.normalizedFolderToken == destinationToken
+            installedMod.isDirectlyInsideMods
+                && installedMod.folderName.normalizedFolderToken == destinationToken
         }
     }
 }
