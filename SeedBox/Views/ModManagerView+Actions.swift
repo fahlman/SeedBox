@@ -120,16 +120,16 @@ extension ModManagerView {
 
         presentation.dismissSheet()
         Task {
-            let restoredFolderNames = await viewModel.restoreArchivedMods(archivedMods)
+            let restoredMods = await viewModel.restoreArchivedMods(archivedMods)
 
             // Register one undo (grouped within this event) that re-archives all
             // the mods this restore brought back.
             if let undoManager {
-                for folderName in restoredFolderNames {
+                for copy in restoredMods {
                     ModUndoRegistrar.registerModRestoration(
                         in: undoManager,
                         viewModel: viewModel,
-                        folderName: folderName,
+                        copy: copy,
                         actionName: AppStrings.Undo.restoreMod
                     )
                 }
