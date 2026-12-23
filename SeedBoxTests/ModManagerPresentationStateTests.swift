@@ -326,6 +326,23 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         XCTAssertEqual(presentationState.selectedLibraryItem?.kind, .modSet)
     }
 
+    func testModSetSelectionIsKeptUntilTheSetsAreRead() throws {
+        let install = try makeInstall()
+        let selectionID = ModLibrarySelection.modSetID("favorites")
+
+        XCTAssertEqual(
+            ModLibrarySelection.resolvedID(
+                selectionID,
+                in: makeState(install: install, mods: [], modSets: [])
+            ),
+            selectionID
+        )
+        XCTAssertEqual(
+            ModLibrarySelection.resolvedID(selectionID, in: makeState(install: install, mods: [])),
+            ModLibrarySelection.modSetID(ModSetStore.defaultSetID)
+        )
+    }
+
     func testLibraryItemsRepresentBuiltInUserSmartAndRegularModSets() throws {
         let install = try makeInstall()
         try makeInstalledMod(name: "Content Patcher", in: install)

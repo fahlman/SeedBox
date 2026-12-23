@@ -1102,6 +1102,49 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         XCTAssertEqual(freshViewModel.state.selectedModSetID, ModSetStore.defaultSetID)
     }
 
+    func testSelectedModSetIsKeptWhileTheModsFolderIsMissing() async throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Console Commands", in: install)
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        await viewModel.createModSet(named: "Favorites")
+        let favorites = try XCTUnwrap(viewModel.state.modSets.first { $0.name == "Favorites" })
+        XCTAssertEqual(viewModel.state.selectedModSetID, favorites.id)
+
+        try FileManager.default.removeItem(at: install.modDirectoryURL)
+        await viewModel.refresh()
+        XCTAssertTrue(viewModel.state.modSets.isEmpty)
+        XCTAssertEqual(viewModel.state.selectedModSetID, favorites.id)
+
+        try makeInstalledMod(name: "Console Commands", in: install)
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        XCTAssertTrue(viewModel.state.modSets.contains { $0.id == favorites.id })
+        XCTAssertEqual(viewModel.state.selectedModSetID, favorites.id)
+    }
+
+    func testSelectedModSetIsKeptWhileTheModSetsCannotBeRead() async throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Console Commands", in: install)
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        await viewModel.createModSet(named: "Favorites")
+        let favorites = try XCTUnwrap(viewModel.state.modSets.first { $0.name == "Favorites" })
+
+        func setPermissions(_ permissions: Int) throws {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: permissions],
+                ofItemAtPath: install.modSetDirectoryURL.path
+            )
+        }
+        try setPermissions(0o000)
+        await viewModel.refresh()
+        try setPermissions(0o755)
+        XCTAssertTrue(viewModel.state.modSets.isEmpty)
+        XCTAssertEqual(viewModel.state.selectedModSetID, favorites.id)
+
+        await viewModel.refresh()
+        XCTAssertTrue(viewModel.state.modSets.contains { $0.id == favorites.id })
+        XCTAssertEqual(viewModel.state.selectedModSetID, favorites.id)
+    }
+
     func testAuditTrailRecordsModAndModSetActions() async throws {
         let install = try makeInstall()
         let downloadsURL = try makeDownloadsDirectory()
