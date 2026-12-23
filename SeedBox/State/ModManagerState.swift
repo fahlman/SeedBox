@@ -212,6 +212,10 @@ struct ModManagerState: Equatable, Sendable {
         }
     }
 
+    var hasArchivedMods: Bool {
+        archiveSummary.archivedModCount > 0
+    }
+
     var hasProblems: Bool {
         !dependencyIssues.isEmpty
             || !invalidModFolders.isEmpty
