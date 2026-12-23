@@ -10,6 +10,7 @@ struct RecentlyDeletedModsView: View {
 
     @State private var searchText = ""
     @State private var selectedArchiveIDs = Set<ArchivedModInfo.ID>()
+    @State private var previewedFileURL: URL?
     @State private var pendingDelete = [ArchivedModInfo]()
     @State private var isConfirmingDelete = false
 
@@ -49,7 +50,8 @@ struct RecentlyDeletedModsView: View {
                         archivedMods: filteredArchivedMods,
                         currentMods: currentMods,
                         showsReasonColumn: false,
-                        selectedArchiveIDs: $selectedArchiveIDs
+                        selectedArchiveIDs: $selectedArchiveIDs,
+                        previewedFileURL: $previewedFileURL
                     )
                     .onChange(of: filteredArchivedMods.map(\.id)) {
                         selectedArchiveIDs.formIntersection(Set(filteredArchivedMods.map(\.id)))

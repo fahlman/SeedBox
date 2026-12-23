@@ -1,6 +1,9 @@
 import Foundation
 
 struct ModInfo: Identifiable, Equatable, Sendable {
+    /// The file where SMAPI keeps the settings a player changes for a mod.
+    static let configFileName = "config.json"
+
     var id: String
     var folderName: String
     var url: URL

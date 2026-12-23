@@ -1,3 +1,4 @@
+import QuickLook
 import SwiftUI
 
 struct ArchivedModsTable: View {
@@ -5,6 +6,7 @@ struct ArchivedModsTable: View {
     var currentMods: [ModInfo]
     var showsReasonColumn: Bool
     @Binding var selectedArchiveIDs: Set<ArchivedModInfo.ID>
+    @Binding var previewedFileURL: URL?
 
     var body: some View {
         Table(archivedMods, selection: $selectedArchiveIDs) {
@@ -44,6 +46,34 @@ struct ArchivedModsTable: View {
                     .lineLimit(1)
             }
         }
+        .contextMenu(forSelectionType: ArchivedModInfo.ID.self) { archiveIDs in
+            if let archivedMod = onlyMod(in: archiveIDs) {
+                ArchivedModPreviewButtons(
+                    archivedMod: archivedMod,
+                    previewedFileURL: $previewedFileURL
+                )
+            }
+        }
+        .onKeyPress(.space) {
+            guard let manifestFileURL = onlyMod(in: selectedArchiveIDs)?.manifestFileURL else {
+                return .ignored
+            }
+            previewedFileURL = manifestFileURL
+            return .handled
+        }
+        .quickLookPreview($previewedFileURL)
+        .onChange(of: selectedArchiveIDs) {
+            // An open preview belongs to the mod it was opened for, and that
+            // mod may have just been restored or deleted.
+            previewedFileURL = nil
+        }
+    }
+
+    private func onlyMod(in archiveIDs: Set<ArchivedModInfo.ID>) -> ArchivedModInfo? {
+        guard archiveIDs.count == 1 else {
+            return nil
+        }
+        return archivedMods.first { archiveIDs.contains($0.id) }
     }
 
     private func installStateText(for archivedMod: ArchivedModInfo) -> String {
@@ -64,5 +94,26 @@ struct ArchivedModsTable: View {
         }
 
         return archivedDate.formatted(date: .abbreviated, time: .shortened)
+    }
+}
+
+/// Quick Look commands for the files an archived mod has. Settings get their
+/// own command so their contents show only when the user asks for them.
+struct ArchivedModPreviewButtons: View {
+    var archivedMod: ArchivedModInfo
+    @Binding var previewedFileURL: URL?
+
+    var body: some View {
+        if let manifestFileURL = archivedMod.manifestFileURL {
+            Button(AppStrings.RestoreHistory.quickLookManifest) {
+                previewedFileURL = manifestFileURL
+            }
+        }
+
+        if let configFileURL = archivedMod.configFileURL {
+            Button(AppStrings.RestoreHistory.quickLookSettings) {
+                previewedFileURL = configFileURL
+            }
+        }
     }
 }

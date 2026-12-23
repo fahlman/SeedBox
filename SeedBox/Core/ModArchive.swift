@@ -14,6 +14,12 @@ struct ArchivedModInfo: Identifiable, Equatable, Sendable {
     var archivedDate: Date?
     var manifest: ModManifest?
 
+    /// The mod's manifest and settings files, for Quick Look. Each is nil
+    /// unless the archive holds it as a regular file, because a symbolic link
+    /// could show something outside the archive.
+    var manifestFileURL: URL?
+    var configFileURL: URL?
+
     var enabledFolderName: String {
         folderName.trimmingPrefix(Character("."))
     }
@@ -300,7 +306,12 @@ enum ModArchive {
                     folderName: childURL.lastPathComponent,
                     reason: archiveReason(from: containerURL),
                     archivedDate: archiveDate(for: containerURL),
-                    manifest: ModManifestReader.loadManifest(at: manifestURL)
+                    manifest: ModManifestReader.loadManifest(at: manifestURL),
+                    manifestFileURL: regularFile(at: manifestURL),
+                    configFileURL: regularFile(
+                        at: manifestURL.deletingLastPathComponent()
+                            .appendingPathComponent(ModInfo.configFileName)
+                    )
                 )
             }
         }
@@ -636,6 +647,11 @@ enum ModArchive {
             return false
         }
         return values.isDirectory == true && values.isSymbolicLink != true
+    }
+
+    private static func regularFile(at url: URL) -> URL? {
+        let values = try? url.resourceValues(forKeys: [.isRegularFileKey, .isSymbolicLinkKey])
+        return values?.isRegularFile == true && values?.isSymbolicLink != true ? url : nil
     }
 }
 
