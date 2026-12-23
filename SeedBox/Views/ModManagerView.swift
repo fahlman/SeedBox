@@ -132,6 +132,9 @@ struct ModManagerView: View {
             .onChange(of: presentationState.state.bisectionSession) {
                 syncBisectionSheet()
             }
+            .onChange(of: presentationState.canManageMods) {
+                syncBisectionSheet()
+            }
             .onChange(of: presentationState.state.pendingLastSessionNotice?.id) {
                 syncLastSessionNotice()
             }

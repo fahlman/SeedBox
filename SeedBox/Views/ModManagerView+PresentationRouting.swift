@@ -115,6 +115,7 @@ extension ModManagerView {
                 BisectionSheet(
                     session: session,
                     mods: presentationState.state.mods,
+                    activityStatus: presentationState.state.activityStatus,
                     reportResult: { problemOccurred in
                         Task {
                             await viewModel.recordBisectionResult(problemOccurred: problemOccurred)

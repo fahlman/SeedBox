@@ -3,14 +3,14 @@ import XCTest
 
 final class ModBisectionTests: XCTestCase {
     func testStartRequiresAtLeastTwoMods() {
-        XCTAssertNil(ModBisection.start(enabledTokens: []))
-        XCTAssertNil(ModBisection.start(enabledTokens: ["alpha"]))
-        XCTAssertNotNil(ModBisection.start(enabledTokens: ["alpha", "beta"]))
+        XCTAssertNil(ModBisection.start(enabledTokens: [], disabledTokens: []))
+        XCTAssertNil(ModBisection.start(enabledTokens: ["alpha"], disabledTokens: []))
+        XCTAssertNotNil(ModBisection.start(enabledTokens: ["alpha", "beta"], disabledTokens: []))
     }
 
     func testStartSplitsCandidatesInHalf() throws {
         let session = try XCTUnwrap(
-            ModBisection.start(enabledTokens: ["delta", "alpha", "charlie", "bravo"])
+            ModBisection.start(enabledTokens: ["delta", "alpha", "charlie", "bravo"], disabledTokens: [])
         )
 
         XCTAssertEqual(session.candidateTokens, ["alpha", "bravo", "charlie", "delta"])
@@ -20,7 +20,7 @@ final class ModBisectionTests: XCTestCase {
 
     func testNarrowingFollowsTheProblem() throws {
         let session = try XCTUnwrap(
-            ModBisection.start(enabledTokens: ["alpha", "bravo", "charlie", "delta"])
+            ModBisection.start(enabledTokens: ["alpha", "bravo", "charlie", "delta"], disabledTokens: [])
         )
 
         guard case .continuing(let narrowed) = ModBisection.narrowed(session, problemOccurred: true) else {
@@ -37,14 +37,14 @@ final class ModBisectionTests: XCTestCase {
     }
 
     func testClearedWhenProblemGoneWithEverySuspectDisabled() throws {
-        var session = try XCTUnwrap(ModBisection.start(enabledTokens: ["alpha", "bravo"]))
+        var session = try XCTUnwrap(ModBisection.start(enabledTokens: ["alpha", "bravo"], disabledTokens: []))
         session.testingTokens = ["alpha", "bravo"]
 
         XCTAssertEqual(ModBisection.narrowed(session, problemOccurred: false), .cleared)
     }
 
     func testNarrowedToGroupWhenSuspectsCannotBeSeparated() throws {
-        var session = try XCTUnwrap(ModBisection.start(enabledTokens: ["framework", "pack"]))
+        var session = try XCTUnwrap(ModBisection.start(enabledTokens: ["framework", "pack"], disabledTokens: []))
         // Dependency closure forced both suspects into the same test.
         session.testingTokens = ["framework", "pack"]
 
@@ -57,6 +57,7 @@ final class ModBisectionTests: XCTestCase {
     func testPresentationExplainsCurrentTestWithModNames() {
         let session = ModBisectionSession(
             originalEnabledTokens: ["alpha", "bravo", "charlie", "delta"],
+            originalDisabledTokens: [],
             candidateTokens: ["alpha", "bravo"],
             testingTokens: ["alpha"],
             step: 2
@@ -84,6 +85,7 @@ final class ModBisectionTests: XCTestCase {
     func testPresentationFallsBackToTokenForMissingModName() {
         let session = ModBisectionSession(
             originalEnabledTokens: ["alpha", "missing"],
+            originalDisabledTokens: [],
             candidateTokens: ["alpha", "missing"],
             testingTokens: ["missing"],
             step: 1
@@ -216,6 +218,59 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         XCTAssertNil(viewModel.state.bisectionSession)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Alpha": true, "Bravo": true, "Charlie": false
+        ])
+    }
+
+    func testSearchLeavesNewModsAlone() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        for modName in ["Alpha", "Bravo", "Charlie"] {
+            try makeInstalledMod(name: modName, in: install)
+        }
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        await viewModel.createModSet(named: "Favorites")
+        let charlie = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "Charlie" })
+        await viewModel.setMod(charlie, enabled: false)
+        await viewModel.startBisection()
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
+            "Alpha": true, "Bravo": false, "Charlie": false
+        ])
+
+        // Mods can still arrive while the game is being tested.
+        try makeInstalledMod(name: "Delta", in: install)
+        await viewModel.refresh()
+
+        await viewModel.recordBisectionResult(problemOccurred: true)
+
+        XCTAssertNil(viewModel.state.bisectionSession)
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
+            "Alpha": false, "Bravo": true, "Charlie": false, "Delta": true
+        ])
+    }
+
+    func testCancelCanBeTriedAgainWhenModsCannotBeRestored() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Alpha", in: install)
+        try makeInstalledMod(name: "Bravo", in: install)
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        await viewModel.startBisection()
+        let session = try XCTUnwrap(viewModel.state.bisectionSession)
+
+        // Something else takes the name Bravo needs to be turned back on.
+        let blockingURL = install.modDirectoryURL.appendingPathComponent("Bravo")
+        try Data().write(to: blockingURL)
+        await viewModel.cancelBisection()
+
+        XCTAssertEqual(viewModel.state.bisectionSession, session)
+        XCTAssertEqual(viewModel.state.activityStatus?.severity, .error)
+
+        try FileManager.default.removeItem(at: blockingURL)
+        await viewModel.cancelBisection()
+
+        XCTAssertNil(viewModel.state.bisectionSession)
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
+            "Alpha": true, "Bravo": true
         ])
     }
 

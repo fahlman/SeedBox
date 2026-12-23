@@ -545,7 +545,9 @@ extension ModManagerView {
     }
 
     func syncBisectionSheet() {
-        if presentationState.state.bisectionSession != nil {
+        // Without a usable Mods folder the search can't go on, and the person
+        // needs the window to choose one.
+        if presentationState.state.bisectionSession != nil, presentationState.canManageMods {
             if presentation.sheet?.id != ModManagerSheet.bisection.id {
                 presentation.sheet = .bisection
             }
