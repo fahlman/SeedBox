@@ -48,7 +48,8 @@ Release notes for each version are in [Docs/ReleaseNotes](Docs/ReleaseNotes).
 - Previews installs, updates, reinstalls, downgrades, duplicates, and skipped
   items before applying them.
 - Archives deleted or replaced mods in searchable Restore History so previous
-  versions can be restored or permanently removed.
+  versions can be restored or permanently removed. Copies are removed after 30
+  days unless that is changed or turned off in Settings.
 - Watches the Mods folder and reconciles changes made outside the app.
 - Records an audit trail for mod and mod-set actions.
 - Checks for SMAPI mod updates through `smapi.io`; users can disable network
