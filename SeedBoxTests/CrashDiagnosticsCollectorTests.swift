@@ -369,6 +369,61 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
         XCTAssertFalse(inventorySummary.contains(temporaryDirectory.path))
     }
 
+    func testInventorySummaryLeavesOutUpdatesAlreadyInstalled() throws {
+        let install = try makeInstall()
+        func mod(_ name: String, version: String) -> ModInfo {
+            ModInfo(
+                folderName: name,
+                url: install.modDirectoryURL.appendingPathComponent(name),
+                isEnabled: true,
+                manifest: ModManifest(
+                    name: name,
+                    author: nil,
+                    version: version,
+                    description: nil,
+                    uniqueID: "Example.\(name)",
+                    entryDll: nil,
+                    minimumApiVersion: nil,
+                    updateKeys: nil,
+                    contentPackFor: nil,
+                    dependencies: nil
+                )
+            )
+        }
+        func update(_ name: String) -> ModAvailableUpdate {
+            ModAvailableUpdate(
+                modID: "Example.\(name)".normalizedDependencyID,
+                displayName: name,
+                installedVersion: "1.0.0",
+                latestVersion: "2.0.0"
+            )
+        }
+        var state = makeDiagnosticsState(
+            install: install,
+            mods: [mod("Current", version: "2.0.0"), mod("Outdated", version: "1.0.0")]
+        )
+        state.availableUpdates = [update("Current"), update("Outdated")]
+        let bundleDirectory = temporaryDirectory.appendingPathComponent("Bundle", isDirectory: true)
+
+        _ = try CrashDiagnosticsExporter.writeSupportBundle(
+            to: bundleDirectory,
+            payloadURLs: [],
+            context: CrashDiagnosticsExportContext(appVersion: "1.2.3", buildVersion: "4", state: state),
+            generatedAt: Date(timeIntervalSince1970: 1_750_000_000),
+            fileManager: .default
+        )
+
+        let inventory = try XCTUnwrap(
+            JSONSerialization.jsonObject(
+                with: Data(contentsOf: bundleDirectory.appendingPathComponent("Mod Inventory Summary.json"))
+            ) as? [String: Any]
+        )
+        let mods = try XCTUnwrap(inventory["mods"] as? [[String: Any]])
+        XCTAssertEqual(inventory["availableUpdateCount"] as? Int, 1)
+        XCTAssertEqual(mods.map { $0["displayName"] as? String }, ["Current", "Outdated"])
+        XCTAssertEqual(mods.map { $0["updateAvailable"] as? Bool }, [false, true])
+    }
+
     func testSupportBundleRedactsKnownPrivatePathsFromAuditSummary() throws {
         let install = try makeInstall()
         let modURL = try makeInstalledMod(name: "Private Path Mod", in: install)
