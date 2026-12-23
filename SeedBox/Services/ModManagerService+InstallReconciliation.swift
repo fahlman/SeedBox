@@ -111,7 +111,6 @@ extension ModManagerService {
             )
             prepareSourceCleanupPresentation(
                 for: installResult,
-                source: source,
                 importSummary: changeMessage,
                 settings: sourceCleanupSettings,
                 in: &auditedState
