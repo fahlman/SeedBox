@@ -12,10 +12,19 @@ struct AppFolders: Sendable {
     /// deleted.
     var temporaryDirectory: URL
 
+    /// The user's own home folder. In the sandbox, `FileManager` answers with
+    /// the app's container instead.
+    static var userHomeDirectory: URL {
+        URL(
+            fileURLWithPath: String(cString: getpwuid(getuid()).pointee.pw_dir),
+            isDirectory: true
+        )
+    }
+
     /// The user's own folders.
     static var live: AppFolders {
         AppFolders(
-            homeDirectory: FileManager.default.homeDirectoryForCurrentUser,
+            homeDirectory: userHomeDirectory,
             applicationsDirectory: URL(fileURLWithPath: "/Applications", isDirectory: true),
             modSetDirectory: StardewInstall.defaultModSetDirectory(),
             temporaryDirectory: FileManager.default.temporaryDirectory

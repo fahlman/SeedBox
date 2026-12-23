@@ -54,11 +54,8 @@ enum SMAPILogReader {
 
     /// Where SMAPI writes its logs. Used only to point the folder picker at
     /// the right place — access still comes from the user's selection.
-    /// Derived from the real user home, because inside the sandbox the home
-    /// directory resolves to the app container instead.
     static var defaultLogFolderURL: URL {
-        let realHomePath = String(cString: getpwuid(getuid()).pointee.pw_dir)
-        return URL(fileURLWithPath: realHomePath, isDirectory: true)
+        AppFolders.userHomeDirectory
             .appendingPathComponent(".config", isDirectory: true)
             .appendingPathComponent("StardewValley", isDirectory: true)
             .appendingPathComponent("ErrorLogs", isDirectory: true)
