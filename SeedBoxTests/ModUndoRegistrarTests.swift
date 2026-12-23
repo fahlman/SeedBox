@@ -337,6 +337,20 @@ final class ModUndoRegistrarTests: SeedBoxTestCase {
         try await waitUntil { !viewModel.state.mods.contains { $0.displayName == "Content Patcher" } }
     }
 
+    func testDeletingAModThatWasOffCanBeUndone() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Alpha", in: install, enabled: false)
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        let mod = try XCTUnwrap(viewModel.state.mods.first)
+
+        await viewModel.deleteMod(mod)
+        XCTAssertTrue(ModUndoRegistrar.canUndoDeletion(of: "Alpha", in: viewModel.state))
+
+        await viewModel.restoreMostRecentDeletedMod(folderName: "Alpha")
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), ["Alpha": false])
+    }
+
     func testImmediateRedoWaitsForDeletedModRestoreToFinish() async throws {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()
