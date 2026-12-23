@@ -112,6 +112,43 @@ final class ModSetTransferTests: SeedBoxTestCase {
     }
 
     @MainActor
+    func testImportedSetKeepsItsChoicesUntilItIsApplied() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Alpha", in: install)
+        try makeInstalledMod(name: "Bravo", in: install)
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        let url = temporaryDirectory.appendingPathComponent("Shared.seedboxset")
+        try ModSetTransfer.write(
+            ModSet(id: "shared", name: "Shared", disabledFolderNames: ["Alpha", "NotHere"]),
+            mods: viewModel.state.mods,
+            in: [],
+            to: url
+        )
+        await viewModel.importModSet(fromFileAt: url)
+        let importedID = viewModel.state.selectedModSetID
+        func importedChoices() -> [String]? {
+            viewModel.state.modSets.first { $0.id == importedID }?.disabledFolderNames
+        }
+        XCTAssertFalse(viewModel.state.modSetSelection.selectedSetIsApplied)
+
+        // Turning off one mod adds that choice and keeps the imported ones.
+        let bravo = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "Bravo" })
+        await viewModel.setMod(bravo, enabled: false)
+        XCTAssertEqual(importedChoices(), ["Alpha", "Bravo", "NotHere"])
+        XCTAssertFalse(viewModel.state.modSetSelection.selectedSetIsApplied)
+
+        await viewModel.selectModSet(id: ModSetStore.allSetID)
+        XCTAssertEqual(importedChoices(), ["Alpha", "Bravo", "NotHere"])
+
+        await viewModel.selectModSet(id: importedID)
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
+            "Alpha": false,
+            "Bravo": false
+        ])
+    }
+
+    @MainActor
     func testViewModelCreatesExportableSelectedModSet() async throws {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()

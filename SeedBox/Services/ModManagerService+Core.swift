@@ -18,10 +18,14 @@ extension ModManagerService {
         }
     }
 
+    /// Whether a mod that turned up in the Mods folder should be on. The applied
+    /// set may already have it off, for example because the mod was only missing
+    /// for a while.
     func shouldEnableAddedMod(
         _ mod: ModInfo,
         defaultShouldEnable: Bool,
-        appliedModSetID: String?
+        appliedModSetID: String?,
+        in state: ModManagerState
     ) -> Bool {
         switch appliedModSetID {
         case ModSetStore.defaultSetID:
@@ -29,7 +33,9 @@ extension ModManagerService {
         case ModSetStore.noneSetID:
             false
         default:
-            defaultShouldEnable
+            defaultShouldEnable && state.modSets
+                .first { $0.id == appliedModSetID }
+                .map { ModSetResolver.isEnabled(mod, applying: $0, in: state.modSets) } ?? true
         }
     }
 
@@ -66,16 +72,6 @@ extension ModManagerService {
 
     func setSelectedModSetID(_ id: String, in state: inout ModManagerState) {
         state.selectedModSetID = id
-    }
-
-    func modSetMatchesCurrentMods(_ set: ModSet, in state: ModManagerState) -> Bool {
-        let currentSnapshot = ModSetStore.snapshotSet(
-            id: set.id,
-            name: set.name,
-            from: state.mods
-        )
-        return ModSetResolver.disabledFolderTokens(for: currentSnapshot)
-            == ModSetResolver.disabledFolderTokens(for: set, in: state.modSets)
     }
 
     func standardizedPath(for url: URL) -> String {
