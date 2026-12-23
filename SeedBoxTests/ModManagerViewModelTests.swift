@@ -1153,6 +1153,98 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         XCTAssertEqual(addedEntry.details["installed_state"], "enabled")
     }
 
+    /// All is selected, because a user's own set would keep the choice by itself.
+    func testModsStayOffAfterTheModsFolderCouldNotBeRead() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        let monitor = SpyModsFolderMonitor()
+        for name in ["Console Commands", "Save Backup"] {
+            try makeInstalledMod(name: name, in: install)
+        }
+        let viewModel = makeViewModel(for: install, defaults: defaults, modsFolderMonitor: monitor)
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        await viewModel.selectModSet(id: ModSetStore.allSetID)
+        let consoleCommands = try XCTUnwrap(
+            viewModel.state.mods.first { $0.displayName == "Console Commands" }
+        )
+        await viewModel.setMod(consoleCommands, enabled: false)
+
+        func setPermissions(_ permissions: Int) throws {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: permissions],
+                ofItemAtPath: install.modDirectoryURL.path
+            )
+        }
+        try setPermissions(0o000)
+        await viewModel.refreshAfterActivation()
+        try setPermissions(0o755)
+        XCTAssertFalse(viewModel.state.hasLoadedMods)
+        XCTAssertTrue(viewModel.state.readiness.canManageMods)
+
+        monitor.simulateChange()
+        try await waitUntil {
+            viewModel.state.hasLoadedMods
+        }
+
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
+            "Console Commands": false,
+            "Save Backup": true
+        ])
+        XCTAssertNil(viewModel.state.appliedModSetID)
+    }
+
+    /// The last-read mods belong to the folder they were read from.
+    /// The new one's mods may not be read yet.
+    func testChoosingAnotherFolderForgetsTheModsLastRead() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Automate", in: install)
+        let viewModel = makeViewModel(
+            for: install,
+            defaults: defaults,
+            modsFolderMonitor: SpyModsFolderMonitor()
+        )
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        await viewModel.selectModSet(id: ModSetStore.noneSetID)
+        let preferences = ModManagerPreferences(defaults: defaults)
+        XCTAssertEqual(preferences.lastKnownModFolderTokens.count, 1)
+        XCTAssertEqual(preferences.lastAppliedModSetID, ModSetStore.noneSetID)
+
+        var state = viewModel.state
+        state.mods = []
+        state.hasLoadedMods = false
+        preferences.save(state)
+        XCTAssertTrue(preferences.hasLastKnownModFolderTokens)
+
+        state.modsDirectoryPath = temporaryDirectory.appendingPathComponent("Other Game/Mods").path
+        preferences.save(state)
+        XCTAssertFalse(preferences.hasLastKnownModFolderTokens)
+        XCTAssertNil(preferences.lastAppliedModSetID)
+    }
+
+    func testActivationReconcilesAModBeforeTheWatcherReportsIt() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Console Commands", in: install)
+        let viewModel = makeViewModel(
+            for: install,
+            defaults: defaults,
+            modsFolderMonitor: SpyModsFolderMonitor()
+        )
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        await viewModel.selectModSet(id: ModSetStore.noneSetID)
+
+        try makeInstalledMod(name: "New Mod", in: install)
+        await viewModel.refreshAfterActivation()
+
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
+            "Console Commands": false,
+            "New Mod": false
+        ])
+        XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, ModSetStore.noneSetID)
+        XCTAssertEqual(viewModel.state.auditTrail.recentEntries.last?.action, .modsAdded)
+    }
+
     func testObservedAddedModIsDisabledWhenNoneSetIsApplied() async throws {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()

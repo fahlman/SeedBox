@@ -147,6 +147,11 @@ struct ModManagerPreferences {
     }
 
     func save(_ state: ModManagerState) {
+        if modsDirectoryPath != state.modsDirectoryPath {
+            // What was last read belongs to the previous folder.
+            defaults.removeObject(forKey: Key.lastKnownModFolderTokens)
+            defaults.removeObject(forKey: Key.lastAppliedModSetID)
+        }
         defaults.set(state.modsDirectoryPath, forKey: Key.modsDirectoryPath)
         bisectionSession = state.bisectionSession
 

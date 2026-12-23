@@ -111,6 +111,38 @@ final class ModSetTransferTests: SeedBoxTestCase {
         XCTAssertEqual(viewModel.state.selectedModSetID, newSet.id)
     }
 
+    /// Opening a file can launch Seed Box, so the import can come first.
+    @MainActor
+    func testImportBeforeTheFirstRefreshLoadsTheLibrary() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Automate", in: install)
+        let viewModel = makeViewModel(
+            for: install,
+            defaults: defaults,
+            modsFolderMonitor: SpyModsFolderMonitor()
+        )
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        await viewModel.createModSet(named: "Travelers")
+        let exportable = try XCTUnwrap(viewModel.exportableSelectedModSet())
+        let url = temporaryDirectory.appendingPathComponent("Travelers.seedboxset")
+        try exportable.data.write(to: url)
+        await viewModel.selectModSet(id: ModSetStore.noneSetID)
+        try makeInstalledMod(name: "New Mod", in: install)
+
+        let relaunchedViewModel = makeViewModel(
+            for: install,
+            defaults: defaults,
+            selectedModSetID: ModSetStore.noneSetID,
+            modsFolderMonitor: SpyModsFolderMonitor()
+        )
+        await relaunchedViewModel.importModSet(fromFileAt: url)
+
+        XCTAssertEqual(relaunchedViewModel.state.modSetSelection.selectedSet?.name, "Travelers 2")
+        // The None set was applied, so the new mod is off as well.
+        XCTAssertEqual(relaunchedViewModel.state.mods.map(\.isEnabled), [false, false])
+    }
+
     @MainActor
     func testViewModelCreatesExportableSelectedModSet() async throws {
         let install = try makeInstall()
