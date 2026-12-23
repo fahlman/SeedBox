@@ -8,7 +8,7 @@ final class ExportableModSetTests: SeedBoxTestCase {
         let mods = try ModLibrary.scan(install: install)
         let set = ModSet(id: "favorites", name: "Favorites", disabledFolderNames: ["ContentPatcher"])
 
-        let exportable = try XCTUnwrap(ExportableModSet.make(for: set, mods: mods, in: [set]))
+        let exportable = try ExportableModSet.make(for: set, mods: mods, in: [set])
 
         XCTAssertEqual(exportable.name, "Favorites")
         XCTAssertEqual(exportable.suggestedFileName, "Favorites.seedboxset")
@@ -17,6 +17,14 @@ final class ExportableModSetTests: SeedBoxTestCase {
         let decoded = try SeedBoxSetCodec.decode(exportable.data)
         XCTAssertEqual(decoded.modSet.name, "Favorites")
         XCTAssertEqual(decoded.modSet.disabledMods.map(\.folderName), ["ContentPatcher"])
+    }
+
+    func testASetThatCannotBeExportedSaysWhy() {
+        let set = ModSet(id: "broken", name: "Broken\u{7}", disabledFolderNames: [])
+
+        XCTAssertThrowsError(try ExportableModSet.make(for: set, mods: [], in: [set])) { error in
+            XCTAssertEqual(error as? SeedBoxSetError, .invalidContents)
+        }
     }
 
     func testSuggestedFileNameSanitizesIllegalCharacters() throws {
