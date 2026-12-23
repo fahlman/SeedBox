@@ -1428,6 +1428,21 @@ final class ModLibraryTests: SeedBoxTestCase {
         }
     }
 
+    func testRestoringTwoModsWithTheSameFolderNameTogetherMovesNeither() throws {
+        let install = try makeInstall()
+        for (name, isEnabled) in [("Apples", true), ("Pears", false)] {
+            try makeInstalledMod(name: name, in: install, folderName: "Fruit", enabled: isEnabled)
+            _ = try ModLibrary.archive(ModLibrary.scan(install: install), into: install)
+        }
+        let archivedMods = try ModArchive.archivedMods(in: install.archivedModsDirectoryURL)
+        XCTAssertEqual(Set(archivedMods.map(\.displayName)), ["Apples", "Pears"])
+
+        XCTAssertThrowsError(try ModLibrary.restoreArchivedMods(archivedMods, into: install))
+
+        XCTAssertTrue(try ModLibrary.scan(install: install).isEmpty)
+        XCTAssertEqual(try ModArchive.archivedMods(in: install.archivedModsDirectoryURL).count, 2)
+    }
+
     func testPreviousVersionMatchesSelectedModByUniqueID() throws {
         let install = try makeInstall()
         let currentURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")

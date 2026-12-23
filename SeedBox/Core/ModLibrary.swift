@@ -327,6 +327,7 @@ enum ModLibrary {
         )
         let topFolderURLsByToken = ModInstalledCatalog.topFolderURLsByToken(for: currentLocations)
         var claimedCurrentPaths: Set<String> = []
+        var claimedFolderTokens: Set<String> = []
         var restorePlans: [(
             archivedMod: ArchivedModInfo,
             destinationURL: URL,
@@ -374,6 +375,10 @@ enum ModLibrary {
             if currentURL == nil {
                 if let otherFolderURL = topFolderURLsByToken[folderToken] {
                     throw ModLibraryError.destinationExists(otherFolderURL)
+                }
+                // Two of these can share a name too, with one on and one off.
+                guard claimedFolderTokens.insert(folderToken).inserted else {
+                    throw ModLibraryError.destinationExists(destinationURL)
                 }
                 if fileManager.fileExists(atPath: destinationURL.path) {
                     throw ModLibraryError.destinationExists(destinationURL)
