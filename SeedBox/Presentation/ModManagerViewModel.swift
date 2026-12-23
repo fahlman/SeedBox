@@ -251,26 +251,22 @@ final class ModManagerViewModel {
     }
 
     @discardableResult
-    func restoreArchivedMods(_ archivedMods: [ArchivedModInfo]) async -> [String] {
+    func restoreArchivedMods(_ archivedMods: [ArchivedModInfo]) async -> [ModUndoTarget] {
         let result = await service.restoreArchivedModsResult(ids: archivedMods.map(\.id))
         commit(result.state)
         return result.value
     }
 
     @discardableResult
-    func restoreMostRecentDeletedMod(folderName: String) async -> Bool {
-        let result = await service.restoreMostRecentDeletedModResult(
-            folderName: folderName
-        )
+    func restoreDeletedMod(_ copy: ModUndoTarget) async -> Bool {
+        let result = await service.restoreDeletedModResult(copy)
         commit(result.state)
         return result.value
     }
 
     @discardableResult
-    func deleteInstalledMod(folderName: String) async -> Bool {
-        let result = await service.deleteInstalledModResult(
-            folderName: folderName
-        )
+    func deleteInstalledMod(_ copy: ModUndoTarget) async -> Bool {
+        let result = await service.deleteInstalledModResult(copy)
         commit(result.state)
         return result.value
     }

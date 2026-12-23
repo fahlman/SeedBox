@@ -163,11 +163,13 @@ extension ModManagerView {
                     if didDelete {
                         removeSelectedModID(mod.id)
                     }
-                    if didDelete, let undoManager {
+                    // Undo can't bring a mod back while another copy of it is installed.
+                    let copy = ModUndoTarget(mod)
+                    if didDelete, viewModel.state.deletedMod(copy) != nil, let undoManager {
                         ModUndoRegistrar.registerModDeletion(
                             in: undoManager,
                             viewModel: viewModel,
-                            folderName: mod.enabledFolderName
+                            copy: copy
                         )
                     }
                     presentation.dismissAlert()
