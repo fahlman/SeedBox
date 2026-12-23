@@ -38,6 +38,9 @@ enum ModVersionComparator {
 
 /// A SMAPI-style semantic version: numeric release components, an optional
 /// prerelease tag after `-`, and ignored build metadata after `+`.
+///
+/// SMAPI splits the tag at hyphens as well as dots, so the update number in
+/// `1.2.3-unofficial.10-author` compares as a number.
 private struct SemanticModVersion {
     var releaseComponents: [Int]
     var prereleaseIdentifiers: [String]
@@ -67,8 +70,11 @@ private struct SemanticModVersion {
         }
 
         self.releaseComponents = releaseComponents.compactMap { $0 }
-        prereleaseIdentifiers = prerelease?.split(separator: ".", omittingEmptySubsequences: false)
-            .map(String.init) ?? []
+        prereleaseIdentifiers = prerelease?.split(
+            omittingEmptySubsequences: false,
+            whereSeparator: { $0 == "." || $0 == "-" }
+        )
+        .map(String.init) ?? []
     }
 
     func compare(to other: SemanticModVersion) -> ComparisonResult {
@@ -111,6 +117,18 @@ private struct SemanticModVersion {
     }
 
     private static func compareIdentifier(_ identifier: String, to otherIdentifier: String) -> ComparisonResult {
+        // SMAPI ranks a community fix below any prerelease by the mod's author.
+        switch (isUnofficial(identifier), isUnofficial(otherIdentifier)) {
+        case (true, true):
+            return .orderedSame
+        case (true, false):
+            return .orderedAscending
+        case (false, true):
+            return .orderedDescending
+        case (false, false):
+            break
+        }
+
         switch (Int(identifier), Int(otherIdentifier)) {
         case (.some(let number), .some(let otherNumber)):
             guard number != otherNumber else {
@@ -129,5 +147,9 @@ private struct SemanticModVersion {
                 locale: Locale(identifier: "en_US_POSIX")
             )
         }
+    }
+
+    private static func isUnofficial(_ identifier: String) -> Bool {
+        identifier.lowercased() == "unofficial"
     }
 }
