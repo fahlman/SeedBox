@@ -86,11 +86,10 @@ final class CrashDiagnosticsCollector: NSObject, MXMetricManagerSubscriber, @unc
     }
 
     func deleteAllStoredPayloads(fileManager: FileManager = .default) throws {
-        guard fileManager.directoryExists(at: diagnosticsDirectory) else {
-            return
-        }
-
-        for url in try payloadFileURLs(fileManager: fileManager) {
+        for url in try CrashDiagnosticsExporter.diagnosticPayloadURLs(
+            in: diagnosticsDirectory,
+            fileManager: fileManager
+        ) {
             try fileManager.removeItem(at: url)
         }
         NotificationCenter.default.post(name: Self.didDeletePayloadsNotification, object: self)
@@ -100,14 +99,13 @@ final class CrashDiagnosticsCollector: NSObject, MXMetricManagerSubscriber, @unc
         referenceDate: Date = Date(),
         fileManager: FileManager = .default
     ) throws {
-        guard fileManager.directoryExists(at: diagnosticsDirectory) else {
-            return
-        }
-
         let cutoffDate = referenceDate.addingTimeInterval(-retentionInterval)
         var retainedPayloads: [(url: URL, date: Date, byteCount: Int)] = []
 
-        for url in try payloadFileURLs(fileManager: fileManager) {
+        for url in try CrashDiagnosticsExporter.diagnosticPayloadURLs(
+            in: diagnosticsDirectory,
+            fileManager: fileManager
+        ) {
             let values = try url.resourceValues(
                 forKeys: [.contentModificationDateKey, .creationDateKey, .fileSizeKey]
             )
@@ -137,20 +135,6 @@ final class CrashDiagnosticsCollector: NSObject, MXMetricManagerSubscriber, @unc
             } else {
                 try fileManager.removeItem(at: payload.url)
             }
-        }
-    }
-
-    private func payloadFileURLs(fileManager: FileManager) throws -> [URL] {
-        try fileManager.contentsOfDirectory(
-            at: diagnosticsDirectory,
-            includingPropertiesForKeys: [.isRegularFileKey],
-            options: [.skipsHiddenFiles]
-        )
-        .filter { url in
-            guard url.pathExtension.lowercased() == "json" else {
-                return false
-            }
-            return (try? url.resourceValues(forKeys: [.isRegularFileKey]).isRegularFile) == true
         }
     }
 }

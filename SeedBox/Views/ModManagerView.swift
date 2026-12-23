@@ -49,18 +49,8 @@ struct ModManagerView: View {
                 placement: .toolbar,
                 prompt: AppStrings.Search.prompt
             )
-            .fileImporter(
-                isPresented: $presentation.isAddingMods,
-                allowedContentTypes: Self.addableModContentTypes,
-                allowsMultipleSelection: true
-            ) { result in
-                switch result {
-                case .success(let urls):
-                    previewMods(from: urls)
-                case .failure(let error):
-                    viewModel.recordAddModsSelectionError(error)
-                }
-            }
+            // The starting folder reaches every dialog attached before it, so
+            // this one comes first and macOS chooses where the others open.
             .fileImporter(
                 isPresented: $presentation.isChoosingModsFolder,
                 allowedContentTypes: [.folder]
@@ -72,6 +62,19 @@ struct ModManagerView: View {
                     }
                 case .failure(let error):
                     viewModel.recordModsFolderSelectionError(error)
+                }
+            }
+            .fileDialogDefaultDirectory(viewModel.install.modDirectoryURL)
+            .fileImporter(
+                isPresented: $presentation.isAddingMods,
+                allowedContentTypes: Self.addableModContentTypes,
+                allowsMultipleSelection: true
+            ) { result in
+                switch result {
+                case .success(let urls):
+                    previewMods(from: urls)
+                case .failure(let error):
+                    viewModel.recordAddModsSelectionError(error)
                 }
             }
             .fileImporter(
@@ -127,6 +130,9 @@ struct ModManagerView: View {
                 syncSourceCleanupOffer()
             }
             .onChange(of: presentationState.state.bisectionSession) {
+                syncBisectionSheet()
+            }
+            .onChange(of: presentationState.canManageMods) {
                 syncBisectionSheet()
             }
             .onChange(of: presentationState.state.pendingLastSessionNotice?.id) {

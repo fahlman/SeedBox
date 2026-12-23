@@ -171,9 +171,7 @@ final class ModManagerStateStore: @unchecked Sendable {
             return (smartModSets, nil)
         } catch {
             do {
-                let recoveryURL = try UserSmartModSetStore.preserveUnreadableStore(
-                    at: smartModSetStoreURL
-                )
+                let recoveryURL = try RecoveredData.preserve(smartModSetStoreURL)
                 canSaveUserSmartModSets.withLock { $0 = true }
                 let detail = AppStrings.Status.savedSearchesPreserved(
                     recoveryURL.lastPathComponent
