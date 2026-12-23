@@ -12,7 +12,7 @@ final class ModImportPreviewCoordinator {
 
     init(folderAccess: SecurityScopedFolderAccess) {
         self.folderAccess = folderAccess
-        failureReporter = FolderAccessFailureReporter(folderAccess: folderAccess)
+        failureReporter = FolderAccessFailureReporter()
     }
 
     func prepareImportPreview(

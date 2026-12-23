@@ -1036,6 +1036,24 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         XCTAssertNil(restoredViewModel.state.auditTrail.lastErrorMessage)
     }
 
+    func testFolderThatCannotBeOpenedKeepsItsSavedPermission() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        let bookmarkKey = "stardewFolderBookmarkData"
+        let savedPermission = Data("can't be resolved".utf8)
+        defaults.set(savedPermission, forKey: bookmarkKey)
+
+        let viewModel = makeViewModel(for: install, defaults: defaults)
+        await viewModel.refresh()
+
+        XCTAssertEqual(viewModel.state.readiness, .needsFolderAccess)
+        XCTAssertEqual(defaults.data(forKey: bookmarkKey), savedPermission)
+
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        XCTAssertEqual(viewModel.state.readiness, .ready)
+        XCTAssertNotEqual(defaults.data(forKey: bookmarkKey), savedPermission)
+    }
+
     func testNewAndRestoredViewModelsUseOnlyTheirOwnFolders() async throws {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()

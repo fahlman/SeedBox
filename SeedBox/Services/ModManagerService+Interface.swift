@@ -527,7 +527,7 @@ extension ModManagerService {
     }
 
     /// Called when a main-actor collaborator (Finder reveal, import preview)
-    /// hit a folder-access failure and already cleared the bookmark.
+    /// hit a folder-access failure.
     func noteFolderAccessLost(message: String?) -> ModManagerState {
         var nextState = state
         nextState.hasSavedFolderAccess = false

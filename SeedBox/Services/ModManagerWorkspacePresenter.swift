@@ -6,9 +6,9 @@ import Foundation
 enum WorkspaceActionOutcome {
     case completed
     case recorded(StatusEvent)
-    /// The saved bookmark stopped working and was cleared; the state's
-    /// folder-access flag must drop. The message is nil when the same failure
-    /// was already reported.
+    /// The saved bookmark isn't working right now, so the state's folder-access
+    /// flag must drop. The message is nil when the same failure was already
+    /// reported.
     case folderAccessLost(String?)
 
     static func info(_ message: String) -> Self {
@@ -27,7 +27,7 @@ final class ModManagerWorkspacePresenter {
 
     init(folderAccess: SecurityScopedFolderAccess) {
         self.folderAccess = folderAccess
-        failureReporter = FolderAccessFailureReporter(folderAccess: folderAccess)
+        failureReporter = FolderAccessFailureReporter()
     }
 
     func revealModsFolder(readiness: ModManagerReadiness, install: StardewInstall) -> WorkspaceActionOutcome {
