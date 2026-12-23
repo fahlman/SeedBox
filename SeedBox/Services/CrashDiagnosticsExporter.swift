@@ -402,35 +402,21 @@ enum CrashDiagnosticsExporter {
             .sorted { $0.count > $1.count }
     }
 
+    /// Matches where a path starts: a line that begins with a slash, or one of
+    /// the places a private path begins.
+    private static let pathStartPattern = #"(?m)^\s*/|file:/|~/|/(?:Users|Volumes|private|var|tmp)/"#
+
+    /// Removes everything from the first path on. Folder names can contain
+    /// spaces, punctuation and line breaks, so nothing marks where a path ends,
+    /// and a longer name can begin with a known path.
     fileprivate static func redacted(_ text: String, knownPrivatePaths: [String]) -> String {
-        var redactedText = text
-        for path in knownPrivatePaths {
-            redactedText = redactedText.replacingOccurrences(of: path, with: "[redacted path]")
+        let pathStarts = [text.range(of: pathStartPattern, options: .regularExpression)?.lowerBound]
+            + knownPrivatePaths.map { text.range(of: $0)?.lowerBound }
+        guard let pathStart = pathStarts.compactMap(\.self).min() else {
+            return text
         }
 
-        let patterns = [
-            #"file:/+(?:Users|Volumes|private|var|tmp)/[^\s"',;)]+"#,
-            #"/(?:Users|Volumes|private|var|tmp)/[^\s"',;)]+"#,
-            #"~(?:/[^\s"',;)]+)+"#
-        ]
-        for pattern in patterns {
-            guard let expression = try? NSRegularExpression(pattern: pattern) else {
-                continue
-            }
-            let range = NSRange(redactedText.startIndex..., in: redactedText)
-            redactedText = expression.stringByReplacingMatches(
-                in: redactedText,
-                range: range,
-                withTemplate: "[redacted path]"
-            )
-        }
-
-        let trimmedText = redactedText.trimmingCharacters(in: .whitespacesAndNewlines)
-        if trimmedText.hasPrefix("/") || trimmedText.hasPrefix("file:/") {
-            return "[redacted path]"
-        }
-
-        return redactedText
+        return "\(text[..<pathStart])[redacted path]"
     }
 
     private static func copyArchiveAtomically(
