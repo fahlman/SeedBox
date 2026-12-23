@@ -144,14 +144,14 @@ PR which run covers the change. Record any changed path that no run has reached
 as pending until an authorized run reaches it.
 
 **When builds and tests run.** Builds, tests and release-script runs use the
-Mac, so they wait for a scheduled time and never disturb an ACTIVE booking on
-fahlman/AgentGuidelines#22. Checks that launch the app need more. The tests run
-inside a build of Seed Box (`TEST_HOST`), so `xcodebuild test` opens an app. So
-does running a scheme in Xcode or opening a built app. Run these only in a slot
-assigned to that check and booked ACTIVE for it on #22, with no other ACTIVE
-booking it would disturb. The Mac must be unlocked, it must not be overnight,
-and no pause may apply to the work. An empty booking list doesn't grant a slot
-by itself.
+Mac, so they wait for a scheduled time and never disturb an ACTIVE booking on the
+shared-Mac reservation list, which the installed measurements guide names. Checks
+that launch the app need more. The tests run inside a build of Seed Box
+(`TEST_HOST`), so `xcodebuild test` opens an app. So does running a scheme in
+Xcode or opening a built app. Run these only in a slot assigned to that check and
+booked ACTIVE for it on that list, with no other ACTIVE booking it would disturb.
+The Mac must be unlocked, it must not be overnight, and no pause may apply to the
+work. An empty list doesn't grant a slot by itself.
 
 **Screen checks.** Seed Box has no UI tests. When a change alters what users see
 or do, someone tries it in the running app, which launches it (see above). The
