@@ -102,8 +102,8 @@ final class ModManagerViewModel {
     }
 
     /// The Mod Sets, even before the window has loaded the library.
-    func currentModSets() async -> [ModSet] {
-        await service.currentModSets()
+    func modSetSummaries() async -> [ModSetSummary] {
+        await service.modSetSummaries()
     }
 
     func refreshAfterActivation() async {

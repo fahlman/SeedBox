@@ -22,7 +22,8 @@ final class SeedBoxShortcutsTests: SeedBoxTestCase {
     }
 
     func testModSetEntityMapsFromModSet() {
-        let entity = ModSetEntity(modSet: ModSet(id: "favorites", name: "Favorites", disabledFolderNames: []))
+        let modSet = ModSet(id: "favorites", name: "Favorites", disabledFolderNames: [])
+        let entity = ModSetEntity(summary: ModSetSummary(modSet: modSet))
 
         XCTAssertEqual(entity.id, "favorites")
         XCTAssertEqual(entity.name, "Favorites")
@@ -65,7 +66,7 @@ final class SeedBoxShortcutsTests: SeedBoxTestCase {
         await viewModel.chooseModsFolder(install.modDirectoryURL)
         await viewModel.createModSet(named: "Winter")
         await viewModel.selectModSet(id: ModSetStore.noneSetID)
-        let savedSetIDs = viewModel.state.modSets.map(\.id)
+        let savedSets = viewModel.state.modSets.map(ModSetSummary.init(modSet:))
 
         let addedModURL = try makeInstalledMod(name: "Bravo", in: install)
         let askedByShortcuts = makeViewModel(
@@ -73,8 +74,8 @@ final class SeedBoxShortcutsTests: SeedBoxTestCase {
             defaults: defaults,
             modsFolderMonitor: SpyModsFolderMonitor()
         )
-        let listedSets = await askedByShortcuts.currentModSets()
-        XCTAssertEqual(listedSets.map(\.id), savedSetIDs)
+        let listedSets = await askedByShortcuts.modSetSummaries()
+        XCTAssertEqual(listedSets, savedSets)
         XCTAssertFalse(askedByShortcuts.state.hasLoadedMods)
         XCTAssertTrue(FileManager.default.fileExists(atPath: addedModURL.path))
         XCTAssertEqual(

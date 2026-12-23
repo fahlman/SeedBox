@@ -62,6 +62,35 @@ final class ModSetStoreTests: SeedBoxTestCase {
         }
     }
 
+    func testListingSavedSetsWritesNothing() throws {
+        let install = try makeInstall()
+        XCTAssertEqual(
+            Set(ModSetStore.savedSetSummaries(install: install).map(\.id)),
+            [ModSetStore.allSetID, ModSetStore.defaultSetID, ModSetStore.noneSetID]
+        )
+        XCTAssertFalse(FileManager.default.fileExists(atPath: install.modSetDirectoryURL.path))
+
+        try makeInstalledMod(name: "Automate", in: install)
+        let mods = try ModLibrary.scan(install: install)
+        _ = try ModSetStore.loadSets(install: install, currentMods: mods)
+        try ModSetStore.saveSet(
+            ModSet(id: "winter", name: "Winter", disabledFolderNames: ["Automate"]),
+            install: install
+        )
+        let unreadableURL = install.modSetDirectoryURL.appendingPathComponent("damaged.plist")
+        try Data("not a property list".utf8).write(to: unreadableURL)
+        let filesBefore = try setFileContents(in: install)
+
+        // The mods folder can be missing, as on a drive that isn't connected.
+        try FileManager.default.removeItem(at: install.modDirectoryURL)
+        let listedSets = ModSetStore.savedSetSummaries(install: install)
+        XCTAssertEqual(try setFileContents(in: install), filesBefore)
+
+        let loadedSets = try ModSetStore.loadSetsWithIssues(install: install, currentMods: mods).sets
+        XCTAssertEqual(loadedSets.count, 4)
+        XCTAssertEqual(listedSets, loadedSets.map(ModSetSummary.init(modSet:)))
+    }
+
     func testDefaultStarterSetUsesSMAPIBundledModsOnly() throws {
         let install = try makeInstall()
         try makeInstalledMod(
@@ -439,6 +468,16 @@ final class ModSetStoreTests: SeedBoxTestCase {
         try data.write(
             to: install.modSetDirectoryURL.appendingPathComponent("\(id).plist"),
             options: .atomic
+        )
+    }
+
+    private func setFileContents(in install: StardewInstall) throws -> [String: Data] {
+        let urls = try FileManager.default.contentsOfDirectory(
+            at: install.modSetDirectoryURL,
+            includingPropertiesForKeys: nil
+        )
+        return try Dictionary(
+            uniqueKeysWithValues: urls.map { ($0.lastPathComponent, try Data(contentsOf: $0)) }
         )
     }
 

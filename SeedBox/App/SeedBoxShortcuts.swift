@@ -121,8 +121,8 @@ struct ModSetEntity: AppEntity {
         self.name = name
     }
 
-    init(modSet: ModSet) {
-        self.init(id: modSet.id, name: modSet.name)
+    init(summary: ModSetSummary) {
+        self.init(id: summary.id, name: summary.name)
     }
 }
 
@@ -134,7 +134,7 @@ struct ModSetEntityQuery: EntityQuery {
 
     @MainActor
     func suggestedEntities() async throws -> [ModSetEntity] {
-        await ModManagerViewModel.shared.currentModSets().map(ModSetEntity.init(modSet:))
+        await ModManagerViewModel.shared.modSetSummaries().map(ModSetEntity.init(summary:))
     }
 }
 
