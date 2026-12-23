@@ -5,7 +5,7 @@ struct ModManifest: Codable, Equatable, Sendable {
         var uniqueID: String?
         var minimumVersion: String?
 
-        private enum CodingKeys: String, CodingKey {
+        fileprivate enum CodingKeys: String, CodingKey, CaseIterable {
             case uniqueID = "UniqueID"
             case minimumVersion = "MinimumVersion"
         }
@@ -16,7 +16,7 @@ struct ModManifest: Codable, Equatable, Sendable {
         var isRequired: Bool?
         var minimumVersion: String?
 
-        private enum CodingKeys: String, CodingKey {
+        fileprivate enum CodingKeys: String, CodingKey, CaseIterable {
             case uniqueID = "UniqueID"
             case isRequired = "IsRequired"
             case minimumVersion = "MinimumVersion"
@@ -34,7 +34,7 @@ struct ModManifest: Codable, Equatable, Sendable {
     var contentPackFor: ContentPackFor?
     var dependencies: [Dependency]?
 
-    private enum CodingKeys: String, CodingKey {
+    private enum CodingKeys: String, CodingKey, CaseIterable {
         case name = "Name"
         case author = "Author"
         case version = "Version"
@@ -46,4 +46,25 @@ struct ModManifest: Codable, Equatable, Sendable {
         case contentPackFor = "ContentPackFor"
         case dependencies = "Dependencies"
     }
+
+    /// Decodes a manifest whatever the letter case of its field names. SMAPI
+    /// ignores the case too, so a mod with "UniqueId" works in the game.
+    static func decode(from data: Data) throws -> ModManifest {
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .custom { path in
+            let key = path[path.count - 1]
+            return fieldKeys[key.stringValue.lowercased()] ?? key
+        }
+        return try decoder.decode(ModManifest.self, from: data)
+    }
+
+    private static let fieldKeys: [String: any CodingKey] = {
+        var keys: [any CodingKey] = CodingKeys.allCases
+        keys += ContentPackFor.CodingKeys.allCases as [any CodingKey]
+        keys += Dependency.CodingKeys.allCases as [any CodingKey]
+        return Dictionary(
+            keys.map { ($0.stringValue.lowercased(), $0) },
+            uniquingKeysWith: { first, _ in first }
+        )
+    }()
 }
