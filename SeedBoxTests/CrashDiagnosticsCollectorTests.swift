@@ -364,7 +364,7 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
         let appSummary = try String(contentsOf: bundleDirectory.appendingPathComponent("App Summary.json"), encoding: .utf8)
         XCTAssertTrue(appSummary.contains(#""appVersion" : "1.2.3""#))
 
-        let inventorySummary = try String(contentsOf: bundleDirectory.appendingPathComponent("Mod Inventory Summary.json"), encoding: .utf8)
+        let inventorySummary = try exportedText(in: bundleDirectory.appendingPathComponent("Mod Inventory Summary.json"))
         XCTAssertTrue(inventorySummary.contains("Sample Mod"))
         XCTAssertFalse(inventorySummary.contains(temporaryDirectory.path))
     }
@@ -470,10 +470,100 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
             fileManager: .default
         )
 
-        let auditSummary = try String(contentsOf: bundleDirectory.appendingPathComponent("Audit Summary.json"), encoding: .utf8)
+        let auditSummary = try exportedText(in: bundleDirectory.appendingPathComponent("Audit Summary.json"))
         XCTAssertTrue(auditSummary.contains("[redacted path]"))
         XCTAssertTrue(auditSummary.contains("safe detail"))
         XCTAssertFalse(auditSummary.contains(temporaryDirectory.path))
+    }
+
+    func testSupportBundleRemovesEverythingFromAPathOn() throws {
+        let install = try makeInstall()
+        let sourcePath = "/Users/sam/Example\nFamily (old), Mods/First Mod.zip"
+        let subject = AuditLogSubject(kind: .mod, id: nil, name: "Example Mod", path: sourcePath)
+
+        for subjects in [[], [subject]] {
+            let entry = AuditLogEntry(
+                timestamp: Date(timeIntervalSince1970: 1_750_000_000),
+                action: .modsAdded,
+                summary: "Added mods from \(sourcePath)",
+                modsDirectoryPath: install.modDirectoryURL.path,
+                selectedModSetID: ModSetStore.defaultSetID,
+                selectedModSetName: ModSetStore.defaultSetName,
+                appliedModSetID: ModSetStore.defaultSetID,
+                subjects: subjects,
+                details: [
+                    "source_paths": "\(sourcePath)\n/Users/sam/Example Family/Second Mod.zip",
+                    "backup": "Copied to \(install.modDirectoryURL.path) Second\nCopy",
+                    "report": "Not added:\r\n/opt/Example\r\nFamily/First Mod.zip",
+                    "note": "First line\nLast line"
+                ]
+            )
+            let bundleDirectory = temporaryDirectory
+                .appendingPathComponent("Bundle \(subjects.count)", isDirectory: true)
+
+            try CrashDiagnosticsExporter.writeSupportBundle(
+                to: bundleDirectory,
+                payloadURLs: [],
+                context: CrashDiagnosticsExportContext(
+                    appVersion: "1.2.3",
+                    buildVersion: "4",
+                    state: makeDiagnosticsState(install: install, auditEntries: [entry])
+                ),
+                generatedAt: Date(timeIntervalSince1970: 1_750_000_000),
+                fileManager: .default
+            )
+
+            let audit = try XCTUnwrap(
+                JSONSerialization.jsonObject(
+                    with: Data(contentsOf: bundleDirectory.appendingPathComponent("Audit Summary.json"))
+                ) as? [String: Any]
+            )
+            let exportedEntry = try XCTUnwrap((audit["recentEntries"] as? [[String: Any]])?.first)
+            XCTAssertEqual(exportedEntry["summary"] as? String, "Added mods from [redacted path]")
+            XCTAssertEqual(
+                exportedEntry["details"] as? [String: String],
+                [
+                    "source_paths": "[redacted path]",
+                    "backup": "Copied to [redacted path]",
+                    "report": "Not added:\r\n[redacted path]",
+                    "note": "First line\nLast line"
+                ]
+            )
+        }
+    }
+
+    /// Nothing about this path marks it as one, so only knowing the Mods folder
+    /// finds it.
+    func testSupportBundleRemovesTheModsFolderInTheMiddleOfASentence() throws {
+        let modsPath = "/Games/Stardew Valley/Mods"
+        let entry = AuditLogEntry(
+            action: .modsAdded,
+            summary: "Added mods to \(modsPath)",
+            modsDirectoryPath: modsPath,
+            selectedModSetID: ModSetStore.defaultSetID,
+            selectedModSetName: ModSetStore.defaultSetName,
+            appliedModSetID: ModSetStore.defaultSetID
+        )
+        let bundleDirectory = temporaryDirectory.appendingPathComponent("Bundle", isDirectory: true)
+
+        try CrashDiagnosticsExporter.writeSupportBundle(
+            to: bundleDirectory,
+            payloadURLs: [],
+            context: CrashDiagnosticsExportContext(
+                appVersion: "1.2.3",
+                buildVersion: "4",
+                state: makeDiagnosticsState(
+                    install: makeInstall(modsDirectory: URL(fileURLWithPath: modsPath, isDirectory: true)),
+                    auditEntries: [entry]
+                )
+            ),
+            generatedAt: Date(timeIntervalSince1970: 1_750_000_000),
+            fileManager: .default
+        )
+
+        let auditSummary = try exportedText(in: bundleDirectory.appendingPathComponent("Audit Summary.json"))
+        XCTAssertTrue(auditSummary.contains("Added mods to [redacted path]"), auditSummary)
+        XCTAssertFalse(auditSummary.contains("Stardew Valley/Mods"), auditSummary)
     }
 
     func testSupportBundleRedactsEveryStringInMetricKitPayloads() throws {
@@ -501,17 +591,22 @@ final class CrashDiagnosticsCollectorTests: SeedBoxTestCase {
             fileManager: .default
         )
 
-        let sanitizedPayload = try String(
-            contentsOf: bundleDirectory
+        let sanitizedPayload = try exportedText(
+            in: bundleDirectory
                 .appendingPathComponent("MetricKit Payloads", isDirectory: true)
-                .appendingPathComponent("Payload.json"),
-            encoding: .utf8
+                .appendingPathComponent("Payload.json")
         )
         XCTAssertTrue(sanitizedPayload.contains("[redacted path]"))
         XCTAssertTrue(sanitizedPayload.contains("safe value"))
         XCTAssertTrue(sanitizedPayload.contains("key value"))
         XCTAssertFalse(sanitizedPayload.contains("/Users/ryan"))
         XCTAssertFalse(sanitizedPayload.contains("/private/var/tmp"))
+    }
+
+    /// JSON writes each "/" as "\/", which would hide a path from a search.
+    private func exportedText(in url: URL) throws -> String {
+        try String(contentsOf: url, encoding: .utf8)
+            .replacingOccurrences(of: #"\/"#, with: "/")
     }
 
     private func makeDiagnosticsState(

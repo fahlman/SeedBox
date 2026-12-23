@@ -474,10 +474,20 @@ actor ModManagerService {
         do {
             let currentInstall = install(for: nextState)
             let archivedURLs = try performWithFolderAccess(state: &nextState) {
-                try ModLibrary.archive(
+                let archivedURLs = try ModLibrary.archive(
                     modsToArchive,
                     into: currentInstall
                 )
+                // The newest copy can be the one that is off. If another copy
+                // was on, the mod was in use, so it stays on.
+                if modsToArchive.contains(where: \.isEnabled) {
+                    _ = try ModLibrary.setEnabled(
+                        keptMod,
+                        enabled: true,
+                        install: currentInstall
+                    )
+                }
+                return archivedURLs
             }
             let changeMessage = AppStrings.Status.keptAndArchivedDuplicates(
                 keptName: keptMod.displayName,

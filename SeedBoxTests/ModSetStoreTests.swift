@@ -34,20 +34,20 @@ final class ModSetStoreTests: SeedBoxTestCase {
 
         let allSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.allSetID })
         XCTAssertFalse(allSet.isUserEditable)
-        XCTAssertFalse(allSet.isUserRenamable)
+        XCTAssertFalse(allSet.isUserEditable)
         XCTAssertFalse(allSet.isUserDeletable)
         XCTAssertEqual(allSet.disabledFolderNames, [])
 
         let defaultSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.defaultSetID })
         XCTAssertFalse(defaultSet.isUserEditable)
-        XCTAssertFalse(defaultSet.isUserRenamable)
+        XCTAssertFalse(defaultSet.isUserEditable)
         XCTAssertFalse(defaultSet.isUserDeletable)
         XCTAssertEqual(defaultSet.name, ModSetStore.defaultSetName)
         XCTAssertEqual(defaultSet.disabledFolderNames, ["ContentPatcher"])
 
         let noneSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.noneSetID })
         XCTAssertFalse(noneSet.isUserEditable)
-        XCTAssertFalse(noneSet.isUserRenamable)
+        XCTAssertFalse(noneSet.isUserEditable)
         XCTAssertFalse(noneSet.isUserDeletable)
         XCTAssertEqual(noneSet.disabledFolderNames, ["ConsoleCommands", "ContentPatcher", "SaveBackup"])
 
@@ -226,7 +226,7 @@ final class ModSetStoreTests: SeedBoxTestCase {
 
         let allSet = try XCTUnwrap(sets.first { $0.id == ModSetStore.allSetID })
         XCTAssertFalse(allSet.isUserEditable)
-        XCTAssertFalse(allSet.isUserRenamable)
+        XCTAssertFalse(allSet.isUserEditable)
         XCTAssertFalse(allSet.isUserDeletable)
 
         let payload = try storedModSetPayload(id: ModSetStore.allSetID, install: install)

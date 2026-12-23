@@ -130,6 +130,12 @@ struct ModManagerState: Equatable, Sendable {
         )
     }
 
+    /// Whether a set is both the one being edited and the one applied to the
+    /// Mods folder, so choosing it again would change nothing.
+    func isUsingModSet(id: String) -> Bool {
+        selectedModSetID == id && appliedModSetID == id
+    }
+
     /// String-level access to the current status event, kept for the many
     /// call sites that only deal in messages. Setting a message produces an
     /// info-severity event; clearing it removes the event.
@@ -154,6 +160,21 @@ struct ModManagerState: Equatable, Sendable {
 
     var statusLineSeverity: StatusEvent.Severity {
         activityStatus?.severity ?? .info
+    }
+
+    func installedMod(_ copy: ModUndoTarget) -> ModInfo? {
+        mods.first { ModUndoTarget($0) == copy }
+    }
+
+    /// The archived mod that undoing the deletion of `copy` brings back. It is nil
+    /// while the mod is installed, because restoring would replace that copy.
+    func deletedMod(_ copy: ModUndoTarget) -> ArchivedModInfo? {
+        guard !mods.contains(where: { ModUndoTarget($0).isSameMod(as: copy) }) else {
+            return nil
+        }
+        return archivedMods
+            .filter { $0.reason == .deleted && ModUndoTarget($0) == copy }
+            .max { ($0.archivedDate ?? .distantPast) < ($1.archivedDate ?? .distantPast) }
     }
 
     var duplicateGroups: [ModDuplicateGroup] {
@@ -243,14 +264,16 @@ struct ModManagerState: Equatable, Sendable {
 
     /// The known update for a mod, if it is still newer than what's installed.
     /// Check results are point-in-time; installing or updating a mod after a
-    /// check makes its entry stale, so freshness is decided here.
+    /// check makes its entry stale, so freshness is decided here. With several
+    /// copies of a mod, only the one in use has an update.
     func availableUpdate(for mod: ModInfo) -> ModAvailableUpdate? {
         guard let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID,
               let update = availableUpdates.first(where: { $0.modID == uniqueID }),
               !ModVersionComparator.version(
                 mod.manifest?.version,
                 satisfiesMinimum: update.latestVersion
-              )
+              ),
+              mods.filter({ $0.manifest?.uniqueID?.normalizedDependencyID == uniqueID }).copyInUse()?.id == mod.id
         else {
             return nil
         }
@@ -388,11 +411,11 @@ struct ModSetSelectionState: Equatable, Sendable {
         selectedSetID == appliedSetID
     }
 
-    var selectedSetCanBeRenamed: Bool {
+    var selectedSetCanBeEdited: Bool {
         guard let selectedSet else {
             return false
         }
-        return selectedSet.isUserRenamable
+        return selectedSet.isUserEditable
     }
 
     var selectedSetCanBeDeleted: Bool {
@@ -402,8 +425,8 @@ struct ModSetSelectionState: Equatable, Sendable {
         return selectedSet.isUserDeletable
     }
 
-    var selectedRenamableSet: ModSet? {
-        guard selectedSetCanBeRenamed else {
+    var selectedEditableSet: ModSet? {
+        guard selectedSetCanBeEdited else {
             return nil
         }
         return selectedSet

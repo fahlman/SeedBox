@@ -56,8 +56,8 @@ enum AppStrings {
         static let createTitle = String(localized: "New Mod Set")
         static let duplicateAction = String(localized: "Duplicate")
         static let duplicateTitle = String(localized: "Duplicate Mod Set")
-        static let renameAction = String(localized: "Rename")
-        static let renameTitle = String(localized: "Rename Mod Set")
+        static let editAction = String(localized: "Save")
+        static let editTitle = String(localized: "Edit Mod Set")
         static let baseSet = String(localized: "Base Set")
         static let noBaseSet = String(localized: "No Base Set")
     }
@@ -105,12 +105,12 @@ enum AppStrings {
         static let duplicateModSet = String(localized: "Duplicate Mod Set")
         static let exportModSet = String(localized: "Export Mod Set...")
         static let importModSet = String(localized: "Import Mod Set...")
+        static let editModSet = String(localized: "Edit Mod Set")
         static let modSetMenu = String(localized: "Mod Set")
         static let modsMenu = String(localized: "Mods")
         static let newModSet = String(localized: "New Mod Set")
         static let pruneExpiredArchives = String(localized: "Prune Expired Archives")
         static let refreshModsFolder = String(localized: "Refresh Mods Folder")
-        static let renameModSet = String(localized: "Rename Mod Set")
         static let restoreHistory = String(localized: "Restore History")
         static let shareModSet = String(localized: "Share Mod Set")
         static let restorePreviousVersion = String(localized: "Restore Previous Version")
@@ -188,6 +188,7 @@ enum AppStrings {
         static let applyModSet = String(localized: "Apply Mod Set")
         static let createModSet = String(localized: "Create Mod Set")
         static let renameModSet = String(localized: "Rename Mod Set")
+        static let editModSet = String(localized: "Edit Mod Set")
         static let deleteModSet = String(localized: "Delete Mod Set")
         static let duplicateModSet = String(localized: "Duplicate Mod Set")
     }
@@ -262,6 +263,8 @@ enum AppStrings {
         static let unresolvedRequiredDependencies = String(localized: "Unresolved Required Dependencies")
         static let applyAnyway = String(localized: "Apply Anyway")
         static let couldNotPreviewModsTitle = String(localized: "Could Not Preview Mods")
+        static let switchModSet = String(localized: "Switch")
+        static let switchModSetMessage = String(localized: "This turns mods on and off to match it.")
         static let allowModUpdateNetworkAccessTitle = String(localized: "Allow Network Update Checks?")
         static let allowModUpdateNetworkAccessMessage = String(localized: "Seed Box can check smapi.io for mod updates. It sends each mod's ID, version, and update keys only when a check runs.")
         static let enableAndCheckNow = String(localized: "Enable and Check Now")
@@ -279,6 +282,10 @@ enum AppStrings {
 
         static func deleteModMessage(_ modName: String, retentionDays: Int) -> String {
             String(localized: "Delete \(modName)? A restorable copy will be archived for \(retentionDays) days.")
+        }
+
+        static func switchModSetTitle(_ setName: String) -> String {
+            String(localized: "Switch to \(setName)?")
         }
 
         static func deleteModSetMessage(_ setName: String) -> String {
@@ -490,10 +497,6 @@ enum AppStrings {
             String(localized: "Could not reconcile installed mods: \(errorDescription)")
         }
 
-        static func couldNotRenameModSet(_ errorDescription: String) -> String {
-            String(localized: "Could not rename mod set: \(errorDescription)")
-        }
-
         static func couldNotRestoreArchivedMods(_ errorDescription: String) -> String {
             String(localized: "Could not restore archived mods: \(errorDescription)")
         }
@@ -684,6 +687,14 @@ enum AppStrings {
 
         static func renamedSet(to setName: String) -> String {
             String(localized: "Renamed set to \(setName).")
+        }
+
+        static func changedBaseSet(of setName: String, to baseSetName: String) -> String {
+            String(localized: "Changed the base set of \(setName) to \(baseSetName).")
+        }
+
+        static func removedBaseSet(from setName: String) -> String {
+            String(localized: "\(setName) no longer has a base set.")
         }
 
         static func restoredArchivedMods(count: Int) -> String {
@@ -1098,6 +1109,7 @@ enum AppStrings {
         static let modMovedToTrash = String(localized: "Mod Moved to Trash")
         static let modRestored = String(localized: "Mod Restored")
         static let modSetApplied = String(localized: "Mod Set Applied")
+        static let modSetBaseChanged = String(localized: "Mod Set Base Changed")
         static let modSetCreated = String(localized: "Mod Set Created")
         static let modSetImported = String(localized: "Mod Set Imported")
         static let modSetDeleted = String(localized: "Mod Set Deleted")
@@ -1122,6 +1134,10 @@ enum AppStrings {
 
         static func duplicateModSetName(_ name: String) -> String {
             String(localized: "A mod set named \(name) already exists.")
+        }
+
+        static func baseSetUnavailable(for setName: String) -> String {
+            String(localized: "The chosen base set is no longer available for \(setName).")
         }
 
         static func modAlreadyExists(at path: String) -> String {

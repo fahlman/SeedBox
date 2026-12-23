@@ -190,6 +190,13 @@ enum ModLibrarySelection: Hashable, Sendable {
         "\(modSetPrefix)\(id)"
     }
 
+    /// What the window shows after it asked for another Mod Set. Nil when the set
+    /// couldn't be applied: the window then stays where it was, because the set it
+    /// shows is the one that later gets every change to a mod.
+    static func itemID(afterSwitchingTo setID: ModSet.ID, in state: ModManagerState) -> String? {
+        state.selectedModSetID == setID ? modSetID(setID) : nil
+    }
+
     static func resolvedID(_ id: String, in state: ModManagerState) -> String {
         let selection = ModLibrarySelection(id: id)
         switch selection {

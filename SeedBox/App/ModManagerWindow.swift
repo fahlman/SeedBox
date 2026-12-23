@@ -9,11 +9,15 @@ struct ModManagerWindow: View {
     @SceneStorage("modManager.searchText") private var searchText = ""
     @State private var selectedModIDs = Set<String>()
     @State private var restoredWindowState = false
+    /// Whether the window has its Mod Set back and has read the library. Until
+    /// then, the set in use can look like one that isn't.
+    @State private var isReadyForRequests = false
 
     var body: some View {
         ModManagerView(
             viewModel: viewModel,
             settingsNavigation: settingsNavigation,
+            isReadyForRequests: isReadyForRequests,
             searchText: $searchText,
             selectedLibraryItemID: $selectedLibraryItemID,
             selectedModIDs: $selectedModIDs
@@ -22,6 +26,7 @@ struct ModManagerWindow: View {
         .task {
             await restoreWindowStateIfNeeded()
             await viewModel.refresh()
+            isReadyForRequests = true
             synchronizeLibrarySelectionWithAvailableItems()
             SeedBoxSpotlightIndexer.reindex(from: viewModel.state)
         }

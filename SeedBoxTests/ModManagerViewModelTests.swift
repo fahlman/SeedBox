@@ -139,7 +139,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         let personalSetID = viewModel.state.selectedModSetID
 
         XCTAssertTrue(viewModel.state.modSetSelection.selectedSetIsApplied)
-        XCTAssertTrue(viewModel.state.modSetSelection.selectedSetCanBeRenamed)
+        XCTAssertTrue(viewModel.state.modSetSelection.selectedSetCanBeEdited)
         XCTAssertTrue(viewModel.state.modSetSelection.selectedSetCanBeDeleted)
         XCTAssertEqual(viewModel.state.modSetSelection.selectedSet?.name, "Personal")
 
@@ -202,7 +202,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         await viewModel.selectModSet(id: ModSetStore.noneSetID)
         XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, ModSetStore.noneSetID)
-        XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeRenamed)
+        XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeEdited)
         XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeDeleted)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Content Patcher": false,
@@ -212,7 +212,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         await viewModel.selectModSet(id: ModSetStore.defaultSetID)
         XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, ModSetStore.defaultSetID)
-        XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeRenamed)
+        XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeEdited)
         XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeDeleted)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Content Patcher": false,
@@ -222,7 +222,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         await viewModel.selectModSet(id: ModSetStore.allSetID)
         XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, ModSetStore.allSetID)
-        XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeRenamed)
+        XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeEdited)
         XCTAssertFalse(viewModel.state.modSetSelection.selectedSetCanBeDeleted)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Content Patcher": true,
@@ -231,7 +231,7 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         ])
     }
 
-    func testAppProvidedModSetsCannotBeRenamedOrDeletedThroughViewModel() async throws {
+    func testAppProvidedModSetsCannotBeEditedOrDeletedThroughViewModel() async throws {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()
 
@@ -246,8 +246,11 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         await viewModel.selectModSet(id: ModSetStore.defaultSetID)
         let defaultSet = try XCTUnwrap(viewModel.state.modSetSelection.selectedSet)
 
-        await viewModel.renameSelectedModSet(to: "Renamed")
-        XCTAssertEqual(viewModel.state.modSetSelection.selectedSet?.name, ModSetStore.defaultSetName)
+        await viewModel.updateModSet(
+            id: defaultSet.id,
+            to: ModSetDetails(name: "Renamed", parentID: ModSetStore.noneSetID)
+        )
+        XCTAssertEqual(viewModel.state.modSetSelection.selectedSet, defaultSet)
 
         await viewModel.deleteModSet(defaultSet)
         XCTAssertTrue(viewModel.state.modSets.contains { $0.id == ModSetStore.defaultSetID })
@@ -435,6 +438,82 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         XCTAssertEqual(trashedURL.lastPathComponent, sourceURL.lastPathComponent)
         assertIsInside(trashedURL, trashDirectory)
         XCTAssertTrue(FileManager.default.fileExists(atPath: trashedURL.path))
+    }
+
+    func testOriginalsOfModsThatWereNotImportedStayInPlace() async throws {
+        let install = try makeInstall()
+        let downloadsURL = try makeDownloadsDirectory()
+        let defaults = try makeIsolatedUserDefaults()
+        let preferences = ModManagerPreferences(defaults: defaults)
+        preferences.moveModFilesToTrashAfterAddingMods = true
+        // The two are copies of one mod, so the second is left out.
+        let sourceURLs = try ["First", "Second"].map { name in
+            try makeModPackage(
+                name: "\(name) Mod",
+                in: downloadsURL.appendingPathComponent(name),
+                uniqueID: "Test.Shared"
+            )
+        }
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+
+        guard case .success(let session) = await viewModel.prepareImportPreview(from: sourceURLs) else {
+            return XCTFail("Expected an import preview.")
+        }
+        await viewModel.addPreviewedMods(session)
+
+        XCTAssertEqual(viewModel.state.mods.map(\.displayName), ["First Mod"])
+        XCTAssertEqual(viewModel.state.pendingSourceCleanupOffer?.sourceURLs, [sourceURLs[0]])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: sourceURLs[0].path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sourceURLs[1].path))
+    }
+
+    func testAFolderStaysInPlaceWhenOneOfItsModsWasNotImported() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        let preferences = ModManagerPreferences(defaults: defaults)
+        preferences.moveModFilesToTrashAfterAddingMods = true
+        let folderURL = try makeDownloadsDirectory().appendingPathComponent("Two Copies")
+        for name in ["First Mod", "Second Mod"] {
+            _ = try makeModPackage(name: name, in: folderURL, uniqueID: "Test.Shared")
+        }
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+
+        await viewModel.addMods(from: [folderURL])
+
+        XCTAssertEqual(viewModel.state.mods.map(\.displayName), ["First Mod"])
+        XCTAssertNil(viewModel.state.pendingSourceCleanupOffer)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folderURL.path))
+    }
+
+    func testAFolderThatHoldsMoreThanModsStaysInPlace() async throws {
+        let install = try makeInstall()
+        let downloadsURL = try makeDownloadsDirectory()
+        let defaults = try makeIsolatedUserDefaults()
+        let preferences = ModManagerPreferences(defaults: defaults)
+        preferences.moveModFilesToTrashAfterAddingMods = true
+        let modsOnlyURL = downloadsURL.appendingPathComponent("Mods Only")
+        _ = try makeModPackage(name: "First Mod", in: modsOnlyURL)
+        _ = try makeModPackage(name: "Second Mod", in: modsOnlyURL.appendingPathComponent("More"))
+        try Data().write(to: modsOnlyURL.appendingPathComponent(".DS_Store"))
+        let mixedURL = downloadsURL.appendingPathComponent("Mixed")
+        _ = try makeModPackage(name: "Third Mod", in: mixedURL)
+        let photoURL = mixedURL.appendingPathComponent("Trip/Photo.jpg")
+        try FileManager.default.createDirectory(
+            at: photoURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data("photo".utf8).write(to: photoURL)
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+
+        await viewModel.addMods(from: [modsOnlyURL, mixedURL])
+
+        XCTAssertEqual(
+            Set(viewModel.state.mods.map(\.displayName)),
+            ["First Mod", "Second Mod", "Third Mod"]
+        )
+        XCTAssertEqual(viewModel.state.pendingSourceCleanupOffer?.sourceURLs, [modsOnlyURL])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: modsOnlyURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: photoURL.path))
     }
 
     func testAddingModToAppliedNoneSetInstallsDisabledAndKeepsNoneApplied() async throws {
@@ -716,6 +795,59 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         XCTAssertEqual(auditEntry.details["kept_version"], "2.0.0")
     }
 
+    func testKeepingTheNewestCopyKeepsTheModOn() async throws {
+        let install = try makeInstall()
+        try makeInstalledMod(
+            name: "Alpha",
+            in: install,
+            enabled: false,
+            version: "2.0.0",
+            uniqueID: "Test.Alpha"
+        )
+        try makeInstalledMod(
+            name: "Alpha",
+            in: install,
+            folderName: "AlphaOld",
+            version: "1.0.0",
+            uniqueID: "Test.Alpha"
+        )
+        let viewModel = await makeReadyViewModel(
+            for: install,
+            defaults: try makeIsolatedUserDefaults()
+        )
+
+        let group = try XCTUnwrap(viewModel.state.duplicateGroups.first)
+        await viewModel.resolveDuplicateGroup(id: group.id)
+
+        XCTAssertEqual(viewModel.state.mods.map(\.folderName), ["Alpha"])
+        XCTAssertEqual(viewModel.state.mods.map(\.versionText), ["2.0.0"])
+        XCTAssertEqual(viewModel.state.mods.map(\.isEnabled), [true])
+    }
+
+    func testKeepingTheNewestCopyLeavesTheModOffWhenEveryCopyWasOff() async throws {
+        let install = try makeInstall()
+        for (folderName, version) in [("Alpha", "2.0.0"), ("AlphaOld", "1.0.0")] {
+            try makeInstalledMod(
+                name: "Alpha",
+                in: install,
+                folderName: folderName,
+                enabled: false,
+                version: version,
+                uniqueID: "Test.Alpha"
+            )
+        }
+        let viewModel = await makeReadyViewModel(
+            for: install,
+            defaults: try makeIsolatedUserDefaults()
+        )
+
+        let group = try XCTUnwrap(viewModel.state.duplicateGroups.first)
+        await viewModel.resolveDuplicateGroup(id: group.id)
+
+        XCTAssertEqual(viewModel.state.mods.map(\.versionText), ["2.0.0"])
+        XCTAssertEqual(viewModel.state.mods.map(\.isEnabled), [false])
+    }
+
     func testFailedModSetCreationRecordsErrorSeverityStatus() async throws {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()
@@ -980,7 +1112,10 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
 
         let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
         await viewModel.createModSet(named: "Favorites")
-        await viewModel.renameSelectedModSet(to: "Keepers")
+        await viewModel.updateModSet(
+            id: viewModel.state.selectedModSetID,
+            to: ModSetDetails(name: "Keepers")
+        )
         await viewModel.addMods(from: [newModSourceURL])
 
         let newMod = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == "New Mod" })
@@ -1034,6 +1169,24 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         XCTAssertEqual(restoredViewModel.state.auditTrail.logPath, install.auditLogURL.path)
         XCTAssertEqual(restoredViewModel.state.auditTrail.recentEntries, persistedEntries)
         XCTAssertNil(restoredViewModel.state.auditTrail.lastErrorMessage)
+    }
+
+    func testFolderThatCannotBeOpenedKeepsItsSavedPermission() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        let bookmarkKey = "stardewFolderBookmarkData"
+        let savedPermission = Data("can't be resolved".utf8)
+        defaults.set(savedPermission, forKey: bookmarkKey)
+
+        let viewModel = makeViewModel(for: install, defaults: defaults)
+        await viewModel.refresh()
+
+        XCTAssertEqual(viewModel.state.readiness, .needsFolderAccess)
+        XCTAssertEqual(defaults.data(forKey: bookmarkKey), savedPermission)
+
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        XCTAssertEqual(viewModel.state.readiness, .ready)
+        XCTAssertNotEqual(defaults.data(forKey: bookmarkKey), savedPermission)
     }
 
     func testNewAndRestoredViewModelsUseOnlyTheirOwnFolders() async throws {
@@ -1151,6 +1304,98 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         XCTAssertEqual(addedEntry.action, .modsAdded)
         XCTAssertEqual(addedEntry.details["source"], "watched_folder")
         XCTAssertEqual(addedEntry.details["installed_state"], "enabled")
+    }
+
+    /// All is selected, because a user's own set would keep the choice by itself.
+    func testModsStayOffAfterTheModsFolderCouldNotBeRead() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        let monitor = SpyModsFolderMonitor()
+        for name in ["Console Commands", "Save Backup"] {
+            try makeInstalledMod(name: name, in: install)
+        }
+        let viewModel = makeViewModel(for: install, defaults: defaults, modsFolderMonitor: monitor)
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        await viewModel.selectModSet(id: ModSetStore.allSetID)
+        let consoleCommands = try XCTUnwrap(
+            viewModel.state.mods.first { $0.displayName == "Console Commands" }
+        )
+        await viewModel.setMod(consoleCommands, enabled: false)
+
+        func setPermissions(_ permissions: Int) throws {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: permissions],
+                ofItemAtPath: install.modDirectoryURL.path
+            )
+        }
+        try setPermissions(0o000)
+        await viewModel.refreshAfterActivation()
+        try setPermissions(0o755)
+        XCTAssertFalse(viewModel.state.hasLoadedMods)
+        XCTAssertTrue(viewModel.state.readiness.canManageMods)
+
+        monitor.simulateChange()
+        try await waitUntil {
+            viewModel.state.hasLoadedMods
+        }
+
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
+            "Console Commands": false,
+            "Save Backup": true
+        ])
+        XCTAssertNil(viewModel.state.appliedModSetID)
+    }
+
+    /// The last-read mods belong to the folder they were read from.
+    /// The new one's mods may not be read yet.
+    func testChoosingAnotherFolderForgetsTheModsLastRead() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Automate", in: install)
+        let viewModel = makeViewModel(
+            for: install,
+            defaults: defaults,
+            modsFolderMonitor: SpyModsFolderMonitor()
+        )
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        await viewModel.selectModSet(id: ModSetStore.noneSetID)
+        let preferences = ModManagerPreferences(defaults: defaults)
+        XCTAssertEqual(preferences.lastKnownModFolderTokens.count, 1)
+        XCTAssertEqual(preferences.lastAppliedModSetID, ModSetStore.noneSetID)
+
+        var state = viewModel.state
+        state.mods = []
+        state.hasLoadedMods = false
+        preferences.save(state)
+        XCTAssertTrue(preferences.hasLastKnownModFolderTokens)
+
+        state.modsDirectoryPath = temporaryDirectory.appendingPathComponent("Other Game/Mods").path
+        preferences.save(state)
+        XCTAssertFalse(preferences.hasLastKnownModFolderTokens)
+        XCTAssertNil(preferences.lastAppliedModSetID)
+    }
+
+    func testActivationReconcilesAModBeforeTheWatcherReportsIt() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Console Commands", in: install)
+        let viewModel = makeViewModel(
+            for: install,
+            defaults: defaults,
+            modsFolderMonitor: SpyModsFolderMonitor()
+        )
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        await viewModel.selectModSet(id: ModSetStore.noneSetID)
+
+        try makeInstalledMod(name: "New Mod", in: install)
+        await viewModel.refreshAfterActivation()
+
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
+            "Console Commands": false,
+            "New Mod": false
+        ])
+        XCTAssertEqual(viewModel.state.modSetSelection.appliedSetID, ModSetStore.noneSetID)
+        XCTAssertEqual(viewModel.state.auditTrail.recentEntries.last?.action, .modsAdded)
     }
 
     func testObservedAddedModIsDisabledWhenNoneSetIsApplied() async throws {

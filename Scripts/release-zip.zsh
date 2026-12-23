@@ -536,6 +536,43 @@ verify_app_architecture() {
     done
 }
 
+# A crash report from a released app can be read only with the debug symbols of
+# that exact build. They can't be made again, and the archive goes away with the
+# workspace when this script ends.
+save_debug_symbols() {
+    local app_path="$1"
+    local symbols_zip_path="$2"
+    local staged_zip_path="$WORK_DIR/debug-symbols.zip"
+    local -a symbol_bundles=("$ARCHIVE_PATH"/dSYMs/*.dSYM(N))
+    local app_ids
+    local symbol_ids
+    local app_id
+
+    echo ""
+    echo "Saving debug symbols..."
+    if (( ${#symbol_bundles} == 0 )); then
+        echo "ERROR: The archive has no debug symbols."
+        exit 1
+    fi
+
+    # Each architecture has its own ID, which its symbols share.
+    app_ids="$(/usr/bin/xcrun dwarfdump --uuid "$app_path/Contents/MacOS/SeedBox" | /usr/bin/awk '$1 == "UUID:" { print $2 }')"
+    symbol_ids="$(/usr/bin/xcrun dwarfdump --uuid "${symbol_bundles[@]}" | /usr/bin/awk '$1 == "UUID:" { print $2 }')"
+    if [[ -z "$app_ids" ]]; then
+        echo "ERROR: Could not read the app's build IDs."
+        exit 1
+    fi
+    for app_id in "${(f)app_ids}"; do
+        if [[ $'\n'"$symbol_ids"$'\n' != *$'\n'"$app_id"$'\n'* ]]; then
+            echo "ERROR: The archive's debug symbols don't match the app: $app_id"
+            exit 1
+        fi
+    done
+
+    /usr/bin/ditto -c -k --keepParent "$ARCHIVE_PATH/dSYMs" "$staged_zip_path"
+    /bin/cp "$staged_zip_path" "$symbols_zip_path"
+}
+
 run_gatekeeper_zip_check() {
     local zip_path="$1"
     local gatekeeper_dir="$2"
@@ -688,11 +725,13 @@ BUNDLE_IDENTIFIER="$(/usr/bin/plutil -extract CFBundleIdentifier raw -o - "$APP_
 require_safe_file_component "App version" "$VERSION"
 ZIP_PATH="$OUTPUT_DIR/$RELEASE_NAME-$VERSION.zip"
 MANIFEST_PATH="$OUTPUT_DIR/$RELEASE_NAME-$VERSION-manifest.json"
+SYMBOLS_ZIP_PATH="$OUTPUT_DIR/$RELEASE_NAME-$VERSION-symbols.zip"
 
 # Architecture first, so a missing one is named before its signature is read.
 verify_app_architecture "$APP_PATH"
 verify_signed_app "$APP_PATH" "$BUNDLE_IDENTIFIER" "$APP_ENTITLEMENTS_PATH" "$SIGNATURE_PATH"
 verify_update_mechanism "$APP_PATH"
+save_debug_symbols "$APP_PATH" "$SYMBOLS_ZIP_PATH"
 
 /bin/rm -f "$ZIP_PATH" "$NOTARY_ZIP_PATH"
 
@@ -707,6 +746,7 @@ if [[ "$SKIP_NOTARIZATION" == true ]]; then
     echo "Skipped notarization."
     echo "ZIP: $ZIP_PATH"
     echo "Manifest: $MANIFEST_PATH"
+    echo "Debug symbols: $SYMBOLS_ZIP_PATH"
     exit 0
 fi
 
@@ -737,3 +777,5 @@ echo "Release ZIP is ready:"
 echo "$ZIP_PATH"
 echo "Release manifest:"
 echo "$MANIFEST_PATH"
+echo "Debug symbols, to keep and not publish:"
+echo "$SYMBOLS_ZIP_PATH"

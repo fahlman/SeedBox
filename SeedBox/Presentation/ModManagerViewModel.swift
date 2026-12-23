@@ -263,26 +263,22 @@ final class ModManagerViewModel {
     }
 
     @discardableResult
-    func restoreArchivedMods(_ archivedMods: [ArchivedModInfo]) async -> [String] {
+    func restoreArchivedMods(_ archivedMods: [ArchivedModInfo]) async -> [ModUndoTarget] {
         let result = await service.restoreArchivedModsResult(ids: archivedMods.map(\.id))
         commit(result.state)
         return result.value
     }
 
     @discardableResult
-    func restoreMostRecentDeletedMod(folderName: String) async -> Bool {
-        let result = await service.restoreMostRecentDeletedModResult(
-            folderName: folderName
-        )
+    func restoreDeletedMod(_ copy: ModUndoTarget) async -> Bool {
+        let result = await service.restoreDeletedModResult(copy)
         commit(result.state)
         return result.value
     }
 
     @discardableResult
-    func deleteInstalledMod(folderName: String) async -> Bool {
-        let result = await service.deleteInstalledModResult(
-            folderName: folderName
-        )
+    func deleteInstalledMod(_ copy: ModUndoTarget) async -> Bool {
+        let result = await service.deleteInstalledModResult(copy)
         commit(result.state)
         return result.value
     }
@@ -353,26 +349,15 @@ final class ModManagerViewModel {
     }
 
     @discardableResult
-    func renameSelectedModSet(to requestedName: String) async -> Bool {
-        guard let selectedSet = state.modSetSelection.selectedSet else {
-            return false
-        }
-        return await renameModSet(
-            id: selectedSet.id,
-            to: requestedName
-        )
-    }
-
-    @discardableResult
-    func renameModSet(
+    func updateModSet(
         id: ModSet.ID,
-        to requestedName: String,
-        ifNamed expectedName: String? = nil
+        to details: ModSetDetails,
+        ifCurrently expectedDetails: ModSetDetails? = nil
     ) async -> Bool {
-        let result = await service.renameModSetResult(
+        let result = await service.updateModSetResult(
             id: id,
-            to: requestedName,
-            expectedName: expectedName
+            to: details,
+            expectedDetails: expectedDetails
         )
         commit(result.state)
         return result.value

@@ -125,7 +125,7 @@ extension ModManagerService {
     }
 
     private func updateQueries(in state: ModManagerState) -> [ModUpdateQuery] {
-        var queries = state.mods.compactMap { mod -> ModUpdateQuery? in
+        var queries = copiesToCheck(in: state.mods).compactMap { mod -> ModUpdateQuery? in
             guard let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty else {
                 return nil
             }
@@ -159,6 +159,23 @@ extension ModManagerService {
             )
         }
         return queries
+    }
+
+    /// The copy in use of each mod that has an ID.
+    private func copiesToCheck(in mods: [ModInfo]) -> [ModInfo] {
+        var uniqueIDs: [String] = []
+        var copiesByID: [String: [ModInfo]] = [:]
+        for mod in mods {
+            guard let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID else {
+                continue
+            }
+            if copiesByID[uniqueID] == nil {
+                uniqueIDs.append(uniqueID)
+            }
+            copiesByID[uniqueID, default: []].append(mod)
+        }
+
+        return uniqueIDs.compactMap { copiesByID[$0]?.copyInUse() }
     }
 
     private func missingDependencyIDs(in mods: [ModInfo]) -> Set<String> {
@@ -199,14 +216,10 @@ extension ModManagerService {
         mods: [ModInfo]
     ) -> [ModAvailableUpdate] {
         var modsByID: [String: ModInfo] = [:]
-        for mod in mods {
-            guard let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID,
-                  modsByID[uniqueID] == nil
-            else {
-                continue
+        for mod in copiesToCheck(in: mods) {
+            if let uniqueID = mod.manifest?.uniqueID?.normalizedDependencyID {
+                modsByID[uniqueID] = mod
             }
-
-            modsByID[uniqueID] = mod
         }
 
         return results.compactMap { result -> ModAvailableUpdate? in

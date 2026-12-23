@@ -189,6 +189,81 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         XCTAssertEqual(viewModel.state.statusLineMessage, "All mods are up to date.")
     }
 
+    func testCheckUsesTheCopyThatIsOn() async throws {
+        let install = try makeInstall()
+        let checker = SpyModUpdateChecker(results: [
+            ModUpdateCheckResult(
+                uniqueID: "Test.Library",
+                suggestedVersion: "2.0.0",
+                downloadURL: nil
+            )
+        ])
+        for (folderName, enabled, version) in [
+            ("A Library", false, "1.0.0"),
+            ("B Library", true, "2.0.0"),
+            ("C Library", false, "1.0.0")
+        ] {
+            try makeInstalledMod(
+                name: "Library",
+                in: install,
+                folderName: folderName,
+                enabled: enabled,
+                version: version,
+                uniqueID: "Test.Library"
+            )
+        }
+
+        let viewModel = makeViewModel(
+            for: install,
+            defaults: try makeIsolatedUserDefaults(),
+            updateChecker: checker
+        )
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        await viewModel.setChecksForModUpdates(true)
+
+        await viewModel.checkForModUpdates()
+
+        XCTAssertEqual(checker.receivedQueries.first?.map(\.installedVersion), ["2.0.0"])
+        XCTAssertTrue(viewModel.state.availableUpdates.isEmpty)
+    }
+
+    func testOnlyTheCopyInUseHasAnUpdate() async throws {
+        let install = try makeInstall()
+        let checker = SpyModUpdateChecker(results: [
+            ModUpdateCheckResult(
+                uniqueID: "Test.Library",
+                suggestedVersion: "2.0.0",
+                downloadURL: nil
+            )
+        ])
+        for (folderName, enabled, version) in [("A Library", false, "1.0.0"), ("B Library", true, "1.5.0")] {
+            try makeInstalledMod(
+                name: "Library",
+                in: install,
+                folderName: folderName,
+                enabled: enabled,
+                version: version,
+                uniqueID: "Test.Library"
+            )
+        }
+        let viewModel = makeViewModel(
+            for: install,
+            defaults: try makeIsolatedUserDefaults(),
+            updateChecker: checker
+        )
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        await viewModel.setChecksForModUpdates(true)
+
+        await viewModel.checkForModUpdates()
+
+        let state = viewModel.state
+        XCTAssertEqual(state.availableUpdates.map(\.installedVersion), ["1.5.0"])
+        XCTAssertEqual(
+            state.mods.filter { state.availableUpdate(for: $0) != nil }.map(\.enabledFolderName),
+            ["B Library"]
+        )
+    }
+
     func testFailedCheckRecordsErrorStatus() async throws {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()

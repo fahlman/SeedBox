@@ -3,7 +3,7 @@ import SwiftUI
 enum ModSetEditorMode: Identifiable {
     case create
     case duplicate(ModSet)
-    case rename(ModSet)
+    case edit(ModSet)
 
     var id: String {
         switch self {
@@ -11,8 +11,8 @@ enum ModSetEditorMode: Identifiable {
             return "create"
         case .duplicate(let set):
             return "duplicate-\(set.id)"
-        case .rename(let set):
-            return "rename-\(set.id)"
+        case .edit(let set):
+            return "edit-\(set.id)"
         }
     }
 
@@ -22,8 +22,8 @@ enum ModSetEditorMode: Identifiable {
             return AppStrings.ModSetEditor.createTitle
         case .duplicate:
             return AppStrings.ModSetEditor.duplicateTitle
-        case .rename:
-            return AppStrings.ModSetEditor.renameTitle
+        case .edit:
+            return AppStrings.ModSetEditor.editTitle
         }
     }
 
@@ -33,8 +33,8 @@ enum ModSetEditorMode: Identifiable {
             return AppStrings.ModSetEditor.createAction
         case .duplicate:
             return AppStrings.ModSetEditor.duplicateAction
-        case .rename:
-            return AppStrings.ModSetEditor.renameAction
+        case .edit:
+            return AppStrings.ModSetEditor.editAction
         }
     }
 
@@ -44,31 +44,38 @@ enum ModSetEditorMode: Identifiable {
             return AppStrings.ModSetNames.newSet
         case .duplicate(let set):
             return AppStrings.ModSetNames.copiedSetName(set.name)
-        case .rename(let set):
+        case .edit(let set):
             return set.name
         }
     }
 
-    /// Whether the editor should offer a base (parent) Mod Set picker. Renaming
-    /// only changes the name, so it keeps the existing base implicitly.
-    var supportsBaseSelection: Bool {
+    /// The base the set starts with. Duplicating preserves the source set's
+    /// base so the copy inherits the same way.
+    private var initialParentID: String? {
         switch self {
-        case .create, .duplicate:
-            return true
-        case .rename:
-            return false
+        case .create:
+            return nil
+        case .duplicate(let set), .edit(let set):
+            return set.parentID
         }
     }
 
-    /// The base set pre-selected when the editor opens. Duplicating preserves
-    /// the source set's base so the copy inherits the same way.
-    var initialParentID: String? {
-        switch self {
-        case .create, .rename:
-            return nil
-        case .duplicate(let set):
-            return set.parentID
-        }
+    /// The base the picker shows when the editor opens. A set whose base no
+    /// longer exists shows No Base Set, because it inherits from nothing.
+    func initialBaseSelection(in availableBaseSets: [ModSet]) -> String? {
+        availableBaseSets.first { $0.id == initialParentID }?.id
+    }
+
+    /// The base to save for the picker's selection. An untouched picker keeps
+    /// the set's stored base even when that base is missing, so renaming a set
+    /// doesn't cut its link to a base that a later undo can bring back.
+    func parentID(
+        forBaseSelection selectedParentID: String?,
+        in availableBaseSets: [ModSet]
+    ) -> String? {
+        selectedParentID == initialBaseSelection(in: availableBaseSets)
+            ? initialParentID
+            : selectedParentID
     }
 
     /// The set being edited, used to exclude it (and its descendants) from the
@@ -77,7 +84,7 @@ enum ModSetEditorMode: Identifiable {
         switch self {
         case .create:
             return nil
-        case .duplicate(let set), .rename(let set):
+        case .duplicate(let set), .edit(let set):
             return set.id
         }
     }
@@ -87,7 +94,7 @@ struct ModSetNameSheet: View {
     var mode: ModSetEditorMode
     var availableBaseSets: [ModSet]
     var onCancel: () -> Void
-    var onCommit: (String, String?) -> Void
+    var onCommit: (ModSetDetails) -> Void
 
     @State private var name: String
     @State private var selectedParentID: String?
@@ -97,14 +104,16 @@ struct ModSetNameSheet: View {
         mode: ModSetEditorMode,
         availableBaseSets: [ModSet] = [],
         onCancel: @escaping () -> Void,
-        onCommit: @escaping (String, String?) -> Void
+        onCommit: @escaping (ModSetDetails) -> Void
     ) {
         self.mode = mode
         self.availableBaseSets = availableBaseSets
         self.onCancel = onCancel
         self.onCommit = onCommit
         _name = State(initialValue: mode.initialName)
-        _selectedParentID = State(initialValue: mode.initialParentID)
+        _selectedParentID = State(
+            initialValue: mode.initialBaseSelection(in: availableBaseSets)
+        )
     }
 
     var body: some View {
@@ -116,7 +125,7 @@ struct ModSetNameSheet: View {
                 .focused($isNameFocused)
                 .onSubmit(commit)
 
-            if showsBaseSelection {
+            if !availableBaseSets.isEmpty {
                 Picker(AppStrings.ModSetEditor.baseSet, selection: $selectedParentID) {
                     Text(AppStrings.ModSetEditor.noBaseSet)
                         .tag(String?.none)
@@ -149,10 +158,6 @@ struct ModSetNameSheet: View {
         }
     }
 
-    private var showsBaseSelection: Bool {
-        mode.supportsBaseSelection && !availableBaseSets.isEmpty
-    }
-
     private var trimmedName: String {
         name.trimmingCharacters(in: .whitespacesAndNewlines)
     }
@@ -162,7 +167,14 @@ struct ModSetNameSheet: View {
             return
         }
 
-        let parentID = mode.supportsBaseSelection ? selectedParentID : mode.initialParentID
-        onCommit(trimmedName, parentID)
+        onCommit(
+            ModSetDetails(
+                name: trimmedName,
+                parentID: mode.parentID(
+                    forBaseSelection: selectedParentID,
+                    in: availableBaseSets
+                )
+            )
+        )
     }
 }

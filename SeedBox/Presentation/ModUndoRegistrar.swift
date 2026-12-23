@@ -155,87 +155,76 @@ enum ModUndoRegistrar {
         undoManager.setActionName(AppStrings.Undo.applyModSet)
     }
 
-    /// Registers undo for renaming a Mod Set. Undo resolves the set by its
-    /// stable identifier and only renames it while it still carries the name
-    /// produced by the original action.
-    static func registerModSetRename(
+    /// Registers undo for editing a Mod Set's name, its base, or both. Undo
+    /// resolves the set by its stable identifier and only runs while the set
+    /// still carries the name and base the original action gave it.
+    static func registerModSetEdit(
         in undoManager: UndoManager,
         viewModel: ModManagerViewModel,
         setID: String,
-        previousName: String,
-        newName: String
+        previousDetails: ModSetDetails,
+        newDetails: ModSetDetails
     ) {
         undoManager.registerUndo(withTarget: viewModel) { viewModel in
             MainActor.assumeIsolated {
                 let stillMatches = viewModel.state.modSets.first(where: {
                     $0.id == setID
-                })?.name == newName
+                })?.details == newDetails
                 guard viewModel.hasPendingUndoOperation || stillMatches else {
                     return
                 }
 
-                registerModSetRename(
+                registerModSetEdit(
                     in: undoManager,
                     viewModel: viewModel,
                     setID: setID,
-                    previousName: newName,
-                    newName: previousName
+                    previousDetails: newDetails,
+                    newDetails: previousDetails
                 )
 
                 viewModel.enqueueUndoOperation {
-                    await viewModel.renameModSet(
+                    await viewModel.updateModSet(
                         id: setID,
-                        to: previousName,
-                        ifNamed: newName
+                        to: previousDetails,
+                        ifCurrently: newDetails
                     )
                 }
             }
         }
 
-        undoManager.setActionName(AppStrings.Undo.renameModSet)
-    }
-
-    /// Whether a just-deleted mod can still be restored (its deleted archive is
-    /// present), used to decide whether to register the undo at all.
-    static func canUndoDeletion(of folderName: String, in state: ModManagerState) -> Bool {
-        mostRecentDeletedArchive(for: folderName, in: state) != nil
-    }
-
-    /// Whether a just-restored mod can be re-archived (it is currently
-    /// installed), used to decide whether to register the undo.
-    static func canUndoRestoration(of folderName: String, in state: ModManagerState) -> Bool {
-        let token = folderName.normalizedFolderToken
-        return state.mods.contains { $0.enabledFolderName.normalizedFolderToken == token }
+        undoManager.setActionName(
+            previousDetails.parentID == newDetails.parentID
+                ? AppStrings.Undo.renameModSet
+                : AppStrings.Undo.editModSet
+        )
     }
 
     /// Registers undo for deleting (archiving) a mod. Undo restores the mod's
-    /// most recent deleted archive; redo deletes it again. Each direction looks
-    /// up the current archive/mod by folder name and skips if it is gone, so a
-    /// later manual change is not clobbered. `actionName` names the originating
-    /// action and is preserved across the undo/redo cycle.
+    /// most recent deleted archive; redo deletes it again. Each direction skips
+    /// if the same copy is no longer there, or if another copy has taken its
+    /// place, so a later change is not clobbered. `actionName` names the
+    /// originating action and is preserved across the undo/redo cycle.
     static func registerModDeletion(
         in undoManager: UndoManager,
         viewModel: ModManagerViewModel,
-        folderName: String,
+        copy: ModUndoTarget,
         actionName: String = AppStrings.Undo.deleteMod
     ) {
         undoManager.registerUndo(withTarget: viewModel) { viewModel in
             MainActor.assumeIsolated {
                 guard viewModel.hasPendingUndoOperation
-                    || canUndoDeletion(of: folderName, in: viewModel.state)
+                    || viewModel.state.deletedMod(copy) != nil
                 else {
                     return
                 }
                 registerModRestoration(
                     in: undoManager,
                     viewModel: viewModel,
-                    folderName: folderName,
+                    copy: copy,
                     actionName: actionName
                 )
                 viewModel.enqueueUndoOperation {
-                    await viewModel.restoreMostRecentDeletedMod(
-                        folderName: folderName
-                    )
+                    await viewModel.restoreDeletedMod(copy)
                 }
             }
         }
@@ -248,38 +237,28 @@ enum ModUndoRegistrar {
     static func registerModRestoration(
         in undoManager: UndoManager,
         viewModel: ModManagerViewModel,
-        folderName: String,
+        copy: ModUndoTarget,
         actionName: String = AppStrings.Undo.restoreMod
     ) {
         undoManager.registerUndo(withTarget: viewModel) { viewModel in
             MainActor.assumeIsolated {
                 guard viewModel.hasPendingUndoOperation
-                    || canUndoRestoration(of: folderName, in: viewModel.state)
+                    || viewModel.state.installedMod(copy) != nil
                 else {
                     return
                 }
                 registerModDeletion(
                     in: undoManager,
                     viewModel: viewModel,
-                    folderName: folderName,
+                    copy: copy,
                     actionName: actionName
                 )
                 viewModel.enqueueUndoOperation {
-                    await viewModel.deleteInstalledMod(folderName: folderName)
+                    await viewModel.deleteInstalledMod(copy)
                 }
             }
         }
         undoManager.setActionName(actionName)
-    }
-
-    private static func mostRecentDeletedArchive(
-        for folderName: String,
-        in state: ModManagerState
-    ) -> ArchivedModInfo? {
-        let token = folderName.normalizedFolderToken
-        return state.archivedMods
-            .filter { $0.reason == .deleted && $0.enabledFolderName.normalizedFolderToken == token }
-            .max { ($0.archivedDate ?? .distantPast) < ($1.archivedDate ?? .distantPast) }
     }
 
     /// Registers undo for an action that created or removed a Mod Set.

@@ -42,7 +42,7 @@ extension ModManagerView {
             showModInspector: showModInspector,
             createModSet: createModSet,
             duplicateSelectedModSet: duplicateSelectedModSet,
-            renameSelectedModSet: renameSelectedModSet,
+            editSelectedModSet: editSelectedModSet,
             deleteSelectedModSet: requestDeleteSelectedModSet,
             compareSelectedModSet: compareSelectedModSet,
             revealModsFolder: viewModel.revealModsFolder,
@@ -70,6 +70,9 @@ extension ModManagerView {
             settingsNavigation.requestedSection = section
             openSettings()
         }
+        // A route closes the open sheet, but a problem search keeps its own
+        // until the search ends.
+        syncBisectionSheet()
         return result
     }
 
@@ -125,16 +128,16 @@ extension ModManagerView {
 
         presentation.dismissSheet()
         Task {
-            let restoredFolderNames = await viewModel.restoreArchivedMods(archivedMods)
+            let restoredMods = await viewModel.restoreArchivedMods(archivedMods)
 
             // Register one undo (grouped within this event) that re-archives all
             // the mods this restore brought back.
             if let undoManager {
-                for folderName in restoredFolderNames {
+                for copy in restoredMods {
                     ModUndoRegistrar.registerModRestoration(
                         in: undoManager,
                         viewModel: viewModel,
-                        folderName: folderName,
+                        copy: copy,
                         actionName: AppStrings.Undo.restoreMod
                     )
                 }
@@ -207,10 +210,12 @@ extension ModManagerView {
 
     func selectModSet(id: String) {
         let previousSetID = viewModel.state.selectedModSetID
-        selectedLibraryItemID = ModLibrarySelection.modSetID(id)
-        selectedModIDs = []
         Task {
             let didApply = await viewModel.selectModSet(id: id)
+            if let itemID = ModLibrarySelection.itemID(afterSwitchingTo: id, in: viewModel.state) {
+                selectedLibraryItemID = itemID
+                selectedModIDs = []
+            }
 
             // Register undo only when the switch actually applied.
             if didApply, let undoManager {
@@ -347,12 +352,12 @@ extension ModManagerView {
         presentation.sheet = .modSetEditor(.duplicate(selectedSet))
     }
 
-    func renameSelectedModSet() {
-        guard let selectedSet = presentationState.selectedRenamableSet else {
+    func editSelectedModSet() {
+        guard let selectedSet = presentationState.selectedEditableSet else {
             return
         }
 
-        presentation.sheet = .modSetEditor(.rename(selectedSet))
+        presentation.sheet = .modSetEditor(.edit(selectedSet))
     }
 
     func requestDeleteSelectedModSet() {
@@ -384,11 +389,16 @@ extension ModManagerView {
         }
     }
 
-    /// Opens what Shortcuts, Spotlight, or the menu bar asked for. A request
-    /// that launched the app waits for the first load, because until then every
-    /// Mod Set and mod looks missing.
+    /// Whether a request from Shortcuts, Spotlight, or the menu bar can open now.
+    /// One that opened the window waits until that is ready, because before the
+    /// first load every Mod Set and mod looks missing. Any request waits for an
+    /// alert that is already open, so it can't replace an unanswered question.
+    var canOpenAppShortcutRequest: Bool {
+        isReadyForRequests && presentation.alert == nil
+    }
+
     func syncAppShortcutRequest() {
-        guard viewModel.hasLoadedLibrary else {
+        guard canOpenAppShortcutRequest else {
             return
         }
         if let request = SeedBoxShortcutRouter.shared.consumePendingRequest() {
@@ -486,10 +496,13 @@ extension ModManagerView {
         }
     }
 
-    func commitModSetEditor(mode: ModSetEditorMode, name: String, parentID: String?) async {
+    func commitModSetEditor(mode: ModSetEditorMode, details: ModSetDetails) async {
         switch mode {
         case .create:
-            if let newSet = await viewModel.createModSet(named: name, parentID: parentID),
+            if let newSet = await viewModel.createModSet(
+                named: details.name,
+                parentID: details.parentID
+            ),
                let undoManager {
                 ModUndoRegistrar.registerModSetExistence(
                     in: undoManager,
@@ -501,8 +514,8 @@ extension ModManagerView {
             }
         case .duplicate:
             if let newSet = await viewModel.duplicateSelectedModSet(
-                named: name,
-                parentID: parentID
+                named: details.name,
+                parentID: details.parentID
             ),
                let undoManager {
                 ModUndoRegistrar.registerModSetExistence(
@@ -513,19 +526,19 @@ extension ModManagerView {
                     actionName: AppStrings.Undo.duplicateModSet
                 )
             }
-        case .rename(let set):
-            let didRename = await viewModel.renameModSet(
+        case .edit(let set):
+            let didEdit = await viewModel.updateModSet(
                 id: set.id,
-                to: name,
-                ifNamed: set.name
+                to: details,
+                ifCurrently: set.details
             )
-            if didRename, let undoManager {
-                ModUndoRegistrar.registerModSetRename(
+            if didEdit, let undoManager {
+                ModUndoRegistrar.registerModSetEdit(
                     in: undoManager,
                     viewModel: viewModel,
                     setID: set.id,
-                    previousName: set.name,
-                    newName: name
+                    previousDetails: set.details,
+                    newDetails: details
                 )
             }
         }
@@ -537,13 +550,9 @@ extension ModManagerView {
     }
 
     func syncLastSessionNotice() {
-        guard let notice = viewModel.state.pendingLastSessionNotice,
-              presentation.alert == nil
-        else {
-            return
+        if let notice = viewModel.state.pendingLastSessionNotice {
+            presentation.showLastSessionNotice(notice)
         }
-
-        presentation.alert = .lastSessionNotice(notice)
     }
 
     func syncSourceCleanupOffer() {

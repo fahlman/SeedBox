@@ -58,9 +58,8 @@ across all distribution channels.
   two different release artifacts.
 
 Before archiving for release, the person making the release updates
-`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `SeedBox.xcodeproj` for all
-Seed Box app configurations, including both configurations of the
-`Seed Box Direct` target. Leave out `Debug Tests`, which only hosts the tests.
+`MARKETING_VERSION` and `CURRENT_PROJECT_VERSION` in `Version.xcconfig`, which
+every channel uses. `Debug Tests`, which only hosts the tests, keeps its own.
 The version bump should be its own commit or an
 obvious part of the release-preparation commit. Sparkle compares
 `CURRENT_PROJECT_VERSION` (`CFBundleVersion`) to decide whether a GitHub
@@ -228,6 +227,7 @@ Use this path for a sandboxed App Store submission candidate:
 6. In Organizer, choose **Distribute App**.
 7. Choose **App Store Connect** distribution.
 8. Upload the archive and finish release setup in App Store Connect.
+9. Keep the archive's debug symbols, as [Debug Symbols](#debug-symbols) says.
 
 The App Store handles public update delivery for this distribution path.
 
@@ -243,6 +243,7 @@ Use this path for the Steam-compatible macOS build:
 5. In Organizer, choose **Distribute App**.
 6. Choose **Developer ID** distribution.
 7. Let Xcode sign and notarize the app.
+8. Keep the archive's debug symbols, as [Debug Symbols](#debug-symbols) says.
 
 The Steam scheme uses `Release Steam`, hardened runtime, and
 `ENABLE_APP_SANDBOX = NO`. It does not weaken library validation or permit
@@ -288,6 +289,8 @@ The script writes release artifacts to `dist/`, which is ignored by Git:
 - `SeedBox-<version>.zip` and `SeedBox-<version>-manifest.json` (GitHub)
 - `SeedBox-Steam-<version>.zip` and `SeedBox-Steam-<version>-manifest.json`
 - `SeedBox-AppStoreCandidate-<version>.zip` and its manifest (check only)
+- a `-symbols.zip` next to each of these, with that build's
+  [debug symbols](#debug-symbols)
 
 The manifest records the release channel, version, build number, bundle
 identifier, team ID, ZIP file name, SHA-256 hash, and whether the ZIP was
@@ -296,6 +299,19 @@ notarized. It does not expose local archive, app, or output paths.
 Each run uses a new owner-only directory in macOS's per-user temporary
 directory. The script removes that workspace when it exits, including after a
 failed release.
+
+## Debug Symbols
+
+A crash report from a released version can be read only with the debug symbols of
+that exact build. Building the same version again isn't sure to give matching
+ones. When you publish a version, copy its symbols to the release's evidence
+folder, and keep them as long as anyone may use that version. Don't publish them:
+they name folders on the Mac that built the app.
+
+- **From the release script:** copy the `-symbols.zip` next to the ZIP.
+- **From Product > Archive:** copy the `dSYMs` folder inside the archive. In
+  Organizer, Control-click the archive and choose **Show in Finder**. In Finder,
+  Control-click it and choose **Show Package Contents**.
 
 ## Verification
 
@@ -376,7 +392,9 @@ pre-release or draft, so **every GitHub release must attach an up-to-date
    notes' text and no `sparkle:releaseNotesLink`.
 5. Create the GitHub release for tag `v<version>` and attach the ZIP and the
    generated `appcast.xml`. Leave `old_updates/` and any delta files unattached
-   unless they are deliberately published.
+   unless they are deliberately published. Keep
+   `dist/SeedBox-<version>-symbols.zip` as [Debug Symbols](#debug-symbols) says,
+   and don't attach it.
 6. Confirm that the latest-download address serves the new appcast and that it
    lists the new version with an `sparkle:edSignature`.
 

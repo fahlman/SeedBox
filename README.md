@@ -48,7 +48,8 @@ Release notes for each version are in [Docs/ReleaseNotes](Docs/ReleaseNotes).
 - Previews installs, updates, reinstalls, downgrades, duplicates, and skipped
   items before applying them.
 - Archives deleted or replaced mods in searchable Restore History so previous
-  versions can be restored or permanently removed.
+  versions can be restored or permanently removed. Copies are removed after 30
+  days unless that is changed or turned off in Settings.
 - Watches the Mods folder and reconciles changes made outside the app.
 - Records an audit trail for mod and mod-set actions.
 - Checks for SMAPI mod updates through `smapi.io`; users can disable network
@@ -85,6 +86,11 @@ Included mod sets:
 Included sets cannot be edited, renamed, or deleted. User-created sets can be
 created, duplicated, renamed, deleted, and updated in real time while active.
 When a user-created set is active, mod state changes are saved back to that set.
+
+A user-created set can have a base set. It then follows its base's choices
+except where it makes its own. The base can be chosen when the set is created or
+duplicated and changed or removed later with Edit Mod Set. Changing the base
+keeps every installed mod on or off as it is.
 
 Applying a set updates the physical mod folders in the selected `Mods` folder.
 

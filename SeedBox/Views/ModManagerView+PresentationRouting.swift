@@ -10,15 +10,15 @@ extension ModManagerView {
         case .modSetEditor(let mode):
             ModSetNameSheet(
                 mode: mode,
-                availableBaseSets: mode.supportsBaseSelection
-                    ? presentationState.availableBaseSets(forEditing: mode.editingSetID)
-                    : [],
+                availableBaseSets: presentationState.availableBaseSets(
+                    forEditing: mode.editingSetID
+                ),
                 onCancel: {
                     presentation.dismissSheet()
                 },
-                onCommit: { name, parentID in
+                onCommit: { details in
                     Task {
-                        await commitModSetEditor(mode: mode, name: name, parentID: parentID)
+                        await commitModSetEditor(mode: mode, details: details)
                     }
                 }
             )
@@ -164,11 +164,13 @@ extension ModManagerView {
                     if didDelete {
                         removeSelectedModID(mod.id)
                     }
-                    if didDelete, let undoManager {
+                    // Undo can't bring a mod back while another copy of it is installed.
+                    let copy = ModUndoTarget(mod)
+                    if didDelete, viewModel.state.deletedMod(copy) != nil, let undoManager {
                         ModUndoRegistrar.registerModDeletion(
                             in: undoManager,
                             viewModel: viewModel,
-                            folderName: mod.enabledFolderName
+                            copy: copy
                         )
                     }
                     presentation.dismissAlert()
@@ -193,6 +195,15 @@ extension ModManagerView {
                     }
                     presentation.dismissAlert()
                 }
+            }
+
+            Button(AppStrings.Common.cancel, role: .cancel) {
+                presentation.dismissAlert()
+            }
+        case .switchModSet(let set):
+            Button(AppStrings.Alerts.switchModSet) {
+                presentation.dismissAlert()
+                selectModSet(id: set.id)
             }
 
             Button(AppStrings.Common.cancel, role: .cancel) {
@@ -262,6 +273,8 @@ extension ModManagerView {
             ))
         case .deleteModSet(let set):
             Text(AppStrings.Alerts.deleteModSetMessage(set.name))
+        case .switchModSet:
+            Text(AppStrings.Alerts.switchModSetMessage)
         case .dependency(let confirmation):
             Text(confirmation.message)
         case .lastSessionNotice(let notice):

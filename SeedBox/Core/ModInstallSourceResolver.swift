@@ -253,6 +253,46 @@ enum ModInstallSourceResolver {
         }
     }
 
+    /// Whether a chosen folder holds nothing but mods. A file, such as a ZIP, is
+    /// one download, whatever is in it.
+    static func holdsOnlyMods(
+        at sourceURL: URL,
+        fileManager: FileManager = .default
+    ) -> Bool {
+        guard fileManager.directoryExists(at: sourceURL) else {
+            return true
+        }
+
+        return (try? directoryHoldsOnlyMods(
+            sourceURL,
+            remainingDepth: maximumInstallSearchDepth,
+            fileManager: fileManager
+        )) ?? false
+    }
+
+    private static func directoryHoldsOnlyMods(
+        _ directoryURL: URL,
+        remainingDepth: Int,
+        fileManager: FileManager
+    ) throws -> Bool {
+        if try directoryContainsSafeManifest(directoryURL, fileManager: fileManager) {
+            return true
+        }
+
+        let systemItemNames: Set<String> = [".DS_Store", "__MACOSX"]
+        return try directoryChildren(in: directoryURL, fileManager: fileManager)
+            .filter { !systemItemNames.contains($0.lastPathComponent) }
+            .allSatisfy { childURL in
+                try remainingDepth > 0
+                    && childURL.resourceValues(forKeys: [.isDirectoryKey]).isDirectory == true
+                    && directoryHoldsOnlyMods(
+                        childURL,
+                        remainingDepth: remainingDepth - 1,
+                        fileManager: fileManager
+                    )
+            }
+    }
+
     private static func directoryContainsSafeManifest(
         _ directoryURL: URL,
         fileManager: FileManager

@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 struct ModManagerView: View {
     var viewModel: ModManagerViewModel
     var settingsNavigation: SettingsNavigation
+    var isReadyForRequests: Bool
     @Binding var searchText: String
     @Binding var selectedLibraryItemID: String
     @Binding var selectedModIDs: Set<String>
@@ -143,6 +144,11 @@ struct ModManagerView: View {
             .onChange(of: presentationState.state.modSets) {
                 syncLibrarySelection(presentationState)
             }
+            .onChange(of: presentationState.state.modsDirectoryPath) {
+                // A mod in the new folder can have the same ID, and undoing
+                // something done in the old one would change it.
+                undoManager?.removeAllActions(withTarget: viewModel)
+            }
             .onChange(of: presentationState.state.hasLoadedMods) {
                 syncLaunchModUpdateCheck(presentationState)
             }
@@ -161,7 +167,9 @@ struct ModManagerView: View {
                 syncAppShortcutRequest()
             }
             .focusedValue(\.modManagerCommandContext, commandContext(presentationState))
-            .onChange(of: viewModel.hasLoadedLibrary) {
+            .onChange(of: canOpenAppShortcutRequest) {
+                // Both may have waited for an alert that has just closed.
+                syncLastSessionNotice()
                 syncAppShortcutRequest()
             }
     }

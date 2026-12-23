@@ -10,24 +10,19 @@ struct ModManagerServiceResult<Value: Sendable>: Sendable {
 /// caller to mirror.
 extension ModManagerService {
     func refresh() -> ModManagerState {
-        var nextState = stateStore.stateByRestoringSavedFolder(from: state)
-        if stateStore.hasLastKnownModFolderTokens {
-            nextState = reconcileStartupModsFolderChange(
-                from: nextState,
-                previousModFolderTokens: stateStore.lastKnownModFolderTokens,
-                appliedModSetID: stateStore.lastAppliedModSetID
-            )
-        } else {
-            nextState = refreshedState(from: nextState)
-        }
+        var nextState = reconcileWithLastReadMods(
+            from: stateStore.stateByRestoringSavedFolder(from: state)
+        )
         prepareLastSessionNotice(in: &nextState)
         return commit(nextState)
     }
 
     /// Refreshes state when the user returns to the app, catching changes —
     /// most importantly a new SMAPI log — written while Seed Box stayed open.
+    /// It can find a new mod before the watcher or the first refresh does, and
+    /// neither would then see it as new, so it reconciles the folder as well.
     func refreshAfterActivation() -> ModManagerState {
-        var nextState = refreshedState(from: state)
+        var nextState = reconcileModsFolderChange(from: state).state
         prepareLastSessionNotice(in: &nextState)
         return commit(nextState)
     }
@@ -77,7 +72,20 @@ extension ModManagerService {
     /// rescan is compared against the current state: only a real difference
     /// counts as an external change worth surfacing.
     func reconcileObservedModsFolderChange() -> (state: ModManagerState, didObserveExternalChange: Bool) {
-        let previousState = state
+        let result = reconcileModsFolderChange(from: state)
+        return (commit(result.state), result.didObserveExternalChange)
+    }
+
+    private func reconcileModsFolderChange(
+        from previousState: ModManagerState
+    ) -> (state: ModManagerState, didObserveExternalChange: Bool) {
+        // Until the folder has been read, the state lists no mods. Comparing
+        // with that would count every mod as new and turn it on.
+        guard previousState.hasLoadedMods else {
+            let reconciled = reconcileWithLastReadMods(from: previousState)
+            return (reconciled, reconciled.mods != previousState.mods)
+        }
+
         var refreshed = refreshedState(from: previousState)
         let addedMods = addedMods(in: refreshed, comparedTo: previousState)
 
@@ -90,7 +98,7 @@ extension ModManagerService {
                 appliedModSetID: previousState.appliedModSetID,
                 in: refreshed
             )
-            return (commit(reconciled), true)
+            return (reconciled, true)
         }
 
         let didObserveExternalChange = refreshed.mods != previousState.mods
@@ -98,7 +106,21 @@ extension ModManagerService {
         if didObserveExternalChange {
             record(AppStrings.Status.modsFolderChangedRefreshed, in: &refreshed)
         }
-        return (commit(refreshed), didObserveExternalChange)
+        return (refreshed, didObserveExternalChange)
+    }
+
+    /// Reconciles the folder with the mods it held when it was last read, which
+    /// may have been before Seed Box quit.
+    private func reconcileWithLastReadMods(from state: ModManagerState) -> ModManagerState {
+        guard stateStore.hasLastKnownModFolderTokens else {
+            return refreshedState(from: state)
+        }
+
+        return reconcileStartupModsFolderChange(
+            from: state,
+            previousModFolderTokens: stateStore.lastKnownModFolderTokens,
+            appliedModSetID: stateStore.lastAppliedModSetID
+        )
     }
 
     func chooseModsFolder(_ selectedURL: URL) -> ModManagerState {
@@ -250,58 +272,28 @@ extension ModManagerService {
 
     func restoreArchivedModsResult(
         ids: [ArchivedModInfo.ID]
-    ) -> ModManagerServiceResult<[String]> {
+    ) -> ModManagerServiceResult<[ModUndoTarget]> {
         let requestedIDs = Set(ids)
-        let candidates = state.archivedMods.filter { requestedIDs.contains($0.id) }
-        let installedTokens = Set(state.mods.map { $0.enabledFolderName.normalizedFolderToken })
+        let candidates = state.archivedMods.filter { requestedIDs.contains($0.id) }.map { ModUndoTarget($0) }
+        let previousMods = state.mods.map { ModUndoTarget($0) }
         let nextState = restoreArchivedMods(ids: ids)
-        let restoredFolderNames = candidates.compactMap { archivedMod -> String? in
-            let token = archivedMod.enabledFolderName.normalizedFolderToken
-            guard !installedTokens.contains(token),
-                  nextState.mods.contains(where: {
-                      $0.enabledFolderName.normalizedFolderToken == token
-                  })
-            else {
-                return nil
-            }
-            return archivedMod.enabledFolderName
+        let restoredMods = candidates.filter { copy in
+            !previousMods.contains { $0.isSameMod(as: copy) } && nextState.installedMod(copy) != nil
         }
-        return ModManagerServiceResult(state: nextState, value: restoredFolderNames)
+        return ModManagerServiceResult(state: nextState, value: restoredMods)
     }
 
-    func restoreMostRecentDeletedModResult(
-        folderName: String
-    ) -> ModManagerServiceResult<Bool> {
-        let token = folderName.normalizedFolderToken
-        guard let archive = state.archivedMods
-            .filter({
-                $0.reason == .deleted
-                    && $0.enabledFolderName.normalizedFolderToken == token
-            })
-            .max(by: {
-                ($0.archivedDate ?? .distantPast)
-                    < ($1.archivedDate ?? .distantPast)
-            })
-        else {
+    func restoreDeletedModResult(_ copy: ModUndoTarget) -> ModManagerServiceResult<Bool> {
+        guard let archivedMod = state.deletedMod(copy) else {
             return ModManagerServiceResult(state: state, value: false)
         }
 
-        let result = restoreArchivedModsResult(ids: [archive.id])
-        return ModManagerServiceResult(
-            state: result.state,
-            value: result.value.contains {
-                $0.normalizedFolderToken == token
-            }
-        )
+        let result = restoreArchivedModsResult(ids: [archivedMod.id])
+        return ModManagerServiceResult(state: result.state, value: result.value.contains(copy))
     }
 
-    func deleteInstalledModResult(
-        folderName: String
-    ) -> ModManagerServiceResult<Bool> {
-        let token = folderName.normalizedFolderToken
-        guard let mod = state.mods.first(where: {
-            $0.enabledFolderName.normalizedFolderToken == token
-        }) else {
+    func deleteInstalledModResult(_ copy: ModUndoTarget) -> ModManagerServiceResult<Bool> {
+        guard let mod = state.installedMod(copy) else {
             return ModManagerServiceResult(state: state, value: false)
         }
         return deleteModResult(id: mod.id)
@@ -374,24 +366,20 @@ extension ModManagerService {
         return ModManagerServiceResult(state: nextState, value: createdSet)
     }
 
-    func renameSelectedModSet(to requestedName: String) -> ModManagerState {
-        commit(renameSelectedModSet(to: requestedName, in: state))
-    }
-
-    func renameModSetResult(
+    func updateModSetResult(
         id: ModSet.ID,
-        to requestedName: String,
-        expectedName: String? = nil
+        to details: ModSetDetails,
+        expectedDetails: ModSetDetails? = nil
     ) -> ModManagerServiceResult<Bool> {
-        guard let before = state.modSets.first(where: { $0.id == id }),
-              expectedName == nil || before.name == expectedName
+        guard let before = state.modSets.first(where: { $0.id == id })?.details,
+              expectedDetails == nil || before == expectedDetails
         else {
             return ModManagerServiceResult(state: state, value: false)
         }
 
-        let nextState = commit(renameModSet(id: id, to: requestedName, in: state))
-        let didChange = before.name != requestedName
-            && nextState.modSets.first(where: { $0.id == id })?.name == requestedName
+        let nextState = commit(updateModSet(id: id, to: details, in: state))
+        let didChange = before != details
+            && nextState.modSets.first(where: { $0.id == id })?.details == details
         return ModManagerServiceResult(state: nextState, value: didChange)
     }
 
@@ -458,7 +446,10 @@ extension ModManagerService {
     }
 
     func importModSet(fromFileAt url: URL) -> ModManagerState {
-        commit(importModSet(fromFileAt: url, in: state))
+        // Opening a file can launch Seed Box. The import then comes before the
+        // first refresh, when no mods or Mod Sets are loaded yet.
+        let currentState = state.hasLoadedMods ? state : reconcileWithLastReadMods(from: state)
+        return commit(importModSet(fromFileAt: url, in: currentState))
     }
 
     func moveSourceFilesToTrash(
@@ -527,7 +518,7 @@ extension ModManagerService {
     }
 
     /// Called when a main-actor collaborator (Finder reveal, import preview)
-    /// hit a folder-access failure and already cleared the bookmark.
+    /// hit a folder-access failure.
     func noteFolderAccessLost(message: String?) -> ModManagerState {
         var nextState = state
         nextState.hasSavedFolderAccess = false

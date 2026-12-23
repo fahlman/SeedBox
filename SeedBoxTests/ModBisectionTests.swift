@@ -103,6 +103,29 @@ final class ModBisectionTests: XCTestCase {
         XCTAssertEqual(presentation.remainingSuspectNames, ["Alpha", "missing"])
     }
 
+    /// Someone can add a new copy of a mod while a test has the old one off.
+    func testPresentationNamesAModThatHasTwoCopies() {
+        let session = ModBisectionSession(
+            originalEnabledTokens: ["alpha", "bravo"],
+            originalDisabledTokens: [],
+            candidateTokens: ["alpha", "bravo"],
+            testingTokens: ["alpha"],
+            step: 1
+        )
+
+        let presentation = ModBisectionPresentation(
+            session: session,
+            mods: [
+                makeMod(name: "Alpha", folderName: "Alpha"),
+                makeMod(name: "Bravo", folderName: ".Bravo"),
+                makeMod(name: "Bravo", folderName: "Bravo")
+            ]
+        )
+
+        XCTAssertEqual(presentation.enabledForTestNames, ["Alpha"])
+        XCTAssertEqual(presentation.disabledForTestNames, ["Bravo"])
+    }
+
     private func makeMod(name: String, folderName: String) -> ModInfo {
         ModInfo(
             folderName: folderName,

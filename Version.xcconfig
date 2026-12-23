@@ -1,0 +1,4 @@
+// The version and build number of every Seed Box app. Docs/Release.md says when
+// to change them. Debug Tests is never released and sets its own.
+MARKETING_VERSION = 1.0.0
+CURRENT_PROJECT_VERSION = 1

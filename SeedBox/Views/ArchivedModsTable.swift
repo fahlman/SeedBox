@@ -40,7 +40,7 @@ struct ArchivedModsTable: View {
             .width(min: 150, ideal: 180, max: 230)
 
             TableColumn(AppStrings.RestoreHistory.folderColumn) { archivedMod in
-                Text(archivedMod.folderName)
+                Text(archivedMod.enabledFolderName)
                     .lineLimit(1)
             }
         }
