@@ -138,13 +138,12 @@ struct ModManagerPresentationState {
         )
     }
 
-    /// Whether the selected mod can be reverted to its base set state — only
-    /// when the selected set inherits, the mod is locally overridden, and mod
-    /// states are editable.
-    var canRevertSelectedModToBase: Bool {
+    /// Whether a mod can be reverted to its base set state — only when the
+    /// selected set inherits, the mod is locally overridden, and mod states are
+    /// editable.
+    func canRevertToBase(_ mod: ModInfo) -> Bool {
         guard
             canEditDisplayedModStates,
-            let mod = selection.mod,
             let context = selectedSetInheritanceContext
         else {
             return false
