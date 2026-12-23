@@ -106,6 +106,17 @@ struct BisectionSheet: View {
         }
         .padding(24)
         .frame(minWidth: 560)
+        .onChange(of: session.step) {
+            announceNextTest()
+        }
+    }
+
+    /// The next test replaces the last one while VoiceOver is still at the button
+    /// that was pressed, so nothing else would say that anything changed.
+    private func announceNextTest() {
+        var announcement = AttributedString(presentation.stepSummary)
+        announcement.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(announcement).post()
     }
 
     private func labeledSection(
@@ -116,6 +127,7 @@ struct BisectionSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             Label(title, systemImage: systemImage)
                 .font(.headline)
+                .accessibilityAddTraits(.isHeader)
             Text(text)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -133,6 +145,7 @@ struct BisectionSheet: View {
                 .font(.subheadline)
                 .fontWeight(.semibold)
                 .foregroundStyle(tint)
+                .accessibilityAddTraits(.isHeader)
 
             if names.isEmpty {
                 Text(AppStrings.Bisection.noMods)

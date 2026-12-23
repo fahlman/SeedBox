@@ -109,6 +109,9 @@ struct ProblemsSheet: View {
                             Button(AppStrings.Problems.disable) {
                                 disableMod(issue.mod)
                             }
+                            .accessibilityLabel(
+                                spokenName(AppStrings.Problems.disable, for: issue.mod.displayName)
+                            )
                             .disabled(!canManageMods)
                         }
                     }
@@ -185,6 +188,12 @@ struct ProblemsSheet: View {
         }
     }
 
+    /// Every row has the same button, so VoiceOver also says which mod it is for.
+    /// The visible name comes first, because Voice Control listens for it.
+    private func spokenName(_ buttonName: String, for modName: String) -> String {
+        "\(buttonName), \(modName)"
+    }
+
     private func missingDependencyLinks(for mod: ModInfo) -> [(displayName: String, url: URL)] {
         var seenIDs: Set<String> = []
         return (mod.missingRequiredDependencies + mod.missingOptionalDependencies)
@@ -235,6 +244,9 @@ struct ProblemsSheet: View {
                         Button(AppStrings.Problems.keepNewestCopy) {
                             resolveDuplicates(group.id)
                         }
+                        .accessibilityLabel(
+                            spokenName(AppStrings.Problems.keepNewestCopy, for: group.title)
+                        )
                         .font(.callout)
                     }
                 }
