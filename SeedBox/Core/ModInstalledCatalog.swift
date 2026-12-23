@@ -83,8 +83,10 @@ enum ModInstalledCatalog {
     }
 
     /// Matches by manifest unique ID when one is available, falling back to
-    /// the normalized destination folder name. The name of a folder that groups
-    /// other mods never matches, because replacing it would remove them.
+    /// the normalized destination folder name when either mod has no ID. Two
+    /// mods with different IDs are never the same mod, whatever their folders
+    /// are called. The name of a folder that groups other mods never matches,
+    /// because replacing it would remove them.
     static func matchingInstalledMod(
         normalizedUniqueID: String?,
         destinationToken: String,
@@ -100,6 +102,7 @@ enum ModInstalledCatalog {
         return installedMods.first { installedMod in
             installedMod.isDirectlyInsideMods
                 && installedMod.folderName.normalizedFolderToken == destinationToken
+                && (normalizedUniqueID == nil || installedMod.normalizedUniqueID == nil)
         }
     }
 }

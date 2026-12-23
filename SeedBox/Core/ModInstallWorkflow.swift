@@ -100,14 +100,6 @@ enum ModInstallWorkflow {
                             )
                         )
                     }
-                case .alreadyInstalledByFolderName(let existingURL):
-                    result.skipped.append(
-                        ModInstallPlanner.skippedResult(
-                            for: candidate,
-                            existingURL: existingURL,
-                            reason: .alreadyInstalled
-                        )
-                    )
                 case .install(let destinationURL):
                     pendingOperations.append(.install(candidate: candidate, destinationURL: destinationURL))
                 }
@@ -353,13 +345,6 @@ enum ModInstallWorkflow {
                 case .existingDiffers(let match):
                     existingMod = match
                     action = ModInstallPlanner.previewAction(candidate: candidate, existingMod: match)
-                case .alreadyInstalledByFolderName(let existingURL):
-                    existingMod = InstalledModLocation(
-                        url: existingURL,
-                        topFolderURL: existingURL,
-                        manifest: nil
-                    )
-                    action = .alreadyInstalled
                 case .install:
                     existingMod = nil
                     action = .install
