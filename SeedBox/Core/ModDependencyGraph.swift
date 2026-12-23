@@ -161,18 +161,63 @@ struct ModDependencyGraph: Sendable {
         }
     }
 
+    /// What would keep `mod` from loading once it is on: problems with the mods
+    /// it requires, and with the ones they require in turn. The game skips a mod
+    /// when a mod it requires was skipped.
     func requiredIssuesIfEnabled(_ mod: ModInfo) -> [ModDependencyResolution] {
         var enabledModIDs = Set(mods.filter(\.isEnabled).map(\.id))
         enabledModIDs.insert(mod.id)
-        return unsatisfiedRequirements(
-            mod.requiredDependencyRequirements,
-            for: mod,
-            enabledModIDs: enabledModIDs
+        var issues: [ModDependencyResolution] = []
+
+        for requiredMod in chain(from: mod, following: installedRequiredMods(of:)) {
+            for issue in unsatisfiedRequirements(
+                requiredMod.requiredDependencyRequirements,
+                for: requiredMod,
+                enabledModIDs: enabledModIDs
+            ) {
+                let knownIndex = issues.firstIndex {
+                    $0.requirement.normalizedUniqueID == issue.requirement.normalizedUniqueID
+                }
+                if let knownIndex {
+                    // Turning a mod on doesn't help a second mod that needs a
+                    // newer version of it.
+                    if issues[knownIndex].problem == .disabled {
+                        issues[knownIndex] = issue
+                    }
+                } else {
+                    issues.append(issue)
+                }
+            }
+        }
+        return issues
+    }
+
+    /// The enabled mods that stop loading once `mod` is off, including those
+    /// that need it only through another mod.
+    func enabledDependentsIfDisabled(_ mod: ModInfo) -> [ModInfo] {
+        Array(
+            chain(from: mod) { dependents(of: $0).filter(\.isEnabled) }
+                .dropFirst()
         )
     }
 
-    func enabledDependentsIfDisabled(_ mod: ModInfo) -> [ModInfo] {
-        dependents(of: mod).filter(\.isEnabled)
+    /// `mod`, then every mod reached from it through `next`, nearest first and
+    /// each once, so mods that require each other don't loop.
+    private func chain(from mod: ModInfo, following next: (ModInfo) -> [ModInfo]) -> [ModInfo] {
+        var chain = [mod]
+        var seenModIDs: Set<ModInfo.ID> = [mod.id]
+        var index = 0
+        while index < chain.count {
+            chain += next(chain[index]).filter { seenModIDs.insert($0.id).inserted }
+            index += 1
+        }
+        return chain
+    }
+
+    private func installedRequiredMods(of mod: ModInfo) -> [ModInfo] {
+        mod.requiredDependencyRequirements.compactMap {
+            modsByUniqueID[$0.normalizedUniqueID]
+        }
     }
 
     func dependents(of mod: ModInfo) -> [ModInfo] {
