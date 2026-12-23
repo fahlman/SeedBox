@@ -10,15 +10,15 @@ extension ModManagerView {
         case .modSetEditor(let mode):
             ModSetNameSheet(
                 mode: mode,
-                availableBaseSets: mode.supportsBaseSelection
-                    ? presentationState.availableBaseSets(forEditing: mode.editingSetID)
-                    : [],
+                availableBaseSets: presentationState.availableBaseSets(
+                    forEditing: mode.editingSetID
+                ),
                 onCancel: {
                     presentation.dismissSheet()
                 },
-                onCommit: { name, parentID in
+                onCommit: { details in
                     Task {
-                        await commitModSetEditor(mode: mode, name: name, parentID: parentID)
+                        await commitModSetEditor(mode: mode, details: details)
                     }
                 }
             )

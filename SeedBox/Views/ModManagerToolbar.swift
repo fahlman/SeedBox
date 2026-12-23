@@ -9,7 +9,7 @@ struct ModManagerToolbar: ToolbarContent {
         ToolbarItemGroup {
             toolbarButton(.createModSet)
             toolbarButton(.duplicateModSet)
-            toolbarButton(.renameModSet)
+            toolbarButton(.editModSet)
             toolbarButton(.deleteModSet)
             toolbarButton(.compareModSet)
         }

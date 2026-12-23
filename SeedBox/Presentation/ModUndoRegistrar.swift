@@ -155,44 +155,48 @@ enum ModUndoRegistrar {
         undoManager.setActionName(AppStrings.Undo.applyModSet)
     }
 
-    /// Registers undo for renaming a Mod Set. Undo resolves the set by its
-    /// stable identifier and only renames it while it still carries the name
-    /// produced by the original action.
-    static func registerModSetRename(
+    /// Registers undo for editing a Mod Set's name, its base, or both. Undo
+    /// resolves the set by its stable identifier and only runs while the set
+    /// still carries the name and base the original action gave it.
+    static func registerModSetEdit(
         in undoManager: UndoManager,
         viewModel: ModManagerViewModel,
         setID: String,
-        previousName: String,
-        newName: String
+        previousDetails: ModSetDetails,
+        newDetails: ModSetDetails
     ) {
         undoManager.registerUndo(withTarget: viewModel) { viewModel in
             MainActor.assumeIsolated {
                 let stillMatches = viewModel.state.modSets.first(where: {
                     $0.id == setID
-                })?.name == newName
+                })?.details == newDetails
                 guard viewModel.hasPendingUndoOperation || stillMatches else {
                     return
                 }
 
-                registerModSetRename(
+                registerModSetEdit(
                     in: undoManager,
                     viewModel: viewModel,
                     setID: setID,
-                    previousName: newName,
-                    newName: previousName
+                    previousDetails: newDetails,
+                    newDetails: previousDetails
                 )
 
                 viewModel.enqueueUndoOperation {
-                    await viewModel.renameModSet(
+                    await viewModel.updateModSet(
                         id: setID,
-                        to: previousName,
-                        ifNamed: newName
+                        to: previousDetails,
+                        ifCurrently: newDetails
                     )
                 }
             }
         }
 
-        undoManager.setActionName(AppStrings.Undo.renameModSet)
+        undoManager.setActionName(
+            previousDetails.parentID == newDetails.parentID
+                ? AppStrings.Undo.renameModSet
+                : AppStrings.Undo.editModSet
+        )
     }
 
     /// Whether a just-deleted mod can still be restored (its deleted archive is

@@ -81,7 +81,7 @@ struct SeedBoxCommands: Commands {
             Divider()
 
             commandButton(.duplicateModSet)
-            commandButton(.renameModSet)
+            commandButton(.editModSet)
 
             if let exportable = ModManagerViewModel.shared.exportableSelectedModSet() {
                 ShareLink(item: exportable, preview: SharePreview(exportable.name)) {

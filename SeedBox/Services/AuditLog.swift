@@ -16,6 +16,7 @@ enum AuditLogAction: String, Codable, Equatable, Sendable {
     case modSetCreated
     case modSetImported
     case modSetRenamed
+    case modSetBaseChanged
     case modSetApplied
     case modSetDeleted
     case archivesPruned

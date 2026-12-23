@@ -239,6 +239,76 @@ enum ModSetResolver {
         return ancestorIDs(of: proposedParent, in: allSets).contains(childID)
     }
 
+    /// The sets that can serve as a base for the set identified by `setID`, or
+    /// for a new set when it is nil: every set except itself and any that
+    /// already inherits from it.
+    static func availableBaseSets(for setID: String?, in allSets: [ModSet]) -> [ModSet] {
+        guard let setID else {
+            return allSets
+        }
+        return allSets.filter {
+            !wouldCreateCycle(assigning: $0.id, to: setID, in: allSets)
+        }
+    }
+
+    /// Gives `set` another base, or none when `parentID` is nil, while every
+    /// installed mod stays on or off as `set` already resolves it.
+    ///
+    /// Only the stored differences from the base change, so an applied set keeps
+    /// matching the Mods folder and sets that inherit from it don't shift. A
+    /// folder that isn't installed also stays off if `set` had it off, or on if
+    /// `set` turned it on itself. Otherwise it follows the new base.
+    static func changingBase(
+        of set: ModSet,
+        to parentID: String?,
+        installedFolderNames: [String],
+        in allSets: [ModSet]
+    ) -> ModSet {
+        let disabledFolderNames = resolvedDisabledFolderNames(for: set, in: allSets)
+        var rebasedSet = set
+        rebasedSet.parentID = parentID
+        return storing(
+            disabledFolderNames: disabledFolderNames,
+            knownFolderNames: installedFolderNames + set.enabledFolderNames,
+            in: rebasedSet,
+            allSets: allSets
+        )
+    }
+
+    /// Records a full on/off state in `set`. A set with a base stores only its
+    /// differences from the resolved base; any other set stores the whole
+    /// disabled list.
+    ///
+    /// `knownFolderNames` are the folders the state covers. A folder outside it
+    /// that the base disables stays inherited instead of being re-enabled.
+    static func storing(
+        disabledFolderNames: [String],
+        knownFolderNames: [String],
+        in set: ModSet,
+        allSets: [ModSet]
+    ) -> ModSet {
+        var storedSet = set
+        guard
+            let parentID = set.parentID,
+            let parent = allSets.first(where: { $0.id == parentID })
+        else {
+            storedSet.disabledFolderNames = disabledFolderNames
+            storedSet.enabledFolderNames = []
+            return storedSet
+        }
+
+        let disabledTokens = Set(disabledFolderNames.map(\.normalizedFolderToken))
+        let parentDisabledTokens = resolve(parent, in: allSets).disabledFolderTokens
+        storedSet.disabledFolderNames = disabledFolderNames.filter {
+            !parentDisabledTokens.contains($0.normalizedFolderToken)
+        }
+        storedSet.enabledFolderNames = knownFolderNames.filter {
+            let token = $0.normalizedFolderToken
+            return parentDisabledTokens.contains(token) && !disabledTokens.contains(token)
+        }
+        return storedSet
+    }
+
     /// The sets that directly declare `parentID` as their parent.
     ///
     /// Useful when a parent is deleted, so callers can decide how to handle the

@@ -76,6 +76,8 @@ private extension AuditLogAction {
             return AppStrings.AuditActions.modSetImported
         case .modSetRenamed:
             return AppStrings.AuditActions.modSetRenamed
+        case .modSetBaseChanged:
+            return AppStrings.AuditActions.modSetBaseChanged
         case .modSetApplied:
             return AppStrings.AuditActions.modSetApplied
         case .modSetDeleted:

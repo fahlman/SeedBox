@@ -61,54 +61,12 @@ extension ModManagerService {
     /// explicit re-enables) so the relationship to the base set is preserved;
     /// for a standalone set the full disabled list is stored as before.
     func currentStateSnapshot(for set: ModSet, in state: ModManagerState) -> ModSet {
-        let currentDisabledTokens = Set(
-            state.mods
-                .filter { !$0.isEnabled }
-                .map { $0.enabledFolderName.normalizedFolderToken }
+        ModSetResolver.storing(
+            disabledFolderNames: state.mods.filter { !$0.isEnabled }.map(\.enabledFolderName),
+            knownFolderNames: state.mods.map(\.enabledFolderName),
+            in: set,
+            allSets: state.modSets
         )
-        return storedSet(for: set, disabledTokens: currentDisabledTokens, in: state)
-    }
-
-    /// Produces the persisted form of `set` for a desired full set of disabled
-    /// folder tokens. A standalone set stores the full disabled list; an
-    /// inheriting set stores only the difference from its resolved parent.
-    func storedSet(
-        for set: ModSet,
-        disabledTokens: Set<String>,
-        in state: ModManagerState
-    ) -> ModSet {
-        var updatedSet = set
-
-        guard
-            let parentID = set.parentID,
-            let parent = state.modSets.first(where: { $0.id == parentID })
-        else {
-            updatedSet.disabledFolderNames = state.mods
-                .filter { disabledTokens.contains($0.enabledFolderName.normalizedFolderToken) }
-                .map(\.enabledFolderName)
-            updatedSet.enabledFolderNames = []
-            return updatedSet
-        }
-
-        let parentDisabledTokens = ModSetResolver
-            .resolve(parent, in: state.modSets)
-            .disabledFolderTokens
-        var extraDisabled: [String] = []
-        var reEnabled: [String] = []
-        for mod in state.mods {
-            let token = mod.enabledFolderName.normalizedFolderToken
-            let childDisables = disabledTokens.contains(token)
-            let parentDisables = parentDisabledTokens.contains(token)
-            if childDisables, !parentDisables {
-                extraDisabled.append(mod.enabledFolderName)
-            } else if !childDisables, parentDisables {
-                reEnabled.append(mod.enabledFolderName)
-            }
-        }
-
-        updatedSet.disabledFolderNames = extraDisabled
-        updatedSet.enabledFolderNames = reEnabled
-        return updatedSet
     }
 
     func modSetApplyAuditDetails(
@@ -167,26 +125,18 @@ extension ModManagerService {
         }
 
         do {
-            var newSet = try ModSetStore.createSet(
+            // The chosen base can differ from the source's, and the new set
+            // keeps the source's mods on and off either way.
+            let newSet = try ModSetStore.createSet(
                 named: name,
-                from: source,
-                existingSets: nextState.modSets,
-                parentID: resolvedParentID
+                from: ModSetResolver.changingBase(
+                    of: source,
+                    to: resolvedParentID,
+                    installedFolderNames: nextState.mods.map(\.enabledFolderName),
+                    in: nextState.modSets
+                ),
+                existingSets: nextState.modSets
             )
-
-            // When the new set inherits, store its mods as a delta against the
-            // resolved parent rather than a full snapshot. The desired full
-            // state comes from the source set so duplicating preserves it.
-            if resolvedParentID != nil {
-                let sourceDisabledTokens = ModSetResolver
-                    .resolve(source, in: nextState.modSets)
-                    .disabledFolderTokens
-                newSet = storedSet(
-                    for: newSet,
-                    disabledTokens: sourceDisabledTokens,
-                    in: nextState
-                )
-            }
 
             try ModSetStore.saveSet(
                 newSet,
@@ -228,16 +178,11 @@ extension ModManagerService {
         return createModSet(named: name, from: selectedSet, parentID: parentID, in: state)
     }
 
-    func renameSelectedModSet(to requestedName: String, in state: ModManagerState) -> ModManagerState {
-        guard let selectedSetID = state.modSetSelection.selectedSet?.id else {
-            return state
-        }
-        return renameModSet(id: selectedSetID, to: requestedName, in: state)
-    }
-
-    func renameModSet(
+    /// Changes a Mod Set's name, its base, or both in one save. No mod folder
+    /// changes: a new base keeps every installed mod on or off as it is.
+    func updateModSet(
         id: ModSet.ID,
-        to requestedName: String,
+        to details: ModSetDetails,
         in state: ModManagerState
     ) -> ModManagerState {
         var nextState = state
@@ -245,21 +190,27 @@ extension ModManagerService {
             return nextState
         }
 
-        guard var selectedSet = nextState.modSets.first(where: { $0.id == id }) else {
-            return nextState
-        }
-        guard selectedSet.isUserRenamable else {
+        guard
+            let currentSet = nextState.modSets.first(where: { $0.id == id }),
+            currentSet.isUserEditable
+        else {
             return nextState
         }
 
-        let trimmedName = requestedName.trimmingCharacters(in: .whitespacesAndNewlines)
+        let trimmedName = details.name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else {
             record(AppStrings.Status.setNameCannotBeEmpty, in: &nextState)
             return nextState
         }
 
+        let changesName = trimmedName != currentSet.name
+        let changesBase = details.parentID != currentSet.parentID
+        guard changesName || changesBase else {
+            return nextState
+        }
+
         let hasConflict = nextState.modSets.contains { set in
-            set.id != selectedSet.id
+            set.id != currentSet.id
                 && set.name.trimmingCharacters(in: .whitespacesAndNewlines).lowercased()
                 == trimmedName.lowercased()
         }
@@ -268,31 +219,74 @@ extension ModManagerService {
             return nextState
         }
 
-        let oldName = selectedSet.name
-        selectedSet.name = trimmedName
+        var newBase: ModSet?
+        if changesBase, let parentID = details.parentID {
+            newBase = ModSetResolver
+                .availableBaseSets(for: currentSet.id, in: nextState.modSets)
+                .first { $0.id == parentID }
+            guard newBase != nil else {
+                record(
+                    AppStrings.Errors.baseSetUnavailable(for: currentSet.name),
+                    severity: .error,
+                    in: &nextState
+                )
+                return nextState
+            }
+        }
+
+        var updatedSet = currentSet
+        if changesBase {
+            updatedSet = ModSetResolver.changingBase(
+                of: currentSet,
+                to: details.parentID,
+                installedFolderNames: nextState.mods.map(\.enabledFolderName),
+                in: nextState.modSets
+            )
+        }
+        updatedSet.name = trimmedName
 
         do {
             try ModSetStore.saveSet(
-                selectedSet,
+                updatedSet,
                 install: install(for: nextState)
             )
-            record(AppStrings.Status.renamedSet(to: trimmedName), in: &nextState)
-            var refreshedState = refreshedState(from: nextState)
+        } catch {
+            record(AppStrings.Status.couldNotSaveModSet(error.localizedDescription), severity: .error, in: &nextState)
+            return nextState
+        }
+
+        let renamedMessage = AppStrings.Status.renamedSet(to: trimmedName)
+        let changedBaseMessage = newBase.map {
+            AppStrings.Status.changedBaseSet(of: trimmedName, to: $0.name)
+        } ?? AppStrings.Status.removedBaseSet(from: trimmedName)
+        record(changesBase ? changedBaseMessage : renamedMessage, in: &nextState)
+
+        var refreshedState = refreshedState(from: nextState)
+        if changesName {
             audit(
                 .modSetRenamed,
-                summary: refreshedState.activityMessage,
-                subjects: [auditSubjectForModSet(selectedSet)],
+                summary: renamedMessage,
+                subjects: [auditSubjectForModSet(updatedSet)],
                 details: [
-                    "old_name": oldName,
+                    "old_name": currentSet.name,
                     "new_name": trimmedName
                 ],
                 in: &refreshedState
             )
-            return refreshedState
-        } catch {
-            record(AppStrings.Status.couldNotRenameModSet(error.localizedDescription), severity: .error, in: &nextState)
-            return nextState
         }
+        if changesBase {
+            audit(
+                .modSetBaseChanged,
+                summary: changedBaseMessage,
+                subjects: [auditSubjectForModSet(updatedSet)],
+                details: [
+                    "old_base_set_id": currentSet.parentID,
+                    "new_base_set_id": updatedSet.parentID
+                ].compactMapValues { $0 },
+                in: &refreshedState
+            )
+        }
+        return refreshedState
     }
 
     /// Imports a Mod Set from a `.seedboxset` file, adding it under a fresh id
