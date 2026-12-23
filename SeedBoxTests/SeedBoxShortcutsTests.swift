@@ -94,6 +94,28 @@ final class SeedBoxShortcutsTests: SeedBoxTestCase {
         XCTAssertFalse(try mod(named: "Bravo", in: reopened).isEnabled)
     }
 
+    /// A scan of the mods undoes an interrupted move and says so once. That has to
+    /// wait for the window, which can show it.
+    func testListingModSetsLeavesAnInterruptedMoveForTheWindow() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Alpha", in: install)
+        _ = await makeReadyViewModel(for: install, defaults: defaults)
+        let context = install.fileMoveTransactionContext()
+        try FileManager.default.createDirectory(
+            at: context.journalDirectoryURL,
+            withIntermediateDirectories: true
+        )
+        let journal = Data("an interrupted move".utf8)
+        try journal.write(to: context.journalURL)
+
+        let askedByShortcuts = makeViewModel(for: install, defaults: defaults)
+        let listedSets = await askedByShortcuts.modSetSummaries()
+
+        XCTAssertEqual(listedSets.count, 3)
+        XCTAssertEqual(try Data(contentsOf: context.journalURL), journal)
+    }
+
     /// The window remembers the set it shows, and after a relaunch that set gets
     /// every change to a mod. A set that was only opened must not become that one.
     func testOpeningASetThatIsNotInUseNeverChangesItsChoices() async throws {
