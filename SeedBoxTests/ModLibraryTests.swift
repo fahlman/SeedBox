@@ -1075,6 +1075,54 @@ final class ModLibraryTests: SeedBoxTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: archivedURL.path))
     }
 
+    func testArchiveListsAndRestoresAModThatWasOff() throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Alpha", in: install, enabled: false)
+        let mod = try XCTUnwrap(ModLibrary.scan(install: install).first)
+
+        _ = try ModLibrary.archive(mod, into: install)
+
+        let archivedMods = try ModArchive.archivedMods(in: install.archivedModsDirectoryURL)
+        XCTAssertEqual(archivedMods.map(\.displayName), ["Alpha"])
+        let summary = try ModArchive.summary(in: install.archivedModsDirectoryURL)
+        XCTAssertEqual(summary.archivedModCount, 1)
+
+        _ = try ModLibrary.restoreArchivedMods(archivedMods, into: install)
+
+        XCTAssertEqual(
+            modEnabledStates(in: try ModLibrary.scan(install: install)),
+            ["Alpha": false]
+        )
+    }
+
+    func testArchiveListsAModWithItsManifestInASubfolder() throws {
+        let install = try makeInstall()
+        let modURL = install.modDirectoryURL.appendingPathComponent("Wrapper", isDirectory: true)
+        try makeModPackage(name: "Alpha", in: modURL)
+        let mod = try XCTUnwrap(ModLibrary.scan(install: install).first)
+
+        _ = try ModLibrary.archive(mod, into: install)
+
+        let archivedMod = try XCTUnwrap(
+            ModArchive.archivedMods(in: install.archivedModsDirectoryURL).first
+        )
+        XCTAssertEqual(archivedMod.folderName, "Wrapper")
+        XCTAssertEqual(archivedMod.manifest, mod.manifest)
+    }
+
+    func testArchiveSizeIncludesModsThatWereOff() throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Alpha", in: install, enabled: false)
+        let mod = try XCTUnwrap(ModLibrary.scan(install: install).first)
+        let assetData = Data(repeating: 0, count: 256 * 1_024)
+        try assetData.write(to: mod.url.appendingPathComponent("Assets.bin"))
+
+        _ = try ModLibrary.archive(mod, into: install)
+
+        let summary = try ModArchive.summary(in: install.archivedModsDirectoryURL)
+        XCTAssertGreaterThanOrEqual(summary.totalByteCount, Int64(assetData.count))
+    }
+
     func testDeletesArchivedModAndRemovesEmptyContainer() throws {
         let install = try makeInstall()
         let modURL = install.modDirectoryURL.appendingPathComponent("ContentPatcher")

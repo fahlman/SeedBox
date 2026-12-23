@@ -229,13 +229,13 @@ enum ModArchive {
         .filter(isNonSymbolicDirectory)
 
         let archivedMods = containers.flatMap { containerURL -> [ArchivedModInfo] in
+            // A mod that was off when it was archived has a hidden folder.
             let childURLs = (try? fileManager.contentsOfDirectory(
                 at: containerURL,
                 includingPropertiesForKeys: [
                     .isDirectoryKey,
                     .isSymbolicLinkKey
-                ],
-                options: [.skipsHiddenFiles]
+                ]
             )) ?? []
 
             return childURLs.compactMap { childURL in
@@ -243,8 +243,10 @@ enum ModArchive {
                     return nil
                 }
 
-                let manifestURL = childURL.appendingPathComponent("manifest.json")
-                guard fileManager.fileExists(atPath: manifestURL.path) else {
+                guard let manifestURL = ModManifestReader.findManifest(
+                    in: childURL,
+                    fileManager: fileManager
+                ) else {
                     return nil
                 }
 
@@ -553,8 +555,7 @@ enum ModArchive {
                 .isSymbolicLinkKey,
                 .totalFileAllocatedSizeKey,
                 .fileAllocatedSizeKey
-            ],
-            options: [.skipsHiddenFiles]
+            ]
         ) else {
             return totalByteCount
         }
