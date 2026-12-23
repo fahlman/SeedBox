@@ -344,24 +344,20 @@ extension ModManagerService {
         return ModManagerServiceResult(state: nextState, value: createdSet)
     }
 
-    func renameSelectedModSet(to requestedName: String) -> ModManagerState {
-        commit(renameSelectedModSet(to: requestedName, in: state))
-    }
-
-    func renameModSetResult(
+    func updateModSetResult(
         id: ModSet.ID,
-        to requestedName: String,
-        expectedName: String? = nil
+        to details: ModSetDetails,
+        expectedDetails: ModSetDetails? = nil
     ) -> ModManagerServiceResult<Bool> {
-        guard let before = state.modSets.first(where: { $0.id == id }),
-              expectedName == nil || before.name == expectedName
+        guard let before = state.modSets.first(where: { $0.id == id })?.details,
+              expectedDetails == nil || before == expectedDetails
         else {
             return ModManagerServiceResult(state: state, value: false)
         }
 
-        let nextState = commit(renameModSet(id: id, to: requestedName, in: state))
-        let didChange = before.name != requestedName
-            && nextState.modSets.first(where: { $0.id == id })?.name == requestedName
+        let nextState = commit(updateModSet(id: id, to: details, in: state))
+        let didChange = before != details
+            && nextState.modSets.first(where: { $0.id == id })?.details == details
         return ModManagerServiceResult(state: nextState, value: didChange)
     }
 

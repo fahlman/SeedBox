@@ -54,11 +54,18 @@ struct ModSet: Identifiable, Equatable, Sendable {
         isEditable
     }
 
-    var isUserRenamable: Bool {
-        isEditable
-    }
-
     var isUserDeletable: Bool {
         isEditable
     }
+
+    var details: ModSetDetails {
+        ModSetDetails(name: name, parentID: parentID)
+    }
+}
+
+/// The parts of a Mod Set the user edits directly. Which mods it turns on and
+/// off is edited through the mods themselves.
+struct ModSetDetails: Equatable, Sendable {
+    var name: String
+    var parentID: String?
 }

@@ -10,7 +10,7 @@ struct ModManagerActions {
     var showModInspector: () -> Void
     var createModSet: () -> Void
     var duplicateSelectedModSet: () -> Void
-    var renameSelectedModSet: () -> Void
+    var editSelectedModSet: () -> Void
     var deleteSelectedModSet: () -> Void
     var compareSelectedModSet: () -> Void
     var revealModsFolder: () -> Void

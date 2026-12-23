@@ -183,17 +183,18 @@ final class ModUndoRegistrarTests: SeedBoxTestCase {
         await viewModel.createModSet(named: "Favorites")
         let setID = viewModel.state.selectedModSetID
 
-        await viewModel.renameSelectedModSet(to: "Keepers")
+        await viewModel.updateModSet(id: setID, to: ModSetDetails(name: "Keepers"))
         XCTAssertEqual(viewModel.state.modSetSelection.selectedSet?.name, "Keepers")
         undoManager.beginUndoGrouping()
-        ModUndoRegistrar.registerModSetRename(
+        ModUndoRegistrar.registerModSetEdit(
             in: undoManager,
             viewModel: viewModel,
             setID: setID,
-            previousName: "Favorites",
-            newName: "Keepers"
+            previousDetails: ModSetDetails(name: "Favorites"),
+            newDetails: ModSetDetails(name: "Keepers")
         )
         undoManager.endUndoGrouping()
+        XCTAssertEqual(undoManager.undoActionName, AppStrings.Undo.renameModSet)
 
         await viewModel.selectModSet(id: ModSetStore.allSetID)
 
@@ -209,6 +210,43 @@ final class ModUndoRegistrarTests: SeedBoxTestCase {
             viewModel.state.modSets.first(where: { $0.id == setID })?.name == "Keepers"
         }
         XCTAssertEqual(viewModel.state.selectedModSetID, ModSetStore.allSetID)
+    }
+
+    func testUndoEditRestoresNameAndBaseTogether() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Content Patcher", in: install, folderName: "ContentPatcher")
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+
+        await viewModel.createModSet(named: "Favorites")
+        let setID = viewModel.state.selectedModSetID
+        let previous = ModSetDetails(name: "Favorites")
+        let edited = ModSetDetails(name: "Keepers", parentID: ModSetStore.noneSetID)
+        await viewModel.updateModSet(id: setID, to: edited, ifCurrently: previous)
+        undoManager.beginUndoGrouping()
+        ModUndoRegistrar.registerModSetEdit(
+            in: undoManager,
+            viewModel: viewModel,
+            setID: setID,
+            previousDetails: previous,
+            newDetails: edited
+        )
+        undoManager.endUndoGrouping()
+        XCTAssertEqual(undoManager.undoActionName, AppStrings.Undo.editModSet)
+
+        func storedDetails() -> ModSetDetails? {
+            viewModel.state.modSets.first { $0.id == setID }?.details
+        }
+        XCTAssertEqual(storedDetails(), edited)
+
+        undoManager.undo()
+        try await waitUntil { storedDetails() == previous }
+
+        undoManager.redo()
+        try await waitUntil { storedDetails() == edited }
+        XCTAssertEqual(installedState(of: "Content Patcher", in: viewModel), true)
     }
 
     func testUndoDeleteModSetRestoresItByDefinition() async throws {

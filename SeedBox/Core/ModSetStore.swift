@@ -94,20 +94,15 @@ enum ModSetStore {
         return result
     }
 
+    /// Creates a user set under a new id with the source set's base and choices.
     static func createSet(
         named name: String,
         from sourceSet: ModSet,
-        existingSets: [ModSet],
-        parentID: String? = nil
+        existingSets: [ModSet]
     ) throws -> ModSet {
         let trimmedName = name.trimmingCharacters(in: .whitespacesAndNewlines)
         guard !trimmedName.isEmpty else {
-            return ModSet(
-                id: UUID().uuidString,
-                name: AppStrings.ModSetNames.untitledSet,
-                disabledFolderNames: normalizeFolderNames(sourceSet.disabledFolderNames),
-                parentID: parentID
-            )
+            return newSet(named: AppStrings.ModSetNames.untitledSet, from: sourceSet)
         }
 
         let normalizedName = trimmedName.lowercased()
@@ -118,11 +113,16 @@ enum ModSetStore {
             throw ModSetStoreError.duplicateSetName(trimmedName)
         }
 
-        return ModSet(
+        return newSet(named: trimmedName, from: sourceSet)
+    }
+
+    private static func newSet(named name: String, from sourceSet: ModSet) -> ModSet {
+        ModSet(
             id: UUID().uuidString,
-            name: trimmedName,
+            name: name,
             disabledFolderNames: normalizeFolderNames(sourceSet.disabledFolderNames),
-            parentID: parentID
+            parentID: sourceSet.parentID,
+            enabledFolderNames: normalizeFolderNames(sourceSet.enabledFolderNames)
         )
     }
 

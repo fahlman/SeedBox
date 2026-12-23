@@ -198,6 +198,83 @@ final class ModSetInheritanceTests: SeedBoxTestCase {
         XCTAssertEqual(resolved.disabledFolderTokens, ["alpha", "charlie"])
     }
 
+    // MARK: - Changing a base
+
+    func testChangingBaseKeepsEveryInstalledModAsItWas() throws {
+        let oldBase = makeSet(id: "old", disabled: ["Alpha"])
+        let newBase = makeSet(id: "new", disabled: ["Bravo", "Charlie"])
+        let child = makeSet(id: "child", parent: "old", disabled: ["Charlie"])
+        let grandchild = makeSet(id: "grandchild", parent: "child", disabled: ["Delta"])
+        let sets = [oldBase, newBase, child, grandchild]
+
+        let rebased = ModSetResolver.changingBase(
+            of: child,
+            to: "new",
+            installedFolderNames: ["Alpha", "Bravo", "Charlie", "Delta"],
+            in: sets
+        )
+
+        // Alpha was off through the old base, so it becomes the set's own
+        // choice. Bravo was on, so the set re-enables it. Charlie is off in
+        // both, so it is now inherited.
+        XCTAssertEqual(rebased.parentID, "new")
+        XCTAssertEqual(rebased.disabledFolderNames, ["Alpha"])
+        XCTAssertEqual(rebased.enabledFolderNames, ["Bravo"])
+
+        let updatedSets = [oldBase, newBase, rebased, grandchild]
+        for set in [child, grandchild] {
+            XCTAssertEqual(
+                ModSetResolver.resolve(set, in: updatedSets).disabledFolderTokens,
+                ModSetResolver.resolve(set, in: sets).disabledFolderTokens,
+                "\(set.id) should keep the same mods off"
+            )
+        }
+    }
+
+    func testRemovingBaseStoresTheWholeStateInTheSet() throws {
+        let base = makeSet(id: "base", disabled: ["Alpha", "Bravo"])
+        let child = makeSet(
+            id: "child",
+            parent: "base",
+            enabled: ["Bravo"],
+            disabled: ["Charlie"]
+        )
+
+        let rebased = ModSetResolver.changingBase(
+            of: child,
+            to: nil,
+            installedFolderNames: ["Alpha", "Bravo", "Charlie"],
+            in: [base, child]
+        )
+
+        XCTAssertNil(rebased.parentID)
+        XCTAssertEqual(rebased.disabledFolderNames, ["Alpha", "Charlie"])
+        XCTAssertEqual(rebased.enabledFolderNames, [])
+    }
+
+    func testChangingBaseKeepsOwnChoicesForFoldersThatAreNotInstalled() throws {
+        let oldBase = makeSet(id: "old", disabled: ["Bravo"])
+        let newBase = makeSet(id: "new", disabled: ["Bravo", "Charlie"])
+        let child = makeSet(
+            id: "child",
+            parent: "old",
+            enabled: ["Bravo"],
+            disabled: ["Alpha"]
+        )
+
+        let rebased = ModSetResolver.changingBase(
+            of: child,
+            to: "new",
+            installedFolderNames: [],
+            in: [oldBase, newBase, child]
+        )
+
+        // The set chose Alpha off and Bravo on. It never chose Charlie, so
+        // Charlie follows the new base.
+        XCTAssertEqual(rebased.disabledFolderNames, ["Alpha"])
+        XCTAssertEqual(rebased.enabledFolderNames, ["Bravo"])
+    }
+
     // MARK: - Built-in sets
 
     func testChildCanInheritFromBuiltInNoneSet() throws {

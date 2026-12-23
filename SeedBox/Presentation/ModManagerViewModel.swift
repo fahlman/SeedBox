@@ -337,26 +337,15 @@ final class ModManagerViewModel {
     }
 
     @discardableResult
-    func renameSelectedModSet(to requestedName: String) async -> Bool {
-        guard let selectedSet = state.modSetSelection.selectedSet else {
-            return false
-        }
-        return await renameModSet(
-            id: selectedSet.id,
-            to: requestedName
-        )
-    }
-
-    @discardableResult
-    func renameModSet(
+    func updateModSet(
         id: ModSet.ID,
-        to requestedName: String,
-        ifNamed expectedName: String? = nil
+        to details: ModSetDetails,
+        ifCurrently expectedDetails: ModSetDetails? = nil
     ) async -> Bool {
-        let result = await service.renameModSetResult(
+        let result = await service.updateModSetResult(
             id: id,
-            to: requestedName,
-            expectedName: expectedName
+            to: details,
+            expectedDetails: expectedDetails
         )
         commit(result.state)
         return result.value
