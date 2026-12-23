@@ -201,8 +201,10 @@ enum ModLibrarySelection: Hashable, Sendable {
             }
             return fallbackModSetID(in: state)
         case .modSet(let id):
-            let availableIDs = Set(state.modSets.map(\.id))
-            if availableIDs.contains(id) {
+            // An empty list means the sets haven't been read, which is so when a
+            // window opens and while the Mods folder is missing. It doesn't mean
+            // this one is gone.
+            if state.modSets.isEmpty || state.modSets.contains(where: { $0.id == id }) {
                 return selection.id
             }
             return fallbackModSetID(in: state)

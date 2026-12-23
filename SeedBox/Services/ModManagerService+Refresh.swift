@@ -51,8 +51,8 @@ extension ModManagerService {
 
     func reloadModSets(in state: inout ModManagerState) {
         guard state.readiness.canManageMods else {
+            // The selected set stays selected for when the folder is back.
             state.modSets = []
-            setSelectedModSetID(ModSetStore.defaultSetID, in: &state)
             state.appliedModSetID = nil
             return
         }
@@ -108,7 +108,6 @@ extension ModManagerService {
                     detail: AppStrings.Status.couldNotReadModSets(error.localizedDescription)
                 )
             )
-            setSelectedModSetID(ModSetStore.defaultSetID, in: &state)
             state.appliedModSetID = nil
             record(AppStrings.Status.couldNotReadModSets(error.localizedDescription), severity: .error, in: &state)
         }
