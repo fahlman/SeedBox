@@ -120,7 +120,6 @@ struct SettingsView: View {
                 } label: {
                     Label(AppStrings.Settings.chooseLogFolder, systemImage: "folder")
                 }
-                .fileDialogDefaultDirectory(SMAPILogReader.defaultLogFolderURL)
                 .fileImporter(
                     isPresented: $isChoosingLogFolder,
                     allowedContentTypes: [.folder]
@@ -134,6 +133,7 @@ struct SettingsView: View {
                         viewModel.recordSMAPILogFolderSelectionError(error)
                     }
                 }
+                .fileDialogDefaultDirectory(SMAPILogReader.defaultLogFolderURL)
             }
 
             Section(AppStrings.Settings.diagnosticsSection) {
@@ -328,6 +328,7 @@ struct SettingsView: View {
                 viewModel.recordModsFolderSelectionError(error)
             }
         }
+        .fileDialogDefaultDirectory(viewModel.install.modDirectoryURL)
     }
 
     /// Bridges a state-backed value and an async actor-routed setter into a

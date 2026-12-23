@@ -10,10 +10,15 @@ extension ModManagerService {
             return commit(nextState)
         }
 
-        let enabledTokens = nextState.mods
-            .filter(\.isEnabled)
-            .map { $0.enabledFolderName.normalizedFolderToken }
-        guard var session = ModBisection.start(enabledTokens: enabledTokens) else {
+        func tokens(enabled: Bool) -> [String] {
+            nextState.mods
+                .filter { $0.isEnabled == enabled }
+                .map(\.enabledFolderName.normalizedFolderToken)
+        }
+        guard var session = ModBisection.start(
+            enabledTokens: tokens(enabled: true),
+            disabledTokens: tokens(enabled: false)
+        ) else {
             record(AppStrings.Status.bisectionNeedsMoreMods, in: &nextState)
             return commit(nextState)
         }
@@ -23,6 +28,7 @@ extension ModManagerService {
             if Set(session.testingTokens) == Set(session.candidateTokens) {
                 nextState = try applyEnabledTokens(
                     Set(session.originalEnabledTokens),
+                    for: session,
                     in: nextState
                 )
                 record(
@@ -143,7 +149,9 @@ extension ModManagerService {
     }
 
     /// Restores the original enabled states (minus any tokens that should
-    /// stay disabled, such as an identified culprit) and ends the session.
+    /// stay disabled, such as an identified culprit) and ends the session. If
+    /// that fails, the session stays, because it holds the only record of the
+    /// original states and the person can try again.
     private func finishBisection(
         _ session: ModBisectionSession,
         message: String,
@@ -154,7 +162,7 @@ extension ModManagerService {
         let restoredTokens = Set(session.originalEnabledTokens).subtracting(disabledTokens)
 
         do {
-            nextState = try applyEnabledTokens(restoredTokens, in: nextState)
+            nextState = try applyEnabledTokens(restoredTokens, for: session, in: nextState)
         } catch {
             AppLog.bisection.error("Bisection step failed: \(error)")
             record(
@@ -162,7 +170,6 @@ extension ModManagerService {
                 severity: .error,
                 in: &nextState
             )
-            nextState.bisectionSession = nil
             return commit(nextState)
         }
 
@@ -194,25 +201,29 @@ extension ModManagerService {
         session.testingTokens = enabledTokens
             .filter { candidates.contains($0) }
             .sorted()
-        return try applyEnabledTokens(enabledTokens, in: state)
+        return try applyEnabledTokens(enabledTokens, for: session, in: state)
     }
 
-    /// Renames mod folders so exactly the given tokens are enabled. Unlike
-    /// normal toggling, this never writes back to the selected mod set: test
-    /// configurations are temporary by definition.
+    /// Renames mod folders so that, of the mods the session started with,
+    /// exactly the given tokens are enabled.
     private func applyEnabledTokens(
         _ enabledTokens: Set<String>,
+        for session: ModBisectionSession,
         in state: ModManagerState
     ) throws -> ModManagerState {
         var nextState = state
         let mods = nextState.mods
         let currentInstall = install(for: nextState)
+        let sessionTokens = Set(session.originalEnabledTokens + session.originalDisabledTokens)
         try performWithFolderAccess(state: &nextState) {
             _ = try ModLibrary.applyEnabledStates(
                 to: mods,
                 install: currentInstall,
-                shouldEnable: {
-                    enabledTokens.contains($0.enabledFolderName.normalizedFolderToken)
+                shouldEnable: { mod in
+                    let token = mod.enabledFolderName.normalizedFolderToken
+                    return sessionTokens.contains(token)
+                        ? enabledTokens.contains(token)
+                        : mod.isEnabled
                 }
             )
         }

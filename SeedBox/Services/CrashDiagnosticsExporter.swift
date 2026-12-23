@@ -683,7 +683,6 @@ private struct InventorySummary: Encodable {
     var mods: [ModSummary]
 
     init(state: ModManagerState) {
-        let availableUpdateIDs = Set(state.availableUpdates.map(\.modID))
         let smapiVersionIssueFolderNames = Set(state.smapiVersionIssues.map(\.folderName))
         let lastSessionIssueFolderNames = Set(state.lastSessionIssues.map(\.mod.folderName))
 
@@ -694,12 +693,7 @@ private struct InventorySummary: Encodable {
         duplicateGroupCount = state.duplicateGroups.count
         archivedModCount = state.archiveSummary.archivedModCount
         archiveByteCount = state.archiveSummary.totalByteCount
-        availableUpdateCount = state.mods.filter { mod in
-            guard let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID else {
-                return false
-            }
-            return availableUpdateIDs.contains(uniqueID)
-        }.count
+        availableUpdateCount = state.mods.filter { state.availableUpdate(for: $0) != nil }.count
         detectedSMAPIVersion = state.detectedSMAPIVersion
         availableSMAPIUpdateVersion = state.smapiUpdate?.latestVersion
         modsWithMissingRequiredDependencies = state.mods.filter(\.hasMissingRequiredDependencies).count
@@ -709,10 +703,9 @@ private struct InventorySummary: Encodable {
         mods = state.mods
             .sorted { $0.displayName.localizedCaseInsensitiveCompare($1.displayName) == .orderedAscending }
             .map { mod in
-                let normalizedUniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID
-                return ModSummary(
+                ModSummary(
                     mod: mod,
-                    updateAvailable: normalizedUniqueID.map { availableUpdateIDs.contains($0) } ?? false,
+                    updateAvailable: state.availableUpdate(for: mod) != nil,
                     hasSMAPIVersionIssue: smapiVersionIssueFolderNames.contains(mod.folderName),
                     hasLastSessionIssue: lastSessionIssueFolderNames.contains(mod.folderName)
                 )

@@ -7,6 +7,9 @@ struct ModBisectionSession: Codable, Equatable, Sendable {
     /// Folder tokens of every mod that was enabled when the search started,
     /// restored when the search ends.
     var originalEnabledTokens: [String]
+    /// Folder tokens of every mod that was off when the search started. A mod
+    /// in neither list arrived later, and the search leaves it alone.
+    var originalDisabledTokens: [String]
     /// Folder tokens still under suspicion.
     var candidateTokens: [String]
     /// The suspects enabled in the current test configuration.
@@ -31,7 +34,10 @@ enum ModBisectionOutcome: Equatable, Sendable {
 }
 
 enum ModBisection {
-    static func start(enabledTokens: [String]) -> ModBisectionSession? {
+    static func start(
+        enabledTokens: [String],
+        disabledTokens: [String]
+    ) -> ModBisectionSession? {
         let candidates = enabledTokens.sorted()
         guard candidates.count >= 2 else {
             return nil
@@ -39,6 +45,7 @@ enum ModBisection {
 
         return ModBisectionSession(
             originalEnabledTokens: candidates,
+            originalDisabledTokens: disabledTokens.sorted(),
             candidateTokens: candidates,
             testingTokens: testingHalf(of: candidates),
             step: 1
