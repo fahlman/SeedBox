@@ -138,6 +138,34 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         XCTAssertEqual(disabledState.filteredMods.map(\.displayName), ["Inactive Mod"])
     }
 
+    func testEmptyModListSaysWhyItIsEmpty() throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Active Mod", in: install)
+        let installed = makeState(install: install, mods: try ModLibrary.scan(install: install))
+        let nothingInstalled = makeState(install: install, mods: [])
+        func reason(
+            _ state: ModManagerState,
+            search: String = "",
+            smartSet: SmartModSet? = nil
+        ) -> EmptyModListReason? {
+            ModManagerPresentationState(
+                state: state,
+                searchText: search,
+                selectedModIDs: [],
+                selectedLibraryItemID: smartSet.map(ModLibrarySelection.smartID)
+                    ?? ModLibrarySelection.initialID
+            ).emptyModListReason
+        }
+
+        XCTAssertNil(reason(installed))
+        XCTAssertNil(reason(installed, search: "active"))
+        XCTAssertEqual(reason(installed, search: "missing"), .noSearchResults)
+        XCTAssertEqual(reason(installed, search: "active", smartSet: .disabled), .noSearchResults)
+        XCTAssertEqual(reason(installed, search: "  ", smartSet: .disabled), .emptySmartModSet)
+        XCTAssertEqual(reason(nothingInstalled), .noInstalledMods)
+        XCTAssertEqual(reason(nothingInstalled, search: "active"), .noInstalledMods)
+    }
+
     func testSmartModSetFiltersUpdatesAvailable() throws {
         let install = try makeInstall()
         let updatedURL = install.modDirectoryURL.appendingPathComponent("UpdateMe")
