@@ -19,6 +19,7 @@ extension ModManagerService {
             state.mods = scanResult.mods
             state.invalidModFolders = scanResult.invalidFolders
             state.hasLoadedMods = true
+            updateInterruptedMoveIssue(scanResult.interruptedMove, in: &state)
         } catch is SecurityScopedFolderAccessError {
             state.mods = []
             state.invalidModFolders = []
@@ -28,6 +29,31 @@ extension ModManagerService {
             state.invalidModFolders = []
             state.hasLoadedMods = false
             record(AppStrings.Status.couldNotReadMods(error.localizedDescription), severity: .error, in: &state)
+        }
+    }
+
+    /// Lists an interrupted move under Problems. One that is still being retried
+    /// goes away once a scan undoes it. Any other stays until Seed Box quits,
+    /// because no later scan finds it again.
+    private func updateInterruptedMoveIssue(
+        _ interruptedMove: InterruptedMoveIssue?,
+        in state: inout ModManagerState
+    ) {
+        let retriedIssueID = "interrupted-move-retried"
+        let previousIssues = state.dataStoreIssues
+        state.dataStoreIssues.removeAll { $0.id == retriedIssueID }
+        guard let interruptedMove else {
+            return
+        }
+
+        let issue = DataStoreIssue(
+            id: interruptedMove.willRetry ? retriedIssueID : "interrupted-move-\(UUID().uuidString)",
+            title: AppStrings.Problems.interruptedMove,
+            detail: interruptedMove.detail
+        )
+        state.dataStoreIssues.append(issue)
+        if !previousIssues.contains(issue) {
+            record(issue.detail, severity: .error, in: &state)
         }
     }
 
@@ -141,6 +167,8 @@ extension ModManagerService {
                 source: "automatic",
                 in: &state
             )
+        } catch InterruptedMoveError.undoPending {
+            // The scan has already listed it under Problems.
         } catch {
             record(AppStrings.Status.couldNotPruneArchivedMods(error.localizedDescription), severity: .error, in: &state)
         }

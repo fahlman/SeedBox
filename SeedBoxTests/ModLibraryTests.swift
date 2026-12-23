@@ -1199,7 +1199,7 @@ final class ModLibraryTests: SeedBoxTestCase {
 
         let deletedCount = try ModLibrary.deleteArchivedMods(
             [archivedMod],
-            archiveDirectory: install.archivedModsDirectoryURL
+            in: install
         )
 
         XCTAssertEqual(deletedCount, 1)
@@ -1230,7 +1230,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         XCTAssertThrowsError(
             try ModLibrary.deleteArchivedMods(
                 [forgedArchivedMod],
-                archiveDirectory: install.archivedModsDirectoryURL
+                in: install
             )
         ) { error in
             XCTAssertEqual(error as? ModLibraryError, .archivedModOutsideArchive(outsideModURL))
@@ -1258,7 +1258,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         XCTAssertThrowsError(
             try ModLibrary.deleteArchivedMods(
                 [forgedArchivedMod],
-                archiveDirectory: install.archivedModsDirectoryURL
+                in: install
             )
         ) { error in
             XCTAssertEqual(error as? ModLibraryError, .archivedModOutsideArchive(outsideModURL))

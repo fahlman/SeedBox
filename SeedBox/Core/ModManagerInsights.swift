@@ -57,6 +57,14 @@ struct InvalidModFolder: Identifiable, Equatable, Sendable {
 struct ModLibraryScanResult: Equatable, Sendable {
     var mods: [ModInfo]
     var invalidFolders: [InvalidModFolder]
+    var interruptedMove: InterruptedMoveIssue?
+}
+
+/// A folder move that was interrupted and couldn't be undone.
+struct InterruptedMoveIssue: Equatable, Sendable {
+    var detail: String
+    /// Whether the next scan tries to undo the move again.
+    var willRetry: Bool
 }
 
 enum ModManagerInsights {
