@@ -317,7 +317,7 @@ final class UserSmartModSetStoreTests: SeedBoxTestCase {
 
         let recoveryDirectory = smartStoreURL
             .deletingLastPathComponent()
-            .appendingPathComponent("Recovered Data", isDirectory: true)
+            .appendingPathComponent(RecoveredData.folderName, isDirectory: true)
         let recoveredURL = try XCTUnwrap(
             FileManager.default.contentsOfDirectory(
                 at: recoveryDirectory,

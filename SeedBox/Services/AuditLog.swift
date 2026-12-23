@@ -88,7 +88,40 @@ enum AuditLogStore {
     static let storedEntryLimit = 1_000
 
     private struct StoredAuditLog: Codable {
-        var entries: [AuditLogEntry]
+        var entries: [StoredEntry] = []
+
+        var readableEntries: [AuditLogEntry] {
+            entries.compactMap { storedEntry in
+                guard case .readable(let entry) = storedEntry else {
+                    return nil
+                }
+                return entry
+            }
+        }
+    }
+
+    /// An entry this version can't read, such as one with an action that a newer
+    /// version added, stays in the file unchanged and doesn't affect the rest.
+    private enum StoredEntry: Codable {
+        case readable(AuditLogEntry)
+        case unreadable(PropertyListValue)
+
+        init(from decoder: Decoder) throws {
+            do {
+                self = .readable(try AuditLogEntry(from: decoder))
+            } catch is DecodingError {
+                self = .unreadable(try PropertyListValue(from: decoder))
+            }
+        }
+
+        func encode(to encoder: Encoder) throws {
+            switch self {
+            case .readable(let entry):
+                try entry.encode(to: encoder)
+            case .unreadable(let value):
+                try value.encode(to: encoder)
+            }
+        }
     }
 
     private static let logger = Logger(
@@ -118,44 +151,54 @@ enum AuditLogStore {
             timeIntervalSince1970: floor(entry.timestamp.timeIntervalSince1970)
         )
 
-        var entries = try loadEntries(from: logURL)
-        entries.append(persistedEntry)
-        let normalizedRetentionLimit = max(retentionLimit, recentEntryLimit)
-        if entries.count > normalizedRetentionLimit {
-            entries = Array(entries.suffix(normalizedRetentionLimit))
+        var storedLog: StoredAuditLog
+        do {
+            storedLog = try loadStoredLog(from: logURL)
+        } catch is DecodingError {
+            // Without this, a damaged file would block every later entry.
+            let recoveryURL = try RecoveredData.preserve(logURL, fileManager: fileManager)
+            logger.error(
+                "Kept an unreadable activity log as \(recoveryURL.lastPathComponent, privacy: .public)"
+            )
+            storedLog = StoredAuditLog()
         }
-        try saveEntries(entries, to: logURL, fileManager: fileManager)
+        storedLog.entries.append(.readable(persistedEntry))
+        let normalizedRetentionLimit = max(retentionLimit, recentEntryLimit)
+        if storedLog.entries.count > normalizedRetentionLimit {
+            storedLog.entries = Array(storedLog.entries.suffix(normalizedRetentionLimit))
+        }
+        try save(storedLog, to: logURL)
         logger.info(
             "\(persistedEntry.action.rawValue, privacy: .public): \(consoleSummary(for: persistedEntry), privacy: .private)"
         )
-        return Array(entries.suffix(recentEntryLimit))
+        return Array(storedLog.readableEntries.suffix(recentEntryLimit))
     }
 
     static func loadEntries(
         from logURL: URL,
         limit: Int? = nil
     ) throws -> [AuditLogEntry] {
+        let entries = try loadStoredLog(from: logURL).readableEntries
+        return limit.map { Array(entries.suffix($0)) } ?? entries
+    }
+
+    private static func loadStoredLog(from logURL: URL) throws -> StoredAuditLog {
         guard FileManager.default.fileExists(atPath: logURL.path) else {
-            return []
+            return StoredAuditLog()
         }
 
         let data = try Data(contentsOf: logURL)
         guard !data.isEmpty else {
-            return []
+            return StoredAuditLog()
         }
 
-        let storedLog = try PropertyListDecoder().decode(StoredAuditLog.self, from: data)
-        return limit.map { Array(storedLog.entries.suffix($0)) } ?? storedLog.entries
+        return try PropertyListDecoder().decode(StoredAuditLog.self, from: data)
     }
 
-    private static func saveEntries(
-        _ entries: [AuditLogEntry],
-        to logURL: URL,
-        fileManager: FileManager
-    ) throws {
+    private static func save(_ storedLog: StoredAuditLog, to logURL: URL) throws {
         let encoder = PropertyListEncoder()
         encoder.outputFormat = .xml
-        let data = try encoder.encode(StoredAuditLog(entries: entries))
+        let data = try encoder.encode(storedLog)
         try data.write(to: logURL, options: .atomic)
     }
 
