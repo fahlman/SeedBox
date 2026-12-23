@@ -10,6 +10,32 @@ final class ModUpdateCheckTests: SeedBoxTestCase {
         )
     }
 
+    func testRequestLeavesOutVersionsTheServiceCannotRead() throws {
+        let body = try SMAPIModUpdateClient.requestBody(
+            for: [
+                ModUpdateQuery(uniqueID: "Test.Good", installedVersion: " 1.2.3-beta.4 ", updateKeys: []),
+                ModUpdateQuery(uniqueID: "Test.Bad", installedVersion: "not a version", updateKeys: [])
+            ],
+            apiVersion: "unknown"
+        )
+        let request = try XCTUnwrap(JSONSerialization.jsonObject(with: body) as? [String: Any])
+        let mods = try XCTUnwrap(request["mods"] as? [[String: Any]])
+
+        XCTAssertEqual(mods.map { $0["id"] as? String }, ["Test.Good", "Test.Bad"])
+        XCTAssertEqual(mods.map { $0["installedVersion"] as? String }, ["1.2.3-beta.4", nil])
+        XCTAssertEqual(request["apiVersion"] as? String, SMAPIModUpdateClient.fallbackAPIVersion)
+    }
+
+    func testKnowsWhichVersionsTheServiceCanRead() {
+        for version in ["1.0", "0.1.0", "1.0.0-unofficial.1-author", "1.0.0-beta.2+build.5"] {
+            XCTAssertEqual(SMAPIModUpdateClient.readableVersion(version), version)
+        }
+        for version in ["", "1", "v1.0.0", "1.0.01", "1.0.0-", "1.0.0-beta..2", "1.0.0 beta", "1.2.3.4", "0.0.0", "3000000000.0"] {
+            XCTAssertNil(SMAPIModUpdateClient.readableVersion(version), version)
+        }
+        XCTAssertNil(SMAPIModUpdateClient.readableVersion(nil))
+    }
+
     func testClientRejectsResponseWhoseDeclaredSizeExceedsLimit() async {
         let configuration = URLSessionConfiguration.ephemeral
         configuration.protocolClasses = [OversizedResponseURLProtocol.self]
