@@ -273,6 +273,89 @@ final class ModSetInheritanceTests: SeedBoxTestCase {
         // Charlie follows the new base.
         XCTAssertEqual(rebased.disabledFolderNames, ["Alpha"])
         XCTAssertEqual(rebased.enabledFolderNames, ["Bravo"])
+
+        // No Mods doesn't list a mod that isn't installed.
+        let noMods = makeSet(id: ModSetStore.noneSetID)
+        let rebasedOnNoMods = ModSetResolver.changingBase(
+            of: child,
+            to: noMods.id,
+            installedFolderNames: [],
+            in: [oldBase, noMods, child]
+        )
+        XCTAssertEqual(rebasedOnNoMods.disabledFolderNames, ["Alpha"])
+        XCTAssertEqual(rebasedOnNoMods.enabledFolderNames, ["Bravo"])
+    }
+
+    // MARK: - Recording changes
+
+    func testRecordingChangesKeepsEveryOtherChoice() throws {
+        let base = makeSet(id: "base", disabled: ["Alpha", "Bravo"])
+        let child = makeSet(
+            id: "child",
+            parent: "base",
+            enabled: ["Alpha"],
+            disabled: ["Charlie"]
+        )
+        let standalone = makeSet(id: "standalone", disabled: ["Alpha", "Charlie"])
+        let sets = [base, child, standalone]
+
+        // Bravo was turned on and Delta off. Echo is off in the Mods folder but
+        // didn't change, and Alpha and Charlie aren't installed.
+        func recorded(in set: ModSet) -> ModSet {
+            ModSetResolver.recordingChanges(
+                from: [
+                    makeMod("Bravo", enabled: false),
+                    makeMod("Delta", enabled: true),
+                    makeMod("Echo", enabled: false)
+                ],
+                to: [
+                    makeMod("Bravo", enabled: true),
+                    makeMod("Delta", enabled: false),
+                    makeMod("Echo", enabled: false)
+                ],
+                in: set,
+                allSets: sets
+            )
+        }
+
+        let recordedChild = recorded(in: child)
+        XCTAssertEqual(Set(recordedChild.disabledFolderNames), ["Charlie", "Delta"])
+        XCTAssertEqual(Set(recordedChild.enabledFolderNames), ["Alpha", "Bravo"])
+
+        let recordedStandalone = recorded(in: standalone)
+        XCTAssertEqual(
+            Set(recordedStandalone.disabledFolderNames),
+            ["Alpha", "Charlie", "Delta"]
+        )
+        XCTAssertEqual(recordedStandalone.enabledFolderNames, [])
+    }
+
+    /// A base's file can be unreadable for a while. The set must still have its
+    /// own choices when the base is back.
+    func testRecordingChangesKeepsWhatASetTurnsOnWhileABaseIsMissing() throws {
+        let root = makeSet(id: "root", disabled: ["Alpha", "Bravo", "Charlie"])
+        let base = makeSet(id: "base", parent: "root")
+        let child = makeSet(id: "child", parent: "base", enabled: ["Alpha"], disabled: ["Echo"])
+
+        for readableSets in [[child], [base, child]] {
+            let recorded = ModSetResolver.recordingChanges(
+                from: [
+                    makeMod("Bravo", enabled: false),
+                    makeMod("Delta", enabled: true)
+                ],
+                to: [
+                    makeMod("Bravo", enabled: true),
+                    makeMod("Delta", enabled: false)
+                ],
+                in: child,
+                allSets: readableSets
+            )
+
+            XCTAssertEqual(
+                ModSetResolver.resolve(recorded, in: [root, base, recorded]).disabledFolderTokens,
+                ["charlie", "delta", "echo"]
+            )
+        }
     }
 
     // MARK: - Built-in sets
@@ -344,6 +427,16 @@ final class ModSetInheritanceTests: SeedBoxTestCase {
     }
 
     // MARK: - Helpers
+
+    private func makeMod(_ name: String, enabled: Bool) -> ModInfo {
+        let folderName = enabled ? name : ".\(name)"
+        return ModInfo(
+            folderName: folderName,
+            url: temporaryDirectory.appendingPathComponent(folderName, isDirectory: true),
+            isEnabled: enabled,
+            manifest: nil
+        )
+    }
 
     private func makeSet(
         id: String,

@@ -1,7 +1,12 @@
 import Foundation
 
 extension ModManagerService {
-    func saveCurrentStateToSelectedModSet(
+    /// Saves what changed about the installed mods since `previousState` into the
+    /// selected set. Only those changes are saved, never the whole Mods folder:
+    /// the selected set may not be the one that is applied, and a mod can be
+    /// missing for a while.
+    func saveModChangesToSelectedModSet(
+        since previousState: ModManagerState,
         in state: ModManagerState,
         recordingSuccess successMessage: String? = nil
     ) -> ModManagerState {
@@ -11,7 +16,7 @@ extension ModManagerService {
             return nextState
         }
         guard selectedSet.isUserEditable else {
-            if modSetMatchesCurrentMods(selectedSet, in: nextState) {
+            if ModSetResolver.matches(selectedSet, mods: nextState.mods, in: nextState.modSets) {
                 nextState.appliedModSetID = selectedSet.id
             } else if nextState.appliedModSetID == selectedSet.id {
                 nextState.appliedModSetID = nil
@@ -19,7 +24,15 @@ extension ModManagerService {
             return nextState
         }
         do {
-            try saveCurrentState(to: selectedSet, in: nextState)
+            try ModSetStore.saveSet(
+                ModSetResolver.recordingChanges(
+                    from: previousState.mods,
+                    to: nextState.mods,
+                    in: selectedSet,
+                    allSets: nextState.modSets
+                ),
+                install: install(for: nextState)
+            )
             nextState.appliedModSetID = selectedSet.id
             record(successMessage ?? AppStrings.Status.updatedModSet(selectedSet.name), in: &nextState)
             return refreshedState(from: nextState)
@@ -41,32 +54,6 @@ extension ModManagerService {
                 install: install(for: currentState)
             )
         }
-    }
-
-    func saveCurrentState(to set: ModSet, in state: ModManagerState) throws {
-        guard set.isUserEditable else {
-            return
-        }
-
-        let updatedSet = currentStateSnapshot(for: set, in: state)
-
-        try ModSetStore.saveSet(
-            updatedSet,
-            install: install(for: state)
-        )
-    }
-
-    /// Captures the live mod state into `set`. For an inheriting set the state
-    /// is stored as a delta against the resolved parent (extra disables and
-    /// explicit re-enables) so the relationship to the base set is preserved;
-    /// for a standalone set the full disabled list is stored as before.
-    func currentStateSnapshot(for set: ModSet, in state: ModManagerState) -> ModSet {
-        ModSetResolver.storing(
-            disabledFolderNames: state.mods.filter { !$0.isEnabled }.map(\.enabledFolderName),
-            knownFolderNames: state.mods.map(\.enabledFolderName),
-            in: set,
-            allSets: state.modSets
-        )
     }
 
     func modSetApplyAuditDetails(
@@ -94,13 +81,6 @@ extension ModManagerService {
         return details
     }
 
-    func saveCurrentStateIfEditable(to set: ModSet, in state: ModManagerState) throws {
-        guard set.isUserEditable else {
-            return
-        }
-
-        try saveCurrentState(to: set, in: state)
-    }
     func createModSet(
         named name: String,
         from sourceSet: ModSet? = nil,
@@ -370,11 +350,6 @@ extension ModManagerService {
         }
 
         do {
-            if !isReapplyingSelectedSet,
-               let previousSet = nextState.modSetSelection.selectedSet {
-                try saveCurrentStateIfEditable(to: previousSet, in: nextState)
-            }
-
             let resolved = ModSetResolver.resolve(setToApply, in: nextState.modSets)
             let changedCount = try applyModSet(setToApply, in: nextState, state: &nextState)
             setSelectedModSetID(id, in: &nextState)

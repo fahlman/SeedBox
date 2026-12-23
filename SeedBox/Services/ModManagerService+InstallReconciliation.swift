@@ -91,6 +91,7 @@ extension ModManagerService {
 
             let savedState = saveSelectedModSetIfNeeded(
                 afterInstalling: installResult,
+                since: state,
                 changeMessage: changeMessage,
                 in: nextState
             )
@@ -141,7 +142,8 @@ extension ModManagerService {
                     shouldEnableAddedMod(
                         mod,
                         defaultShouldEnable: shouldEnable,
-                        appliedModSetID: effectiveAppliedModSetID
+                        appliedModSetID: effectiveAppliedModSetID,
+                        in: state
                     )
                 )
             }
@@ -165,6 +167,9 @@ extension ModManagerService {
                 }
             }
 
+            // The added mods may have been on or off differently from the applied
+            // set until now, so refreshing has to check it again.
+            nextState.appliedModSetID = effectiveAppliedModSetID
             nextState = refreshedState(from: nextState)
             let finalAddedURLs = finalAddedModURLs(
                 matching: addedTokens,
@@ -173,13 +178,19 @@ extension ModManagerService {
             )
 
             record(changeMessage, in: &nextState)
-            var savedState = saveCurrentStateToSelectedModSet(
-                in: nextState,
-                recordingSuccess: AppStrings.Status.updatedModSet(
-                    after: changeMessage,
-                    setName: nextState.modSetSelection.selectedSetName
+            // A selected set that isn't applied keeps its own choice for a mod
+            // that came back, whatever happened to the mod here.
+            var savedState = nextState
+            if nextState.selectedModSetID == effectiveAppliedModSetID {
+                savedState = saveModChangesToSelectedModSet(
+                    since: state,
+                    in: nextState,
+                    recordingSuccess: AppStrings.Status.updatedModSet(
+                        after: changeMessage,
+                        setName: nextState.modSetSelection.selectedSetName
+                    )
                 )
-            )
+            }
             var details = source.details
             details["installed_state"] = installedStateDescription(
                 for: addedMods.map { enablementByModID[$0.id] ?? shouldEnable },
@@ -269,6 +280,7 @@ extension ModManagerService {
 
     func saveSelectedModSetIfNeeded(
         afterInstalling installResult: ModInstallResult,
+        since previousState: ModManagerState,
         changeMessage: String,
         in state: ModManagerState
     ) -> ModManagerState {
@@ -276,7 +288,8 @@ extension ModManagerService {
             return state
         }
 
-        return saveCurrentStateToSelectedModSet(
+        return saveModChangesToSelectedModSet(
+            since: previousState,
             in: state,
             recordingSuccess: AppStrings.Status.updatedModSet(
                 after: changeMessage,

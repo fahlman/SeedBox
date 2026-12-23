@@ -75,12 +75,12 @@ extension ModManagerService {
             }
             if let appliedSet = state.appliedModSetID.flatMap({ appliedID in
                 loadedSets.first { $0.id == appliedID }
-            }), !modSetMatchesCurrentMods(appliedSet, in: state) {
+            }), !ModSetResolver.matches(appliedSet, mods: state.mods, in: state.modSets) {
                 state.appliedModSetID = nil
             }
             if state.appliedModSetID == nil,
                let selectedSet = state.modSetSelection.selectedSet,
-               modSetMatchesCurrentMods(selectedSet, in: state) {
+               ModSetResolver.matches(selectedSet, mods: state.mods, in: state.modSets) {
                 state.appliedModSetID = selectedSet.id
             }
             if let issue = loadResult.issues.first {

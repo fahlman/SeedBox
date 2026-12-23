@@ -182,14 +182,6 @@ enum ModSetResolver {
         return (chain, hasMissingParent, hasCycle)
     }
 
-    static func disabledFolderTokens(for set: ModSet) -> Set<String> {
-        resolve(set).disabledFolderTokens
-    }
-
-    static func disabledFolderTokens(for set: ModSet, in allSets: [ModSet]) -> Set<String> {
-        resolve(set, in: allSets).disabledFolderTokens
-    }
-
     static func isEnabled(_ mod: ModInfo, applying set: ModSet) -> Bool {
         resolve(set).isEnabled(mod)
     }
@@ -275,12 +267,52 @@ enum ModSetResolver {
         )
     }
 
+    /// Records in `set` the mods that were added, turned on, or turned off
+    /// between two scans. Every other folder keeps the choice `set` has for it,
+    /// whether or not it is installed and whether or not `set` is applied.
+    static func recordingChanges(
+        from previousMods: [ModInfo],
+        to mods: [ModInfo],
+        in set: ModSet,
+        allSets: [ModSet]
+    ) -> ModSet {
+        func isEnabledByFolderName(_ mods: [ModInfo]) -> [String: Bool] {
+            // Two copies of a mod share a folder name when one of them is off.
+            Dictionary(
+                mods.map { ($0.enabledFolderName, $0.isEnabled) },
+                uniquingKeysWith: { $0 && $1 }
+            )
+        }
+
+        let previousStates = isEnabledByFolderName(previousMods)
+        let changes = isEnabledByFolderName(mods).filter { previousStates[$0.key] != $0.value }
+        let changedTokens = Set(changes.keys.map(\.normalizedFolderToken))
+        func isUnchanged(_ folderName: String) -> Bool {
+            !changedTokens.contains(folderName.normalizedFolderToken)
+        }
+        return storing(
+            disabledFolderNames: set.disabledFolderNames.filter(isUnchanged)
+                + changes.filter { !$0.value }.keys,
+            knownFolderNames: set.enabledFolderNames.filter(isUnchanged)
+                + changes.keys,
+            in: set,
+            allSets: allSets
+        )
+    }
+
     /// Records a full on/off state in `set`. A set with a base stores only its
     /// differences from the resolved base; any other set stores the whole
     /// disabled list.
     ///
     /// `knownFolderNames` are the folders the state covers. A folder outside it
     /// that the base disables stays inherited instead of being re-enabled.
+    ///
+    /// A mod that `set` already turns on itself stays its own choice even if the
+    /// base has it on. No Mods and Default list only the mods installed right
+    /// now, so they say nothing about a mod that is missing.
+    ///
+    /// A base can be missing for a while, when its file can't be read. What it
+    /// turns off isn't known then, so the set keeps the whole state itself.
     static func storing(
         disabledFolderNames: [String],
         knownFolderNames: [String],
@@ -288,25 +320,43 @@ enum ModSetResolver {
         allSets: [ModSet]
     ) -> ModSet {
         var storedSet = set
-        guard
-            let parentID = set.parentID,
-            let parent = allSets.first(where: { $0.id == parentID })
-        else {
+        guard let parentID = set.parentID else {
             storedSet.disabledFolderNames = disabledFolderNames
             storedSet.enabledFolderNames = []
             return storedSet
         }
 
         let disabledTokens = Set(disabledFolderNames.map(\.normalizedFolderToken))
-        let parentDisabledTokens = resolve(parent, in: allSets).disabledFolderTokens
+        let parent = allSets.first { $0.id == parentID }.map { resolve($0, in: allSets) }
+        guard let parent, !parent.hasMissingParent else {
+            storedSet.disabledFolderNames = disabledFolderNames
+            storedSet.enabledFolderNames = knownFolderNames.filter {
+                !disabledTokens.contains($0.normalizedFolderToken)
+            }
+            return storedSet
+        }
+
+        let parentDisabledTokens = parent.disabledFolderTokens
         storedSet.disabledFolderNames = disabledFolderNames.filter {
             !parentDisabledTokens.contains($0.normalizedFolderToken)
         }
+        let tokensToTurnOn = parentDisabledTokens.union(set.enabledFolderTokens)
+            .subtracting(disabledTokens)
         storedSet.enabledFolderNames = knownFolderNames.filter {
-            let token = $0.normalizedFolderToken
-            return parentDisabledTokens.contains(token) && !disabledTokens.contains(token)
+            tokensToTurnOn.contains($0.normalizedFolderToken)
         }
         return storedSet
+    }
+
+    /// Whether the installed mods are on and off exactly as `set` has them.
+    /// Choices for folders that aren't installed don't count either way.
+    static func matches(_ set: ModSet, mods: [ModInfo], in allSets: [ModSet]) -> Bool {
+        let installedTokens = Set(mods.map(\.enabledFolderName.normalizedFolderToken))
+        let disabledTokens = Set(
+            mods.filter { !$0.isEnabled }.map(\.enabledFolderName.normalizedFolderToken)
+        )
+        return resolve(set, in: allSets).disabledFolderTokens
+            .intersection(installedTokens) == disabledTokens
     }
 
     /// The sets that directly declare `parentID` as their parent.

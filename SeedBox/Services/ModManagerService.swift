@@ -297,7 +297,8 @@ actor ModManagerService {
                 : AppStrings.Status.disabledMod(mod.displayName)
             record(changeMessage, in: &nextState)
             nextState = refreshedState(from: nextState)
-            var savedState = saveCurrentStateToSelectedModSet(
+            var savedState = saveModChangesToSelectedModSet(
+                since: state,
                 in: nextState,
                 recordingSuccess: AppStrings.Status.updatedModSet(
                     after: changeMessage,
@@ -397,7 +398,8 @@ actor ModManagerService {
             )
         }
         record(changeMessage, in: &nextState)
-        var savedState = saveCurrentStateToSelectedModSet(
+        var savedState = saveModChangesToSelectedModSet(
+            since: state,
             in: nextState,
             recordingSuccess: AppStrings.Status.updatedModSet(
                 after: changeMessage,
@@ -430,7 +432,8 @@ actor ModManagerService {
             let changeMessage = AppStrings.Status.deletedModArchived(mod.displayName)
             record(changeMessage, in: &nextState)
             nextState = refreshedState(from: nextState)
-            var savedState = saveCurrentStateToSelectedModSet(
+            var savedState = saveModChangesToSelectedModSet(
+                since: state,
                 in: nextState,
                 recordingSuccess: AppStrings.Status.updatedModSet(
                     after: changeMessage,
@@ -495,7 +498,8 @@ actor ModManagerService {
             )
             record(changeMessage, in: &nextState)
             nextState = refreshedState(from: nextState)
-            var savedState = saveCurrentStateToSelectedModSet(
+            var savedState = saveModChangesToSelectedModSet(
+                since: state,
                 in: nextState,
                 recordingSuccess: AppStrings.Status.updatedModSet(
                     after: changeMessage,
@@ -585,7 +589,8 @@ actor ModManagerService {
             let changeMessage = restoreSummary(for: restoreResults)
             record(changeMessage, in: &nextState)
             nextState = refreshedState(from: nextState)
-            var savedState = saveCurrentStateToSelectedModSet(
+            var savedState = saveModChangesToSelectedModSet(
+                since: state,
                 in: nextState,
                 recordingSuccess: AppStrings.Status.updatedModSet(
                     after: changeMessage,
