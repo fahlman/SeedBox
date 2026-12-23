@@ -39,6 +39,8 @@ struct ModSetComparison: Identifiable, Equatable, Sendable {
 struct ModArchiveSummary: Equatable, Sendable {
     var archivedModCount: Int = 0
     var totalByteCount: Int64 = 0
+    /// The earliest date the cleanup counts from. It is later than the archive
+    /// date for a mod that an interrupted move left in the archive.
     var oldestArchiveDate: Date?
     var newestArchiveDate: Date?
 

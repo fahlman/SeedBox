@@ -200,12 +200,7 @@ enum ModArchive {
         var prunedCount = 0
         for containerURL in archivedContainers
         where isNonSymbolicDirectory(containerURL) {
-            let values = try containerURL.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
-            let retentionStartDate = containerInfo(for: containerURL)?.retentionStartDate
-                ?? archiveDate(for: containerURL)
-                ?? values.creationDate
-                ?? values.contentModificationDate
-            guard let retentionStartDate, retentionStartDate < cutoffDate else {
+            guard let startDate = retentionStartDate(for: containerURL), startDate < cutoffDate else {
                 continue
             }
 
@@ -214,6 +209,15 @@ enum ModArchive {
         }
 
         return prunedCount
+    }
+
+    /// The date from which an archive container's time to stay is counted.
+    private static func retentionStartDate(for containerURL: URL) -> Date? {
+        if let date = containerInfo(for: containerURL)?.retentionStartDate ?? archiveDate(for: containerURL) {
+            return date
+        }
+        let values = try? containerURL.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
+        return values?.creationDate ?? values?.contentModificationDate
     }
 
     /// Keeps an archive container for another full period from now. Its archive
@@ -329,13 +333,15 @@ enum ModArchive {
 
         let archivedMods = try archivedMods(in: archiveDirectory, fileManager: fileManager)
         let totalByteCount = try byteCount(of: archiveDirectory, fileManager: fileManager)
-        let dates = archivedMods.compactMap(\.archivedDate)
+        let retentionStartDates = signature.keys.compactMap {
+            retentionStartDate(for: archiveDirectory.appendingPathComponent($0, isDirectory: true))
+        }
 
         let summary = ModArchiveSummary(
             archivedModCount: archivedMods.count,
             totalByteCount: totalByteCount,
-            oldestArchiveDate: dates.min(),
-            newestArchiveDate: dates.max()
+            oldestArchiveDate: retentionStartDates.min(),
+            newestArchiveDate: archivedMods.compactMap(\.archivedDate).max()
         )
         summaryCache.setObject(
             CachedArchiveSummary(signature: signature, summary: summary),

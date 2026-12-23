@@ -556,6 +556,15 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
             viewModel.state.archivedMods.map(\.archivedDate),
             [Date(timeIntervalSince1970: 0)]
         )
+        // The command counts from the same date as the cleanup.
+        XCTAssertFalse(
+            ModManagerPresentationState(
+                state: viewModel.state,
+                searchText: "",
+                selectedModIDs: []
+            )
+            .canPruneExpiredArchives
+        )
     }
 
     @MainActor
