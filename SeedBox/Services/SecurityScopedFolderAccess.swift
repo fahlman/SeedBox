@@ -36,10 +36,6 @@ final class SecurityScopedFolderAccess: @unchecked Sendable {
         defaults.set(data, forKey: bookmarkKey)
     }
 
-    func clearBookmark() {
-        defaults.removeObject(forKey: bookmarkKey)
-    }
-
     func withAccess<T>(_ operation: () throws -> T) throws -> T {
         let token = try beginAccess()
         defer {
@@ -72,7 +68,9 @@ final class SecurityScopedFolderAccess: @unchecked Sendable {
         do {
             url = try URL(
                 resolvingBookmarkData: bookmarkData,
-                options: [.withSecurityScope],
+                // Resolving is tried again whenever Seed Box becomes active, so
+                // it must not put up a dialog for a server that is offline.
+                options: [.withSecurityScope, .withoutUI],
                 relativeTo: nil,
                 bookmarkDataIsStale: &isStale
             )
@@ -98,17 +96,14 @@ final class SecurityScopedFolderAccess: @unchecked Sendable {
     }
 }
 
-/// Shared bookkeeping for reporting lost folder access: clears the broken
-/// bookmark and de-duplicates repeated failure messages so the same problem
-/// isn't re-announced on every operation. Each owner uses its instance from a
-/// single isolation context.
+/// Shared bookkeeping for reporting lost folder access: de-duplicates repeated
+/// failure messages so the same problem isn't re-announced on every operation.
+/// Each owner uses its instance from a single isolation context.
+///
+/// The saved bookmark is kept, because the folder can come back, such as on a
+/// drive that was unplugged. Choosing a folder replaces it.
 final class FolderAccessFailureReporter: @unchecked Sendable {
-    private let folderAccess: SecurityScopedFolderAccess
     private var lastReportedMessage: String?
-
-    init(folderAccess: SecurityScopedFolderAccess) {
-        self.folderAccess = folderAccess
-    }
 
     func noteSuccess() {
         lastReportedMessage = nil
@@ -117,8 +112,7 @@ final class FolderAccessFailureReporter: @unchecked Sendable {
     /// Returns the user-facing message, or nil when this exact failure was
     /// already reported.
     func reportLostAccess(_ error: SecurityScopedFolderAccessError) -> String? {
-        AppLog.folderAccess.error("Folder access lost; bookmark cleared: \(error)")
-        folderAccess.clearBookmark()
+        AppLog.folderAccess.error("Folder access lost: \(error)")
         return deduplicated(AppStrings.Status.chooseModsFolderAgain(error.localizedDescription))
     }
 

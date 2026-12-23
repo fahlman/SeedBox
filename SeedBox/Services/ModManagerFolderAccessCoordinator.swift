@@ -6,7 +6,7 @@ final class ModManagerFolderAccessCoordinator: @unchecked Sendable {
 
     init(folderAccess: SecurityScopedFolderAccess) {
         self.folderAccess = folderAccess
-        failureReporter = FolderAccessFailureReporter(folderAccess: folderAccess)
+        failureReporter = FolderAccessFailureReporter()
     }
 
     var hasBookmark: Bool {
