@@ -118,22 +118,21 @@ struct ModDependencyStatus: Identifiable, Equatable, Sendable {
 
 struct ModDependencyGraph: Sendable {
     private var mods: [ModInfo]
-    private var modsByUniqueID: [String: ModInfo]
+    /// Every installed copy of each mod.
+    private var copiesByUniqueID: [String: [ModInfo]]
 
     init(mods: [ModInfo]) {
         self.mods = mods
 
-        var modsByUniqueID: [String: ModInfo] = [:]
+        var copiesByUniqueID: [String: [ModInfo]] = [:]
         for mod in mods {
-            guard let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID,
-                  modsByUniqueID[uniqueID] == nil
-            else {
+            guard let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID else {
                 continue
             }
 
-            modsByUniqueID[uniqueID] = mod
+            copiesByUniqueID[uniqueID, default: []].append(mod)
         }
-        self.modsByUniqueID = modsByUniqueID
+        self.copiesByUniqueID = copiesByUniqueID
     }
 
     func resolvedMods() -> [ModInfo] {
@@ -169,7 +168,12 @@ struct ModDependencyGraph: Sendable {
         enabledModIDs.insert(mod.id)
         var issues: [ModDependencyResolution] = []
 
-        for requiredMod in chain(from: mod, following: installedRequiredMods(of:)) {
+        let requiredMods = chain(from: mod) { mod in
+            mod.requiredDependencyRequirements.compactMap {
+                installedMod(for: $0, enabledModIDs: enabledModIDs)
+            }
+        }
+        for requiredMod in requiredMods {
             for issue in unsatisfiedRequirements(
                 requiredMod.requiredDependencyRequirements,
                 for: requiredMod,
@@ -214,10 +218,13 @@ struct ModDependencyGraph: Sendable {
         return chain
     }
 
-    private func installedRequiredMods(of mod: ModInfo) -> [ModInfo] {
-        mod.requiredDependencyRequirements.compactMap {
-            modsByUniqueID[$0.normalizedUniqueID]
-        }
+    /// The installed copy that decides whether `requirement` is met.
+    private func installedMod(
+        for requirement: ModDependencyRequirement,
+        enabledModIDs: Set<ModInfo.ID>
+    ) -> ModInfo? {
+        copiesByUniqueID[requirement.normalizedUniqueID]?
+            .copyInUse { enabledModIDs.contains($0.id) }
     }
 
     func dependents(of mod: ModInfo) -> [ModInfo] {
@@ -247,7 +254,7 @@ struct ModDependencyGraph: Sendable {
                 return nil
             }
 
-            guard let installedMod = modsByUniqueID[normalizedID] else {
+            guard let installedMod = self.installedMod(for: requirement, enabledModIDs: enabledModIDs) else {
                 return ModDependencyStatus(
                     requirement: requirement,
                     state: .missing,
@@ -358,7 +365,7 @@ struct ModDependencyGraph: Sendable {
     }
 
     private func dependencyDisplayName(for requirement: ModDependencyRequirement) -> String {
-        modsByUniqueID[requirement.normalizedUniqueID]?.displayName ?? requirement.uniqueID
+        copiesByUniqueID[requirement.normalizedUniqueID]?.first?.displayName ?? requirement.uniqueID
     }
 
     private func unsatisfiedRequirements(
@@ -374,7 +381,7 @@ struct ModDependencyGraph: Sendable {
                 return nil
             }
 
-            guard let installedMod = modsByUniqueID[normalizedID] else {
+            guard let installedMod = self.installedMod(for: requirement, enabledModIDs: enabledModIDs) else {
                 return ModDependencyResolution(
                     requirement: requirement,
                     problem: .missing,
