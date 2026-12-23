@@ -5,7 +5,43 @@ final class MenuBarStatusTests: SeedBoxTestCase {
     func testReportsNoFolderAccess() throws {
         let state = try makeState(hasFolderAccess: false)
         let status = MenuBarStatus.make(from: state)
-        XCTAssertFalse(status.hasFolderAccess)
+        XCTAssertEqual(status.folderProblem, AppStrings.MenuBar.noFolder)
+        XCTAssertFalse(status.canManageMods)
+        XCTAssertFalse(status.canOpenProblems)
+        XCTAssertFalse(status.canOpenRestoreHistory)
+    }
+
+    func testReportsAMissingModsFolder() throws {
+        var state = try makeState(hasFolderAccess: true)
+        let install = try makeInstall()
+        try FileManager.default.removeItem(at: install.modDirectoryURL)
+        state.status = install.status()
+
+        let status = MenuBarStatus.make(from: state)
+
+        XCTAssertEqual(status.folderProblem, AppStrings.Status.modsFolderMissingChooseAgain)
+        XCTAssertFalse(status.canManageMods)
+    }
+
+    func testOffersTheSameActionsAsTheMainMenu() throws {
+        var state = try makeState(hasFolderAccess: true)
+        for hasContent in [false, true] {
+            if hasContent {
+                state.archiveSummary.archivedModCount = 1
+                state.dataStoreIssues = [DataStoreIssue(id: "test", title: "Test", detail: "Test")]
+            }
+            let status = MenuBarStatus.make(from: state)
+            let mainWindow = ModManagerPresentationState(
+                state: state,
+                searchText: "",
+                selectedModIDs: []
+            )
+
+            XCTAssertEqual(status.canOpenProblems, hasContent)
+            XCTAssertEqual(status.canOpenProblems, mainWindow.canShowProblems)
+            XCTAssertEqual(status.canOpenRestoreHistory, hasContent)
+            XCTAssertEqual(status.canOpenRestoreHistory, mainWindow.canShowRestoreHistory)
+        }
     }
 
     func testReportsSelectedSetAndZeroCountsForCleanState() throws {
@@ -14,7 +50,8 @@ final class MenuBarStatusTests: SeedBoxTestCase {
 
         let status = MenuBarStatus.make(from: state)
 
-        XCTAssertTrue(status.hasFolderAccess)
+        XCTAssertTrue(status.canManageMods)
+        XCTAssertNil(status.folderProblem)
         XCTAssertEqual(status.selectedSetName, "Default")
         XCTAssertEqual(status.warningsCount, 0)
         XCTAssertEqual(status.errorsCount, 0)
