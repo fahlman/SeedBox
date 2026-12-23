@@ -96,7 +96,7 @@ enum ModManifestReader {
     /// JSON decoding rejects.
     static func decodeManifest(from data: Data) -> ModManifest? {
         let data = strippingUTF8ByteOrderMark(from: data)
-        if let manifest = try? JSONDecoder().decode(ModManifest.self, from: data) {
+        if let manifest = try? ModManifest.decode(from: data) {
             return manifest
         }
 
@@ -107,7 +107,7 @@ enum ModManifestReader {
             return nil
         }
 
-        return try? JSONDecoder().decode(ModManifest.self, from: normalizedData)
+        return try? ModManifest.decode(from: normalizedData)
     }
 
     private static func strippingUTF8ByteOrderMark(from data: Data) -> Data {

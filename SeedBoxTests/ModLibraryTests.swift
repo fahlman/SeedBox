@@ -1415,6 +1415,46 @@ final class ModLibraryTests: SeedBoxTestCase {
         XCTAssertEqual(summary.newestArchiveDate, archiveDate)
     }
 
+    func testReadsManifestFieldsWhateverTheirLetterCase() throws {
+        let manifest = try XCTUnwrap(ModManifestReader.decodeManifest(from: Data("""
+        {
+            "name": "Odd Case",
+            "VERSION": "1.2.3",
+            "UniqueId": "Test.OddCase",
+            "EntryDLL": "OddCase.dll",
+            "minimumApiVersion": "4.0.0",
+            "updateKeys": ["Nexus:1"],
+            "contentPackFor": { "uniqueID": "Test.Host", "minimumVersion": "2.0.0" },
+            "dependencies": [
+                { "UniqueId": "Test.Base", "isRequired": false, "Minimumversion": "3.0.0" }
+            ]
+        }
+        """.utf8)))
+
+        XCTAssertEqual(
+            manifest,
+            ModManifest(
+                name: "Odd Case",
+                version: "1.2.3",
+                uniqueID: "Test.OddCase",
+                entryDll: "OddCase.dll",
+                minimumApiVersion: "4.0.0",
+                updateKeys: ["Nexus:1"],
+                contentPackFor: ModManifest.ContentPackFor(
+                    uniqueID: "Test.Host",
+                    minimumVersion: "2.0.0"
+                ),
+                dependencies: [
+                    ModManifest.Dependency(
+                        uniqueID: "Test.Base",
+                        isRequired: false,
+                        minimumVersion: "3.0.0"
+                    )
+                ]
+            )
+        )
+    }
+
     func testScansManifestWithCommentsTrailingCommasAndByteOrderMark() throws {
         let modsDirectory = try makeModsDirectory()
         let install = makeInstall(modsDirectory: modsDirectory)
