@@ -32,6 +32,7 @@ struct ModInstallClassifier {
     private let existingModURLsByToken: [String: URL]
     private let fileManager: FileManager
     private var pendingIdentities: Set<ModInstallIdentity> = []
+    private var pendingReplacementPaths: Set<String> = []
     private var pendingDestinationURLsByToken: [String: URL] = [:]
 
     init(install: StardewInstall, enabled: Bool, fileManager: FileManager) {
@@ -88,6 +89,11 @@ struct ModInstallClassifier {
             destinationToken: destinationToken,
             installedMods: installedMods
         ) {
+            // One import can match by ID and another by folder name. Only one of
+            // them can take the installed mod's place.
+            guard pendingReplacementPaths.insert(existingMod.url.standardizedFileURL.path).inserted else {
+                return .duplicateInSelection(pendingURL: existingMod.url)
+            }
             pendingIdentities.insert(operationIdentity)
             if ModInstallPlanner.sameFileURL(candidate.sourceURL, existingMod.url) {
                 return .alreadyInstalledSameSource(existingMod)

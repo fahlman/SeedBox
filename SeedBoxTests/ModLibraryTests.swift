@@ -748,6 +748,67 @@ final class ModLibraryTests: SeedBoxTestCase {
         )
     }
 
+    func testPreviewedZipsWithManifestAtArchiveRootKeepTheirOwnNames() throws {
+        let install = makeInstall(modsDirectory: try makeModsDirectory())
+        let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
+        let zipURLs = try ["FirstMod", "SecondMod"].map { name in
+            let packageURL = downloadsURL.appendingPathComponent("\(name) Package")
+            try FileManager.default.createDirectory(at: packageURL, withIntermediateDirectories: true)
+            try writeManifest(name: name, to: packageURL, uniqueID: "Test.\(name)")
+            let zipURL = downloadsURL.appendingPathComponent("\(name).zip")
+            try makeZip(from: packageURL, to: zipURL)
+            return zipURL
+        }
+
+        // One after the other, then again together: neither may take the other's place.
+        for selection in [[zipURLs[0]], [zipURLs[1]], zipURLs] {
+            let preview = try ModLibrary.previewImport(from: selection, into: install)
+            defer {
+                ModLibrary.discardImportPreview(preview)
+            }
+            let installResult = try ModLibrary.installPreview(preview, into: install)
+            XCTAssertEqual(
+                installResult.installedURLs.map(\.lastPathComponent),
+                preview.items.map(\.destinationFolderName)
+            )
+        }
+
+        XCTAssertEqual(
+            try ModLibrary.scan(install: install).map(\.folderName).sorted(),
+            ["FirstMod", "SecondMod"]
+        )
+    }
+
+    func testOnlyOneImportReplacesTheSameInstalledMod() throws {
+        let install = makeInstall(modsDirectory: try makeModsDirectory())
+        let installedURL = install.modDirectoryURL.appendingPathComponent("Alpha")
+        let sameIDURL = temporaryDirectory.appendingPathComponent("Copy1/Renamed")
+        let sameFolderURL = temporaryDirectory.appendingPathComponent("Copy2/Alpha")
+        for (url, version, uniqueID) in [
+            (installedURL, "1.0.0", "Test.Alpha"),
+            (sameIDURL, "2.0.0", "Test.Alpha"),
+            (sameFolderURL, "2.0.0", "Test.Other")
+        ] {
+            try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
+            try writeManifest(name: "Alpha", to: url, version: version, uniqueID: uniqueID)
+        }
+
+        let preview = try ModLibrary.previewImport(from: [sameIDURL, sameFolderURL], into: install)
+        XCTAssertEqual(preview.items.map(\.action), [.update, .duplicateInSelection])
+
+        let installResult = try ModLibrary.installMods(
+            from: [sameIDURL, sameFolderURL],
+            into: install,
+            replacementPolicy: .replaceExisting
+        )
+        XCTAssertEqual(installResult.updated.map(\.installedVersion), ["2.0.0"])
+        XCTAssertEqual(installResult.skipped.map(\.reason), [.duplicateInSelection])
+        XCTAssertEqual(
+            try ModLibrary.scan(install: install).map(\.manifest?.uniqueID),
+            ["Test.Alpha"]
+        )
+    }
+
     func testInstallUpdatesExistingModWhenSelectedVersionIsNewer() throws {
         let modsDirectory = try makeModsDirectory()
         let install = makeInstall(modsDirectory: modsDirectory)
