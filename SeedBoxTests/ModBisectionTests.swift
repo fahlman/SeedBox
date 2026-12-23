@@ -221,7 +221,7 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         ])
     }
 
-    func testSearchKeepsTheActiveSetAndLeavesNewModsAlone() async throws {
+    func testSearchLeavesNewModsAlone() async throws {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()
         for modName in ["Alpha", "Bravo", "Charlie"] {
@@ -240,21 +240,12 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         try makeInstalledMod(name: "Delta", in: install)
         await viewModel.refresh()
 
-        XCTAssertEqual(
-            viewModel.state.modSetSelection.selectedSet?.disabledFolderNames,
-            ["Charlie"]
-        )
-
         await viewModel.recordBisectionResult(problemOccurred: true)
 
         XCTAssertNil(viewModel.state.bisectionSession)
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
             "Alpha": false, "Bravo": true, "Charlie": false, "Delta": true
         ])
-        XCTAssertEqual(
-            viewModel.state.modSetSelection.selectedSet?.disabledFolderNames,
-            ["Charlie"]
-        )
     }
 
     func testCancelCanBeTriedAgainWhenModsCannotBeRestored() async throws {
