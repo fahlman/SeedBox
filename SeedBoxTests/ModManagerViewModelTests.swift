@@ -440,6 +440,82 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: trashedURL.path))
     }
 
+    func testOriginalsOfModsThatWereNotImportedStayInPlace() async throws {
+        let install = try makeInstall()
+        let downloadsURL = try makeDownloadsDirectory()
+        let defaults = try makeIsolatedUserDefaults()
+        let preferences = ModManagerPreferences(defaults: defaults)
+        preferences.moveModFilesToTrashAfterAddingMods = true
+        // The two are copies of one mod, so the second is left out.
+        let sourceURLs = try ["First", "Second"].map { name in
+            try makeModPackage(
+                name: "\(name) Mod",
+                in: downloadsURL.appendingPathComponent(name),
+                uniqueID: "Test.Shared"
+            )
+        }
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+
+        guard case .success(let session) = await viewModel.prepareImportPreview(from: sourceURLs) else {
+            return XCTFail("Expected an import preview.")
+        }
+        await viewModel.addPreviewedMods(session)
+
+        XCTAssertEqual(viewModel.state.mods.map(\.displayName), ["First Mod"])
+        XCTAssertEqual(viewModel.state.pendingSourceCleanupOffer?.sourceURLs, [sourceURLs[0]])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: sourceURLs[0].path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: sourceURLs[1].path))
+    }
+
+    func testAFolderStaysInPlaceWhenOneOfItsModsWasNotImported() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        let preferences = ModManagerPreferences(defaults: defaults)
+        preferences.moveModFilesToTrashAfterAddingMods = true
+        let folderURL = try makeDownloadsDirectory().appendingPathComponent("Two Copies")
+        for name in ["First Mod", "Second Mod"] {
+            _ = try makeModPackage(name: name, in: folderURL, uniqueID: "Test.Shared")
+        }
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+
+        await viewModel.addMods(from: [folderURL])
+
+        XCTAssertEqual(viewModel.state.mods.map(\.displayName), ["First Mod"])
+        XCTAssertNil(viewModel.state.pendingSourceCleanupOffer)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: folderURL.path))
+    }
+
+    func testAFolderThatHoldsMoreThanModsStaysInPlace() async throws {
+        let install = try makeInstall()
+        let downloadsURL = try makeDownloadsDirectory()
+        let defaults = try makeIsolatedUserDefaults()
+        let preferences = ModManagerPreferences(defaults: defaults)
+        preferences.moveModFilesToTrashAfterAddingMods = true
+        let modsOnlyURL = downloadsURL.appendingPathComponent("Mods Only")
+        _ = try makeModPackage(name: "First Mod", in: modsOnlyURL)
+        _ = try makeModPackage(name: "Second Mod", in: modsOnlyURL.appendingPathComponent("More"))
+        try Data().write(to: modsOnlyURL.appendingPathComponent(".DS_Store"))
+        let mixedURL = downloadsURL.appendingPathComponent("Mixed")
+        _ = try makeModPackage(name: "Third Mod", in: mixedURL)
+        let photoURL = mixedURL.appendingPathComponent("Trip/Photo.jpg")
+        try FileManager.default.createDirectory(
+            at: photoURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try Data("photo".utf8).write(to: photoURL)
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+
+        await viewModel.addMods(from: [modsOnlyURL, mixedURL])
+
+        XCTAssertEqual(
+            Set(viewModel.state.mods.map(\.displayName)),
+            ["First Mod", "Second Mod", "Third Mod"]
+        )
+        XCTAssertEqual(viewModel.state.pendingSourceCleanupOffer?.sourceURLs, [modsOnlyURL])
+        XCTAssertFalse(FileManager.default.fileExists(atPath: modsOnlyURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: photoURL.path))
+    }
+
     func testAddingModToAppliedNoneSetInstallsDisabledAndKeepsNoneApplied() async throws {
         let install = try makeInstall()
         let downloadsURL = try makeDownloadsDirectory()
