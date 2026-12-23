@@ -17,6 +17,14 @@ final class StardewInstallTests: SeedBoxTestCase {
         )
     }
 
+    func testUserHomeDirectoryIsNotTheAppContainer() {
+        let homePath = AppFolders.userHomeDirectory.path
+
+        XCTAssertTrue(homePath.hasPrefix("/"))
+        XCTAssertFalse(homePath.contains("/Library/Containers/"), homePath)
+        XCTAssertEqual(AppFolders.live.homeDirectory, AppFolders.userHomeDirectory)
+    }
+
     func testDefaultModSetDirectoryUsesApplicationSupport() {
         let applicationSupportDirectory = URL(
             fileURLWithPath: "/Users/example/Library/Application Support",

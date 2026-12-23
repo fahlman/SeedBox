@@ -31,7 +31,8 @@ Release notes for each version are in [Docs/ReleaseNotes](Docs/ReleaseNotes).
 
 ## Current App
 
-- Detects the usual Steam and GOG Stardew Valley `Mods` locations.
+- Knows the usual Steam and GOG Stardew Valley `Mods` locations and opens the
+  folder picker there.
 - Uses a user-selected `Mods` folder with a security-scoped bookmark for
   sandbox-safe access.
 - Lists each recognized top-level mod folder as one entry, using the first
