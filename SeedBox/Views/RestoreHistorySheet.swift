@@ -13,6 +13,7 @@ struct RestoreHistorySheet: View {
     @State private var searchText = ""
     @State private var reasonFilter = ArchivedModReasonFilter.all
     @State private var selectedArchiveIDs = Set<ArchivedModInfo.ID>()
+    @State private var previewedFileURL: URL?
     @State private var pendingDelete = [ArchivedModInfo]()
     @State private var isConfirmingDelete = false
 
@@ -40,7 +41,8 @@ struct RestoreHistorySheet: View {
                         archivedMods: filteredArchivedMods,
                         currentMods: currentMods,
                         showsReasonColumn: true,
-                        selectedArchiveIDs: $selectedArchiveIDs
+                        selectedArchiveIDs: $selectedArchiveIDs,
+                        previewedFileURL: $previewedFileURL
                     )
                     .frame(minHeight: 260)
                     .onChange(of: filteredArchivedMods.map(\.id)) {
@@ -151,8 +153,19 @@ struct RestoreHistorySheet: View {
     private var comparisonSection: some View {
         GroupBox {
             VStack(alignment: .leading, spacing: 8) {
-                Text(AppStrings.RestoreHistory.comparisonHeading)
-                    .font(.headline)
+                HStack {
+                    Text(AppStrings.RestoreHistory.comparisonHeading)
+                        .font(.headline)
+
+                    Spacer()
+
+                    if let selectedArchivedMod {
+                        ArchivedModPreviewButtons(
+                            archivedMod: selectedArchivedMod,
+                            previewedFileURL: $previewedFileURL
+                        )
+                    }
+                }
 
                 if let comparison = selectedComparison {
                     comparisonContent(comparison)
@@ -201,14 +214,14 @@ struct RestoreHistorySheet: View {
     }
 
     private var selectedComparison: ArchivedModComparison? {
-        guard
-            selectedArchivedMods.count == 1,
-            let archived = selectedArchivedMods.first
-        else {
-            return nil
+        selectedArchivedMod.map {
+            ArchivedModComparison.compare($0, against: currentMods)
         }
+    }
 
-        return ArchivedModComparison.compare(archived, against: currentMods)
+    /// The archived mod to compare and preview, when exactly one is selected.
+    private var selectedArchivedMod: ArchivedModInfo? {
+        selectedArchivedMods.count == 1 ? selectedArchivedMods.first : nil
     }
 
     private func comparisonSummary(_ comparison: ArchivedModComparison) -> String {
