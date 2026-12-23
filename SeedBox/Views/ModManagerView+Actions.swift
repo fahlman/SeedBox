@@ -60,12 +60,17 @@ extension ModManagerView {
 
     @discardableResult
     func openRoute(_ route: SeedBoxRoute) -> SeedBoxRouteDispatchResult {
-        SeedBoxRouteDispatcher(state: presentationState.state).dispatch(
+        let result = SeedBoxRouteDispatcher(state: presentationState.state).dispatch(
             route,
             presentation: &presentation,
             selectedLibraryItemID: &selectedLibraryItemID,
             selectedModIDs: &selectedModIDs
         )
+        if case .opensSettings(let section) = result {
+            settingsNavigation.requestedSection = section
+            openSettings()
+        }
+        return result
     }
 
     func addMods() {
@@ -379,7 +384,13 @@ extension ModManagerView {
         }
     }
 
+    /// Opens what Shortcuts, Spotlight, or the menu bar asked for. A request
+    /// that launched the app waits for the first load, because until then every
+    /// Mod Set and mod looks missing.
     func syncAppShortcutRequest() {
+        guard viewModel.hasLoadedLibrary else {
+            return
+        }
         if let request = SeedBoxShortcutRouter.shared.consumePendingRequest() {
             openRoute(request.route)
         }

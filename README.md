@@ -62,7 +62,8 @@ Release notes for each version are in [Docs/ReleaseNotes](Docs/ReleaseNotes).
   Recently Added.
 - Exports or shares a mod set as a `.seedboxset` file, and imports one.
 - Opens mods, mod sets, and Library filters from Spotlight, and Problems,
-  Activity, Restore History, and mod sets from Shortcuts.
+  Activity, Restore History, Diagnostics, mod sets, and Library filters from
+  Shortcuts.
 - Offers an optional menu bar item, off by default.
 - Can read SMAPI's latest log, surface last-session mod problems, and start
   problem-mod bisection.

@@ -3,11 +3,13 @@ import UniformTypeIdentifiers
 
 struct ModManagerView: View {
     var viewModel: ModManagerViewModel
+    var settingsNavigation: SettingsNavigation
     @Binding var searchText: String
     @Binding var selectedLibraryItemID: String
     @Binding var selectedModIDs: Set<String>
     @State var presentation = ModManagerViewPresentation()
     @Environment(\.undoManager) var undoManager
+    @Environment(\.openSettings) var openSettings
 
     static var addableModContentTypes: [UTType] {
         var contentTypes: [UTType] = [.folder]
@@ -159,6 +161,9 @@ struct ModManagerView: View {
                 syncAppShortcutRequest()
             }
             .focusedValue(\.modManagerCommandContext, commandContext(presentationState))
+            .onChange(of: viewModel.hasLoadedLibrary) {
+                syncAppShortcutRequest()
+            }
     }
 
     @ViewBuilder

@@ -40,6 +40,10 @@ final class SeedBoxEntityCatalogTests: SeedBoxTestCase {
             SeedBoxEntityCatalog.route(forSystemIdentifier: "seedbox:destination:restoreHistory"),
             .restoreHistory
         )
+        XCTAssertEqual(
+            SeedBoxEntityCatalog.route(forSystemIdentifier: "seedbox:destination:diagnostics"),
+            .diagnostics
+        )
     }
 
     func testRouteMappingRejectsUnknownIdentifiers() throws {
@@ -47,7 +51,7 @@ final class SeedBoxEntityCatalogTests: SeedBoxTestCase {
         XCTAssertNil(SeedBoxEntityCatalog.route(forSystemIdentifier: "seedbox:bogus:x"))
         XCTAssertNil(SeedBoxEntityCatalog.route(forSystemIdentifier: "seedbox:mod:"))
         XCTAssertNil(SeedBoxEntityCatalog.route(forSystemIdentifier: "seedbox:builtInSmartModSet:notARealSet"))
-        XCTAssertNil(SeedBoxEntityCatalog.route(forSystemIdentifier: "seedbox:destination:diagnostics"))
+        XCTAssertNil(SeedBoxEntityCatalog.route(forSystemIdentifier: "seedbox:destination:nowhere"))
     }
 
     func testDeletedObjectsDropOutOfTheCatalog() throws {

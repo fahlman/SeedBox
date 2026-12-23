@@ -11,6 +11,7 @@ import SwiftUI
 struct SeedBoxApp: App {
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var appDelegate
     @State private var menuBarCompanion = MenuBarCompanionState(defaults: .standard)
+    @State private var settingsNavigation = SettingsNavigation()
     #if SEEDBOX_DIRECT
     // One updater for the app's lifetime; it schedules Sparkle's update checks.
     private let updaterController = SPUStandardUpdaterController(
@@ -22,7 +23,7 @@ struct SeedBoxApp: App {
 
     var body: some Scene {
         Window(AppStrings.App.name, id: "mod-manager") {
-            ModManagerWindow()
+            ModManagerWindow(settingsNavigation: settingsNavigation)
                 .frame(minWidth: 780, minHeight: 560)
         }
         .windowStyle(.titleBar)
@@ -55,7 +56,10 @@ struct SeedBoxApp: App {
         .menuBarExtraStyle(.menu)
 
         Settings {
-            SettingsSceneView(menuBarCompanion: menuBarCompanion)
+            SettingsSceneView(
+                menuBarCompanion: menuBarCompanion,
+                settingsNavigation: settingsNavigation
+            )
         }
     }
 }

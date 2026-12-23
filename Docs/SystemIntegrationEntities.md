@@ -1,9 +1,9 @@
 # System Integration Entities
 
 `SeedBoxEntity` is the one shared vocabulary for Seed Box objects exposed to
-macOS system integrations. Spotlight uses it today. Finder services, and
-notifications that open a mod or a Mod Set, would use it if they are built. A Mod
-Set keeps the same raw id everywhere. Defined in
+macOS system integrations. Spotlight and App Shortcuts use it today. Finder
+services, and notifications that open a mod or a Mod Set, would use it if they
+are built. A Mod Set keeps the same raw id everywhere. Defined in
 `SeedBox/Presentation/SeedBoxEntity.swift`.
 
 ## Identity
@@ -29,9 +29,9 @@ Identifiers are reproducible from state, so reindexing never creates duplicates.
 | --- | --- | --- | --- |
 | `mod` | mod id | `.mod(id:)` | Spotlight, menu bar |
 | `modSet` | set id | `.modSet(id:)` | Spotlight, Shortcuts, menu bar |
-| `builtInSmartModSet` | `SmartModSet` raw value | `.smartModSet(_)` | Spotlight, menu bar |
+| `builtInSmartModSet` | `SmartModSet` raw value | `.smartModSet(_)` | Spotlight, Shortcuts, menu bar |
 | `userSmartModSet` | smart-set id | `.userSmartModSet(id:)` | Spotlight, Shortcuts, menu bar |
-| `destination` | `problems` / `activity` / `restoreHistory` | `.problems` / `.activity` / `.restoreHistory` | menu bar |
+| `destination` | `problems` / `activity` / `restoreHistory` / `diagnostics` | `.problems` / `.activity` / `.restoreHistory` / `.diagnostics` | menu bar |
 
 Warnings and Errors are represented as built-in Smart Mod Sets (`warnings`,
 `errors`), not as separate destinations, since that is how they route.
@@ -60,9 +60,9 @@ and permission checks.
 
 - **Spotlight** (`SeedBoxSpotlightIndexer`) indexes entities on the `spotlight`
   surface and renders them via `SeedBoxSpotlightIndex`.
-- **App Shortcuts** don't read the catalog. `ModSetEntity` is made from the app's
-  Mod Sets, with the same raw id, and opens a set by the same route. The
-  `shortcuts` surface marks what Shortcuts could list.
+- **App Shortcuts** list Smart Mod Sets from the catalog, on the `shortcuts`
+  surface. Mod Sets have their own `ModSetEntity`, made from the app's Mod Sets
+  with the same raw id, and it opens a set by the same route.
 - **The menu bar item** (`MenuBarContentView`) doesn't use entities. It shows a
   few fixed commands. The `menuBar` surface marks what it could list.
 - **The Mods folder alert** (`ModFolderChangeNotifier`) says only that the folder

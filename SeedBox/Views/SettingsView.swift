@@ -4,6 +4,7 @@ import UniformTypeIdentifiers
 
 struct SettingsView: View {
     var viewModel: ModManagerViewModel
+    var settingsNavigation: SettingsNavigation
     @Bindable var menuBarCompanion: MenuBarCompanionState
     @State private var isChoosingModsFolder = false
     @State private var isChoosingLogFolder = false
@@ -18,6 +19,19 @@ struct SettingsView: View {
     }
 
     var body: some View {
+        ScrollViewReader { scrollView in
+            settingsForm
+                .onChange(of: settingsNavigation.requestedSection, initial: true) {
+                    guard let section = settingsNavigation.requestedSection else {
+                        return
+                    }
+                    scrollView.scrollTo(section, anchor: .top)
+                    settingsNavigation.requestedSection = nil
+                }
+        }
+    }
+
+    private var settingsForm: some View {
         Form {
             Section(AppStrings.Settings.managedModsFolderSection) {
                 LabeledContent(AppStrings.Settings.folder) {
@@ -206,6 +220,7 @@ struct SettingsView: View {
                     .font(.callout)
                 }
             }
+            .id(SettingsSection.diagnostics)
 
             Section(AppStrings.Settings.modUpdatesSection) {
                 Toggle(
