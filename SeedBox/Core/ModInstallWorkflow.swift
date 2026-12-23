@@ -356,7 +356,7 @@ enum ModInstallWorkflow {
                 case .alreadyInstalledByFolderName(let existingURL):
                     existingMod = InstalledModLocation(
                         url: existingURL,
-                        folderName: existingURL.lastPathComponent,
+                        topFolderURL: existingURL,
                         manifest: nil
                     )
                     action = .alreadyInstalled

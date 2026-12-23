@@ -121,18 +121,28 @@ enum ModManifestReader {
         return data.dropFirst(byteOrderMark.count)
     }
 
+    /// The first of `findManifests`.
     static func findManifest(
+        in directoryURL: URL,
+        fileManager: FileManager = .default
+    ) -> URL? {
+        findManifests(in: directoryURL, fileManager: fileManager).first
+    }
+
+    /// The manifest of every mod in a folder. A folder that holds a manifest is
+    /// one mod, so the search goes no deeper there.
+    static func findManifests(
         in directoryURL: URL,
         maximumDepth: Int = 3,
         fileManager: FileManager = .default
-    ) -> URL? {
+    ) -> [URL] {
         let directURL = directoryURL.appendingPathComponent(fileName)
         if isSafeRegularFile(directURL) {
-            return directURL
+            return [directURL]
         }
 
         guard maximumDepth > 0 else {
-            return nil
+            return []
         }
 
         let children = (try? fileManager.contentsOfDirectory(
@@ -144,32 +154,53 @@ enum ModManifestReader {
             options: [.skipsHiddenFiles]
         )) ?? []
 
-        for childURL in children {
+        return children.flatMap { childURL -> [URL] in
             let values = try? childURL.resourceValues(
                 forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
             )
             guard values?.isDirectory == true,
                   values?.isSymbolicLink != true
             else {
-                continue
+                return []
             }
 
-            if let foundURL = findManifest(
+            return findManifests(
                 in: childURL,
                 maximumDepth: maximumDepth - 1,
                 fileManager: fileManager
-            ) {
-                return foundURL
-            }
+            )
         }
-
-        return nil
     }
 
-    static func directoryContainsManifest(
+    /// Whether a folder holds one mod and no folders beside it, so that moving
+    /// the folder moves nothing but that mod. A folder that is off counts too.
+    static func holdsOnlyOneMod(
         _ directoryURL: URL,
-        fileManager _: FileManager
+        fileManager: FileManager = .default
     ) -> Bool {
+        var folderURL = directoryURL
+        while !directoryContainsManifest(folderURL) {
+            let children = (try? fileManager.contentsOfDirectory(
+                at: folderURL,
+                includingPropertiesForKeys: [.isDirectoryKey, .isSymbolicLinkKey]
+            )) ?? []
+            let subfolderURLs = children.filter { childURL in
+                let values = try? childURL.resourceValues(
+                    forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
+                )
+                return values?.isDirectory == true || values?.isSymbolicLink == true
+            }
+            guard subfolderURLs.count == 1,
+                  (try? subfolderURLs[0].resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory == true
+            else {
+                return false
+            }
+            folderURL = subfolderURLs[0]
+        }
+        return true
+    }
+
+    static func directoryContainsManifest(_ directoryURL: URL) -> Bool {
         isSafeRegularFile(
             directoryURL.appendingPathComponent(fileName)
         )

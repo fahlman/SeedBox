@@ -325,6 +325,7 @@ enum ModLibrary {
             in: install.modDirectoryURL,
             fileManager: fileManager
         )
+        let topFolderURLsByToken = ModInstalledCatalog.topFolderURLsByToken(for: currentLocations)
         var claimedCurrentPaths: Set<String> = []
         var restorePlans: [(
             archivedMod: ArchivedModInfo,
@@ -343,28 +344,44 @@ enum ModLibrary {
                 throw ModLibraryError.modFolderMissing(archivedMod.url)
             }
 
+            let folderToken = archivedMod.enabledFolderName.normalizedFolderToken
             let matchingLocation = ModInstalledCatalog.matchingInstalledMod(
                 normalizedUniqueID: archivedMod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID,
-                destinationToken: archivedMod.enabledFolderName.normalizedFolderToken,
+                destinationToken: folderToken,
                 installedMods: currentLocations
             )
-            let destinationURL = matchingLocation?.url
+            // A folder around mods was archived whole. If it holds one mod, it takes the
+            // place of that mod, never of others beside it. If it holds several, it takes
+            // the place of the folder with its name, never of a mod elsewhere.
+            let currentURL: URL?
+            if ModManifestReader.directoryContainsManifest(archivedMod.url) {
+                currentURL = matchingLocation?.url
+            } else if ModManifestReader.holdsOnlyOneMod(archivedMod.url, fileManager: fileManager) {
+                currentURL = matchingLocation.map { location in
+                    ModManifestReader.holdsOnlyOneMod(location.topFolderURL, fileManager: fileManager)
+                        ? location.topFolderURL
+                        : location.url
+                }
+            } else {
+                currentURL = topFolderURLsByToken[folderToken]
+            }
+            let destinationURL = currentURL
                 ?? install.modDirectoryURL.appendingPathComponent(archivedMod.folderName)
 
             if fileManager.fileExists(atPath: destinationURL.path),
-               matchingLocation == nil {
+               currentURL == nil {
                 throw ModLibraryError.destinationExists(destinationURL)
             }
-            if let matchingLocation,
-               !claimedCurrentPaths.insert(matchingLocation.url.standardizedFileURL.path).inserted {
-                throw ModLibraryError.destinationExists(matchingLocation.url)
+            if let currentURL,
+               !claimedCurrentPaths.insert(currentURL.standardizedFileURL.path).inserted {
+                throw ModLibraryError.destinationExists(currentURL)
             }
 
             restorePlans.append(
                 (
                     archivedMod: archivedMod,
                     destinationURL: destinationURL,
-                    currentURL: matchingLocation?.url
+                    currentURL: currentURL
                 )
             )
         }
