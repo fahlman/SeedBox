@@ -269,6 +269,7 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
         let install = try makeInstall()
         let context = install.fileMoveTransactionContext()
         try makeInstalledMod(name: "Alpha", in: install)
+        let archivedURL = try makeExpiredArchive(name: "Bravo", in: install)
         try FileManager.default.createDirectory(
             at: context.journalDirectoryURL,
             withIntermediateDirectories: true
@@ -286,6 +287,161 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
             )
         )
         try assertJournalWasSetAside(for: context)
+        // The person was just told to check it.
+        XCTAssertEqual(try ModArchive.pruneExpiredArchives(in: install), 0)
+        XCTAssertTrue(FileManager.default.directoryExists(at: archivedURL))
+    }
+
+    func testUndoingAMoveMakesTheFolderAroundTheModAgain() throws {
+        let install = try makeInstall()
+        let groupURL = install.modDirectoryURL.appendingPathComponent("Group", isDirectory: true)
+        let modURL = try makeModPackage(name: "Alpha", in: groupURL)
+        let archivedURL = try ModArchive.archive(modURL, into: install, reason: .updated)
+        try writeJournal(
+            operations: [FileMoveOperation(sourceURL: modURL, destinationURL: archivedURL)],
+            context: install.fileMoveTransactionContext()
+        )
+        try FileManager.default.removeItem(at: groupURL)
+
+        let scan = try ModLibrary.scanWithDiagnostics(install: install)
+
+        XCTAssertNil(scan.interruptedMove)
+        XCTAssertTrue(FileManager.default.directoryExists(at: modURL))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: archivedURL.path))
+        XCTAssertFalse(
+            FileMoveTransaction.isUndoPending(context: install.fileMoveTransactionContext())
+        )
+    }
+
+    func testAMoveThatAFileBlocksForGoodIsNotRetried() throws {
+        let install = try makeInstall()
+        let context = install.fileMoveTransactionContext()
+        let groupURL = install.modDirectoryURL.appendingPathComponent("Group", isDirectory: true)
+        let modURL = try makeModPackage(name: "Alpha", in: groupURL)
+        let archivedURL = try ModArchive.archive(modURL, into: install, reason: .updated)
+        try writeJournal(
+            operations: [FileMoveOperation(sourceURL: modURL, destinationURL: archivedURL)],
+            context: context
+        )
+        try FileManager.default.removeItem(at: groupURL)
+        try Data("a file".utf8).write(to: groupURL)
+
+        let scan = try ModLibrary.scanWithDiagnostics(install: install)
+
+        XCTAssertEqual(scan.interruptedMove?.willRetry, false)
+        XCTAssertTrue(FileManager.default.directoryExists(at: archivedURL))
+        try assertJournalWasSetAside(for: context)
+    }
+
+    func testAnUpdateStaysWhenTheVersionItReplacedIsGone() throws {
+        let install = try makeInstall()
+        let context = install.fileMoveTransactionContext()
+        let modURL = try makeInstalledMod(name: "Alpha", in: install, version: "1.0.0")
+        let stagingURL = install.modDirectoryURL.appendingPathComponent(
+            "\(ModInstallWorkflow.installStagingDirectoryPrefix)test",
+            isDirectory: true
+        )
+        let stagedURL = try makeModPackage(name: "Alpha", in: stagingURL, version: "2.0.0")
+        try Data().write(to: stagingURL.appendingPathComponent(".seedbox-staging"))
+        let containerURL = try makeFolder(
+            install.archivedModsDirectoryURL.appendingPathComponent("Container")
+        )
+        let archivedURL = containerURL.appendingPathComponent("Alpha")
+        try writeJournal(
+            operations: [
+                FileMoveOperation(sourceURL: modURL, destinationURL: archivedURL),
+                FileMoveOperation(sourceURL: stagedURL, destinationURL: modURL)
+            ],
+            context: context
+        )
+        // The update finished, but its record is still there.
+        try FileManager.default.moveItem(at: modURL, to: archivedURL)
+        try FileManager.default.moveItem(at: stagedURL, to: modURL)
+        try FileManager.default.removeItem(at: containerURL)
+
+        let scan = try ModLibrary.scanWithDiagnostics(install: install)
+
+        XCTAssertEqual(scan.mods.map(\.manifest?.version), ["2.0.0"])
+        XCTAssertEqual(
+            scan.interruptedMove,
+            InterruptedMoveIssue(
+                detail: AppStrings.Errors.interruptedMoveCouldNotBeUndone(
+                    folderPaths: [modURL.standardizedFileURL.path]
+                ),
+                willRetry: false
+            )
+        )
+        XCTAssertFalse(FileManager.default.fileExists(atPath: stagingURL.path))
+        try assertJournalWasSetAside(for: context)
+    }
+
+    func testAnInstallIsUndoneAfterItsStagingFolderIsGone() throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Bravo", in: install)
+        let installedURL = try makeInstalledMod(name: "Alpha", in: install)
+        let stagingURL = install.modDirectoryURL.appendingPathComponent(
+            "\(ModInstallWorkflow.installStagingDirectoryPrefix)test",
+            isDirectory: true
+        )
+        try writeJournal(
+            operations: [
+                FileMoveOperation(
+                    sourceURL: stagingURL.appendingPathComponent("0-Alpha"),
+                    destinationURL: installedURL
+                )
+            ],
+            context: install.fileMoveTransactionContext()
+        )
+
+        let scan = try ModLibrary.scanWithDiagnostics(install: install)
+
+        XCTAssertNil(scan.interruptedMove)
+        XCTAssertEqual(scan.mods.map(\.displayName), ["Bravo"])
+        XCTAssertTrue(scan.invalidFolders.isEmpty)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: stagingURL.path))
+    }
+
+    func testAnUpdateThatCouldNotBeUndoneKeepsTheStagedModsForTheNextScan() throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Alpha", in: install, version: "1.0.0")
+        let downloadsURL = try makeDownloadsDirectory()
+        let sourceURLs = try ["Alpha", "Bravo"].map {
+            try makeModPackage(name: $0, in: downloadsURL, version: "2.0.0")
+        }
+        var moveCount = 0
+
+        // The old Alpha is archived and the new one is in place. Then every move
+        // fails, also the ones that undo those two.
+        XCTAssertThrowsError(
+            try ModLibrary.installMods(
+                from: sourceURLs,
+                into: install,
+                replacementPolicy: .replaceExisting,
+                moveItem: { sourceURL, destinationURL in
+                    moveCount += 1
+                    if moveCount > 2 {
+                        throw CocoaError(.fileWriteUnknown)
+                    }
+                    try FileManager.default.moveItem(at: sourceURL, to: destinationURL)
+                }
+            )
+        )
+        XCTAssertTrue(
+            FileMoveTransaction.isUndoPending(context: install.fileMoveTransactionContext())
+        )
+
+        let scan = try ModLibrary.scanWithDiagnostics(install: install)
+
+        XCTAssertNil(scan.interruptedMove)
+        XCTAssertEqual(scan.mods.map(\.displayName), ["Alpha"])
+        XCTAssertEqual(scan.mods.map(\.manifest?.version), ["1.0.0"])
+        XCTAssertTrue(scan.invalidFolders.isEmpty)
+        XCTAssertFalse(
+            try FileManager.default.contentsOfDirectory(
+                at: install.modDirectoryURL,
+                includingPropertiesForKeys: nil
+            ).contains(where: ModInstallWorkflow.isStagingDirectory)
+        )
     }
 
     func testScanKeepsStagedModsUntilAnInterruptedInstallIsUndone() throws {
@@ -369,6 +525,36 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
 
         XCTAssertTrue(
             FileManager.default.directoryExists(at: archivedURL.deletingLastPathComponent())
+        )
+
+        // The undo puts the mod back in the archive. The person just asked for
+        // it, so the cleanup must not delete it right away.
+        _ = try ModLibrary.scanWithDiagnostics(install: install)
+        XCTAssertEqual(try ModArchive.pruneExpiredArchives(in: install), 0)
+        XCTAssertTrue(FileManager.default.directoryExists(at: archivedURL))
+    }
+
+    @MainActor
+    func testTheCleanupKeepsAnArchivedModThatAnInterruptedRestoreLeft() async throws {
+        let install = try makeInstall()
+        let archivedURL = try makeExpiredArchive(name: "Alpha", in: install)
+        let modURL = install.modDirectoryURL.appendingPathComponent("Alpha")
+        try writeJournal(
+            operations: [FileMoveOperation(sourceURL: archivedURL, destinationURL: modURL)],
+            context: install.fileMoveTransactionContext(),
+            isBetweenVolumes: true
+        )
+        // The copy to another drive stopped partway.
+        try writeManifest(name: "Alpha", to: makeFolder(modURL))
+
+        let defaults = try makeIsolatedUserDefaults()
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        await viewModel.refresh()
+
+        XCTAssertTrue(FileManager.default.directoryExists(at: archivedURL))
+        XCTAssertEqual(
+            viewModel.state.archivedMods.map(\.archivedDate),
+            [Date(timeIntervalSince1970: 0)]
         )
     }
 
@@ -559,6 +745,15 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
         XCTAssertFalse(modDirectoryChildren.contains {
             $0.lastPathComponent.hasPrefix(ModInstallWorkflow.installStagingDirectoryPrefix)
         })
+    }
+
+    private func makeExpiredArchive(name: String, in install: StardewInstall) throws -> URL {
+        try ModArchive.archive(
+            makeInstalledMod(name: name, in: install),
+            into: install,
+            reason: .deleted,
+            date: Date(timeIntervalSince1970: 0)
+        )
     }
 
     private func makeDirectory(named name: String) throws -> URL {

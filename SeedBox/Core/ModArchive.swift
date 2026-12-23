@@ -33,6 +33,9 @@ struct ArchivedModInfo: Identifiable, Equatable, Sendable {
 private struct ArchiveContainerInfo: Codable {
     var date: Date
     var reason: String
+    /// When the time until the cleanup deletes this container starts, if that
+    /// isn't `date`.
+    var retentionStartDate: Date?
 }
 
 private final class CachedArchiveSummary {
@@ -198,8 +201,11 @@ enum ModArchive {
         for containerURL in archivedContainers
         where isNonSymbolicDirectory(containerURL) {
             let values = try containerURL.resourceValues(forKeys: [.creationDateKey, .contentModificationDateKey])
-            let archiveDate = archiveDate(for: containerURL) ?? values.creationDate ?? values.contentModificationDate
-            guard let archiveDate, archiveDate < cutoffDate else {
+            let retentionStartDate = containerInfo(for: containerURL)?.retentionStartDate
+                ?? archiveDate(for: containerURL)
+                ?? values.creationDate
+                ?? values.contentModificationDate
+            guard let retentionStartDate, retentionStartDate < cutoffDate else {
                 continue
             }
 
@@ -208,6 +214,39 @@ enum ModArchive {
         }
 
         return prunedCount
+    }
+
+    /// Keeps an archive container for another full period from now. Its archive
+    /// date stays. Does nothing for a folder that isn't a container.
+    static func restartRetention(ofContainerAt containerURL: URL) throws {
+        guard isNonSymbolicDirectory(containerURL),
+              let date = archiveDate(for: containerURL),
+              let reason = archiveReason(from: containerURL)
+        else {
+            return
+        }
+        try writeContainerInfo(
+            ArchiveContainerInfo(
+                date: date,
+                reason: reason.rawValue,
+                retentionStartDate: Date()
+            ),
+            in: containerURL
+        )
+    }
+
+    static func restartRetention(
+        ofContainersIn directoryURLs: [URL],
+        fileManager: FileManager = .default
+    ) throws {
+        for directoryURL in directoryURLs where isNonSymbolicDirectory(directoryURL) {
+            for url in try fileManager.contentsOfDirectory(
+                at: directoryURL,
+                includingPropertiesForKeys: nil
+            ) {
+                try restartRetention(ofContainerAt: url)
+            }
+        }
     }
 
     static func archivedMods(

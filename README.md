@@ -112,8 +112,9 @@ Seed Box stores:
 - saved searches in `Application Support/Seed Box/Smart Mod Sets.plist`
 - a record of each folder move while it runs, in
   `Application Support/Seed Box/File Transactions`, so an interrupted move can be
-  undone
-- a saved-search file, Activity log or folder-move record it couldn't read, kept in
+  undone. If Seed Box can't undo the move, it keeps the record in the
+  `Recovered Data` folder there
+- a saved-search file or Activity log it couldn't read, kept in
   `Application Support/Seed Box/Recovered Data`
 
 The selected Stardew Valley `Mods` folder remains the only place Seed Box puts

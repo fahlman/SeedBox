@@ -239,7 +239,9 @@ enum FileMoveTransaction {
     ///
     /// Throws `InterruptedMoveError` when folders are left as they were found.
     /// The journal stays only if trying again could help. Otherwise it is set
-    /// aside, because it would block every later scan and move.
+    /// aside, because it would block every later scan and move. The archived mods
+    /// it names are then kept for another full period, so a cleanup can't delete a
+    /// copy that the person still has to look at.
     static func recoverIfNeeded(
         context: FileMoveTransactionContext,
         fileManager: FileManager = .default,
@@ -257,6 +259,13 @@ enum FileMoveTransaction {
             )
         } catch let error as FileMoveTransactionSecurityError {
             AppLog.scan.error("Refused the record of an interrupted move: \(error)")
+            // The record can't say which archived mods matter.
+            try ModArchive.restartRetention(
+                ofContainersIn: context.allowedRootPaths.map {
+                    URL(fileURLWithPath: $0, isDirectory: true)
+                },
+                fileManager: fileManager
+            )
             try setAsideJournal(context: context, fileManager: fileManager)
             throw InterruptedMoveError.unusableRecord
         }
@@ -267,7 +276,7 @@ enum FileMoveTransaction {
         var remainingPaths: [String] = []
         var canRetry = false
 
-        for journalOperation in journalOperations.reversed() {
+        for (index, journalOperation) in journalOperations.enumerated().reversed() {
             let operation = journalOperation.operation
             let sourceExists = fileSystemEntryExists(at: operation.sourceURL)
             let destinationExists = fileSystemEntryExists(at: operation.destinationURL)
@@ -280,11 +289,16 @@ enum FileMoveTransaction {
                 guard matchesMovedEndpoint(
                     journalOperation,
                     at: operation.destinationURL
-                ) else {
+                ),
+                // An update puts the new version where the old one was. If the
+                // old one is gone, the new one is all there is, so it stays.
+                canReturnFolderReplaced(byOperationAt: index, in: journalOperations)
+                else {
                     remainingPaths.append(operation.destinationURL.path)
                     continue
                 }
                 do {
+                    try recreateParentFolder(of: operation.sourceURL, fileManager: fileManager)
                     try mover(operation.destinationURL, operation.sourceURL)
                     guard matchesMovedEndpoint(
                         journalOperation,
@@ -297,7 +311,9 @@ enum FileMoveTransaction {
                 } catch {
                     AppLog.scan.error("Couldn't undo part of an interrupted move: \(error)")
                     remainingPaths.append(operation.destinationURL.path)
-                    canRetry = true
+                    if nearestExistingParentIsFolder(of: operation.sourceURL, fileManager: fileManager) {
+                        canRetry = true
+                    }
                 }
             case (true, true):
                 // On one volume a move is a rename, so this folder never moved.
@@ -314,6 +330,17 @@ enum FileMoveTransaction {
             }
         }
 
+        // While the journal is there, no cleanup runs.
+        if !canRetry {
+            for operation in journalOperations.map(\.operation) {
+                for url in [operation.sourceURL, operation.destinationURL]
+                where fileSystemEntryExists(at: url) {
+                    try ModArchive.restartRetention(
+                        ofContainerAt: url.deletingLastPathComponent()
+                    )
+                }
+            }
+        }
         guard !remainingPaths.isEmpty else {
             try fileManager.removeItem(at: context.journalURL)
             return
@@ -326,6 +353,54 @@ enum FileMoveTransaction {
         throw InterruptedMoveError.couldNotUndo(
             folderPaths: remainingPaths.filter { seenPaths.insert($0).inserted }
         )
+    }
+
+    /// Whether the folder that was in this operation's destination before can go
+    /// back there. True if nothing was.
+    private static func canReturnFolderReplaced(
+        byOperationAt index: Int,
+        in journalOperations: [JournalOperation]
+    ) -> Bool {
+        let destinationURL = journalOperations[index].operation.destinationURL
+        guard let replacedIndex = journalOperations[..<index].lastIndex(where: {
+            $0.operation.sourceURL == destinationURL
+        }) else {
+            return true
+        }
+        return matchesMovedEndpoint(
+            journalOperations[replacedIndex],
+            at: journalOperations[replacedIndex].operation.destinationURL
+        ) && canReturnFolderReplaced(byOperationAt: replacedIndex, in: journalOperations)
+    }
+
+    /// The person may have removed the folder around a mod since. Its path was
+    /// checked with the journal.
+    private static func recreateParentFolder(
+        of url: URL,
+        fileManager: FileManager
+    ) throws {
+        let parentURL = url.deletingLastPathComponent()
+        guard !fileSystemEntryExists(at: parentURL) else {
+            return
+        }
+        if ModInstallWorkflow.isStagingDirectory(parentURL) {
+            try ModInstallWorkflow.createStagingDirectory(at: parentURL, fileManager: fileManager)
+        } else {
+            try fileManager.createDirectory(at: parentURL, withIntermediateDirectories: true)
+        }
+    }
+
+    /// False if a file has taken the place of a folder on the way to `url`. Then
+    /// moving something there fails every time.
+    private static func nearestExistingParentIsFolder(
+        of url: URL,
+        fileManager: FileManager
+    ) -> Bool {
+        var parentURL = url.deletingLastPathComponent()
+        while !fileSystemEntryExists(at: parentURL), parentURL.path != "/" {
+            parentURL = parentURL.deletingLastPathComponent()
+        }
+        return fileManager.directoryExists(at: parentURL)
     }
 
     /// Reads the journal and checks that every move in it stays inside the

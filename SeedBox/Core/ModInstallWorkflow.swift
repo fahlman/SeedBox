@@ -145,24 +145,13 @@ enum ModInstallWorkflow {
             "\(installStagingDirectoryPrefix)\(UUID().uuidString)",
             isDirectory: true
         )
-        try fileManager.createDirectory(
-            at: stagingDirectoryURL,
-            withIntermediateDirectories: false,
-            attributes: [.posixPermissions: 0o700]
-        )
-        do {
-            try Data().write(
-                to: stagingDirectoryURL.appendingPathComponent(
-                    installStagingMarkerFileName
-                ),
-                options: .atomic
-            )
-        } catch {
-            try? fileManager.removeItem(at: stagingDirectoryURL)
-            throw error
-        }
+        try createStagingDirectory(at: stagingDirectoryURL, fileManager: fileManager)
         defer {
-            try? fileManager.removeItem(at: stagingDirectoryURL)
+            // If the moves failed and couldn't all be undone, the next scan
+            // still needs the staged mods and somewhere to put them back.
+            if !FileMoveTransaction.isUndoPending(context: transactionContext) {
+                try? fileManager.removeItem(at: stagingDirectoryURL)
+            }
         }
 
         var stagedOperations: [StagedInstallOperation] = []
@@ -435,6 +424,34 @@ enum ModInstallWorkflow {
         var archivedURL: URL?
     }
 
+    static func isStagingDirectory(_ url: URL) -> Bool {
+        url.lastPathComponent.hasPrefix(installStagingDirectoryPrefix)
+    }
+
+    /// Makes a staging folder with the marker that lets
+    /// `removeAbandonedStagingDirectories` delete it.
+    static func createStagingDirectory(
+        at stagingDirectoryURL: URL,
+        fileManager: FileManager
+    ) throws {
+        try fileManager.createDirectory(
+            at: stagingDirectoryURL,
+            withIntermediateDirectories: false,
+            attributes: [.posixPermissions: 0o700]
+        )
+        do {
+            try Data().write(
+                to: stagingDirectoryURL.appendingPathComponent(
+                    installStagingMarkerFileName
+                ),
+                options: .atomic
+            )
+        } catch {
+            try? fileManager.removeItem(at: stagingDirectoryURL)
+            throw error
+        }
+    }
+
     static func removeAbandonedStagingDirectories(
         in modsDirectoryURL: URL,
         fileManager: FileManager
@@ -447,8 +464,7 @@ enum ModInstallWorkflow {
             ],
             options: []
         )
-        for childURL in children
-        where childURL.lastPathComponent.hasPrefix(installStagingDirectoryPrefix) {
+        for childURL in children where isStagingDirectory(childURL) {
             let childValues = try childURL.resourceValues(
                 forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
             )

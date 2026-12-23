@@ -64,8 +64,7 @@ enum ModLibrary {
             guard url.lastPathComponent != ".DS_Store" else {
                 continue
             }
-            if keepsStagedMods,
-               url.lastPathComponent.hasPrefix(ModInstallWorkflow.installStagingDirectoryPrefix) {
+            if keepsStagedMods, ModInstallWorkflow.isStagingDirectory(url) {
                 continue
             }
 
