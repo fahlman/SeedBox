@@ -40,6 +40,79 @@ final class AuditLogStoreTests: SeedBoxTestCase {
         XCTAssertEqual(persistedEntries.last?.summary, "Entry 102")
     }
 
+    func testUnknownEntryStaysInTheFileWithoutHidingOrBlockingOthers() throws {
+        let logURL = temporaryDirectory.appendingPathComponent("Audit Log.plist")
+        try AuditLogStore.append(entry(0), to: logURL)
+        var newerEntry = try XCTUnwrap(storedEntries(at: logURL).first)
+        newerEntry["action"] = "actionFromANewerVersion"
+        newerEntry["count"] = 3
+        newerEntry["isAutomatic"] = true
+        newerEntry["subjects"] = [["kind": "newKind", "name": "Example"]]
+        try writeStoredEntries(storedEntries(at: logURL) + [newerEntry], to: logURL)
+
+        let recentEntries = try AuditLogStore.append(entry(1), to: logURL)
+
+        XCTAssertEqual(recentEntries.map(\.summary), ["Entry 0", "Entry 1"])
+        XCTAssertEqual(try AuditLogStore.loadEntries(from: logURL), recentEntries)
+        let finalEntries = try storedEntries(at: logURL)
+        XCTAssertEqual(finalEntries.count, 3)
+        XCTAssertEqual(finalEntries[1] as NSDictionary, newerEntry as NSDictionary)
+    }
+
+    func testDamagedLogIsKeptAndRecordingStartsAgain() throws {
+        let logURL = temporaryDirectory.appendingPathComponent("Audit Log.plist")
+        let damagedData = Data("not a property list".utf8)
+        try damagedData.write(to: logURL)
+        XCTAssertThrowsError(try AuditLogStore.loadEntries(from: logURL))
+
+        let recentEntries = try AuditLogStore.append(entry(0), to: logURL)
+
+        XCTAssertEqual(recentEntries.map(\.summary), ["Entry 0"])
+        XCTAssertEqual(try AuditLogStore.loadEntries(from: logURL), recentEntries)
+        XCTAssertEqual(try recoveredFiles().map { try Data(contentsOf: $0) }, [damagedData])
+    }
+
+    func testLogThatCannotBeOpenedIsLeftInPlace() throws {
+        let logURL = temporaryDirectory.appendingPathComponent("Audit Log.plist")
+        try AuditLogStore.append(entry(0), to: logURL)
+        try FileManager.default.setAttributes([.posixPermissions: 0o000], ofItemAtPath: logURL.path)
+
+        XCTAssertThrowsError(try AuditLogStore.append(entry(1), to: logURL))
+
+        try FileManager.default.setAttributes([.posixPermissions: 0o600], ofItemAtPath: logURL.path)
+        XCTAssertEqual(try AuditLogStore.loadEntries(from: logURL).map(\.summary), ["Entry 0"])
+        XCTAssertEqual(try recoveredFiles(), [])
+    }
+
+    private func storedEntries(at logURL: URL) throws -> [[String: Any]] {
+        let storedLog = try PropertyListSerialization.propertyList(
+            from: Data(contentsOf: logURL),
+            format: nil
+        )
+        return try XCTUnwrap((storedLog as? [String: Any])?["entries"] as? [[String: Any]])
+    }
+
+    private func writeStoredEntries(_ entries: [[String: Any]], to logURL: URL) throws {
+        try PropertyListSerialization.data(
+            fromPropertyList: ["entries": entries],
+            format: .xml,
+            options: 0
+        )
+        .write(to: logURL)
+    }
+
+    private func recoveredFiles() throws -> [URL] {
+        let recoveryDirectory = temporaryDirectory
+            .appendingPathComponent(RecoveredData.folderName, isDirectory: true)
+        guard FileManager.default.fileExists(atPath: recoveryDirectory.path) else {
+            return []
+        }
+        return try FileManager.default.contentsOfDirectory(
+            at: recoveryDirectory,
+            includingPropertiesForKeys: nil
+        )
+    }
+
     private func entry(_ index: Int) -> AuditLogEntry {
         AuditLogEntry(
             action: .modEnabled,

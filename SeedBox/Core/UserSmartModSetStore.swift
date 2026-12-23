@@ -101,25 +101,6 @@ enum UserSmartModSetStore {
         try data.write(to: storeURL, options: .atomic)
     }
 
-    static func preserveUnreadableStore(
-        at storeURL: URL,
-        fileManager: FileManager = .default
-    ) throws -> URL {
-        let recoveryDirectory = storeURL
-            .deletingLastPathComponent()
-            .appendingPathComponent("Recovered Data", isDirectory: true)
-        try fileManager.createDirectory(
-            at: recoveryDirectory,
-            withIntermediateDirectories: true
-        )
-
-        let recoveryURL = recoveryDirectory
-            .appendingPathComponent("Smart Mod Sets \(UUID().uuidString)")
-            .appendingPathExtension("plist")
-        try fileManager.moveItem(at: storeURL, to: recoveryURL)
-        return recoveryURL
-    }
-
     private struct StoredUserSmartModSets: Codable {
         var schemaVersion: Int
         var smartModSets: [UserSmartModSet]
