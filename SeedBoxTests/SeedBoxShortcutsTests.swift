@@ -9,6 +9,7 @@ final class SeedBoxShortcutsTests: SeedBoxTestCase {
         XCTAssertEqual(SeedBoxShortcutRequest.showErrors.route, .errors)
         XCTAssertEqual(SeedBoxShortcutRequest.showActivity.route, .activity)
         XCTAssertEqual(SeedBoxShortcutRequest.showRestoreHistory.route, .restoreHistory)
+        XCTAssertEqual(SeedBoxShortcutRequest.showDiagnostics.route, .diagnostics)
     }
 
     func testRouterStoresAndConsumesPendingRoute() {
@@ -21,10 +22,98 @@ final class SeedBoxShortcutsTests: SeedBoxTestCase {
     }
 
     func testModSetEntityMapsFromModSet() {
-        let entity = ModSetEntity(modSet: ModSet(id: "favorites", name: "Favorites", disabledFolderNames: []))
+        let modSet = ModSet(id: "favorites", name: "Favorites", disabledFolderNames: [])
+        let entity = ModSetEntity(summary: ModSetSummary(modSet: modSet))
 
         XCTAssertEqual(entity.id, "favorites")
         XCTAssertEqual(entity.name, "Favorites")
+    }
+
+    func testSmartModSetEntitiesCoverBuiltInAndSavedSetsAndMapToTheirRoutes() throws {
+        let viewModel = try makeUnloadedViewModel(
+            saving: [UserSmartModSet(id: "recent", name: "Recent", searchText: "version:2")]
+        )
+
+        let entities = SmartModSetEntity.all(in: viewModel.state)
+
+        XCTAssertEqual(
+            entities.map { SeedBoxEntityCatalog.route(forSystemIdentifier: $0.id) },
+            SmartModSet.allCases.map { .smartModSet($0) } + [.userSmartModSet(id: "recent")]
+        )
+        XCTAssertEqual(entities.last?.name, "Recent")
+    }
+
+    func testSmartModSetEntityRejectsOtherKinds() throws {
+        let viewModel = try makeUnloadedViewModel()
+        let otherEntities = SeedBoxEntityCatalog.entities(from: viewModel.state)
+            .filter { $0.kind == .destination }
+
+        XCTAssertFalse(otherEntities.isEmpty)
+        XCTAssertTrue(otherEntities.compactMap(SmartModSetEntity.init(entity:)).isEmpty)
+    }
+
+    /// Shortcuts can start Seed Box, list the Mod Sets, and leave before a window
+    /// opens. The next launch still has to know which set was in use.
+    func testListingModSetsBeforeTheWindowLoadsSavesNothing() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Alpha", in: install)
+        let viewModel = makeViewModel(
+            for: install,
+            defaults: defaults,
+            modsFolderMonitor: SpyModsFolderMonitor()
+        )
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        await viewModel.createModSet(named: "Winter")
+        await viewModel.selectModSet(id: ModSetStore.noneSetID)
+        let savedSets = viewModel.state.modSets.map(ModSetSummary.init(modSet:))
+
+        let addedModURL = try makeInstalledMod(name: "Bravo", in: install)
+        let askedByShortcuts = makeViewModel(
+            for: install,
+            defaults: defaults,
+            modsFolderMonitor: SpyModsFolderMonitor()
+        )
+        let listedSets = await askedByShortcuts.modSetSummaries()
+        XCTAssertEqual(listedSets, savedSets)
+        XCTAssertFalse(askedByShortcuts.state.hasLoadedMods)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: addedModURL.path))
+        XCTAssertEqual(
+            ModManagerPreferences(defaults: defaults).lastAppliedModSetID,
+            ModSetStore.noneSetID
+        )
+
+        let reopened = makeViewModel(
+            for: install,
+            defaults: defaults,
+            selectedModSetID: ModSetStore.noneSetID,
+            modsFolderMonitor: SpyModsFolderMonitor()
+        )
+        await reopened.refresh()
+        XCTAssertTrue(reopened.state.isUsingModSet(id: ModSetStore.noneSetID))
+        XCTAssertFalse(try mod(named: "Bravo", in: reopened).isEnabled)
+    }
+
+    /// A scan of the mods undoes an interrupted move and says so once. That has to
+    /// wait for the window, which can show it.
+    func testListingModSetsLeavesAnInterruptedMoveForTheWindow() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Alpha", in: install)
+        _ = await makeReadyViewModel(for: install, defaults: defaults)
+        let context = install.fileMoveTransactionContext()
+        try FileManager.default.createDirectory(
+            at: context.journalDirectoryURL,
+            withIntermediateDirectories: true
+        )
+        let journal = Data("an interrupted move".utf8)
+        try journal.write(to: context.journalURL)
+
+        let askedByShortcuts = makeViewModel(for: install, defaults: defaults)
+        let listedSets = await askedByShortcuts.modSetSummaries()
+
+        XCTAssertEqual(listedSets.count, 3)
+        XCTAssertEqual(try Data(contentsOf: context.journalURL), journal)
     }
 
     /// The window remembers the set it shows, and after a relaunch that set gets
@@ -106,22 +195,14 @@ final class SeedBoxShortcutsTests: SeedBoxTestCase {
         XCTAssertNil(presentation.alert)
     }
 
-    func testShortcutRouterStoresAndConsumesPendingRequest() {
+    func testRouterKeepsOnlyTheNewestRequest() {
         let router = SeedBoxShortcutRouter(notificationCenter: NotificationCenter())
 
+        router.request(route: .smartModSet(.warnings))
         router.request(.showProblems)
 
-        XCTAssertEqual(router.consumePendingRequest(), .showProblems)
-        XCTAssertNil(router.consumePendingRequest())
-    }
-
-    func testShortcutRouterKeepsLatestPendingRequest() {
-        let router = SeedBoxShortcutRouter(notificationCenter: NotificationCenter())
-
-        router.request(.showProblems)
-        router.request(.showRestoreHistory)
-
-        XCTAssertEqual(router.consumePendingRequest(), .showRestoreHistory)
+        XCTAssertEqual(router.consumePendingRoute(), .problems)
+        XCTAssertNil(router.consumePendingRoute())
     }
 
     /// Winter has Bravo off. Summer, the set in use, has Alpha and Bravo on.
@@ -145,5 +226,21 @@ final class SeedBoxShortcutsTests: SeedBoxTestCase {
 
     private func mod(named name: String, in viewModel: ModManagerViewModel) throws -> ModInfo {
         try XCTUnwrap(viewModel.state.mods.first { $0.displayName == name })
+    }
+
+    /// A view model as it is right after launch, before its first refresh.
+    private func makeUnloadedViewModel(
+        saving smartModSets: [UserSmartModSet] = []
+    ) throws -> ModManagerViewModel {
+        let install = try makeInstall()
+        if !smartModSets.isEmpty {
+            try UserSmartModSetStore.saveSmartModSets(
+                smartModSets,
+                to: StardewInstall.smartModSetStoreURL(
+                    forModSetDirectory: install.modSetDirectoryURL
+                )
+            )
+        }
+        return makeViewModel(for: install, defaults: try makeIsolatedUserDefaults())
     }
 }

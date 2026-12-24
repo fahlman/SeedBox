@@ -41,6 +41,24 @@ final class SeedBoxRouteTests: XCTestCase {
         }
     }
 
+    func testDiagnosticsRouteOpensSettingsAndLeavesTheWindowAlone() {
+        var presentation = ModManagerViewPresentation()
+        var selectedLibraryItemID = ModLibrarySelection.initialID
+        var selectedModIDs: Set<String> = ["selected-mod"]
+
+        let result = makeDispatcher().dispatch(
+            .diagnostics,
+            presentation: &presentation,
+            selectedLibraryItemID: &selectedLibraryItemID,
+            selectedModIDs: &selectedModIDs
+        )
+
+        XCTAssertEqual(result, .opensSettings(.diagnostics))
+        XCTAssertNil(presentation.sheet)
+        XCTAssertEqual(selectedLibraryItemID, ModLibrarySelection.initialID)
+        XCTAssertEqual(selectedModIDs, ["selected-mod"])
+    }
+
     func testDispatchesLibraryRoute() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
         var selectedLibraryItemID = "missing-mod-set-id"

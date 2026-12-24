@@ -17,6 +17,17 @@ extension ModManagerService {
         return commit(nextState)
     }
 
+    /// The Mod Sets, for a list outside the window. Shortcuts can ask before the
+    /// window has restored its Mod Set and loaded the library. A refresh then
+    /// would save a state that has forgotten which set is in use, so this only
+    /// reads the saved sets.
+    func modSetSummaries() -> [ModSetSummary] {
+        guard !state.hasLoadedMods else {
+            return state.modSets.map(ModSetSummary.init(modSet:))
+        }
+        return ModSetStore.savedSetSummaries(install: install(for: state))
+    }
+
     /// Refreshes state when the user returns to the app, catching changes —
     /// most importantly a new SMAPI log — written while Seed Box stayed open.
     /// It can find a new mod before the watcher or the first refresh does, and

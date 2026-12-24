@@ -37,6 +37,17 @@ struct ModSetLoadIssue: Error, Equatable, LocalizedError, Sendable {
     }
 }
 
+/// What a list outside the window shows of a Mod Set.
+struct ModSetSummary: Equatable, Sendable {
+    var id: String
+    var name: String
+
+    init(modSet: ModSet) {
+        id = modSet.id
+        name = modSet.name
+    }
+}
+
 enum ModSetStore {
     static let allSetID = "all"
     static let allSetName = AppStrings.ModSetNames.all
@@ -88,10 +99,28 @@ enum ModSetStore {
             }
         }
 
-        result.sets.sort {
+        result.sets = sortedByName(result.sets)
+        return result
+    }
+
+    /// The saved sets, read from their files alone. This writes nothing and never
+    /// touches the Mods folder, so it can answer before the library has loaded.
+    /// It leaves out a file that can't be read; `loadSetsWithIssues` reports that.
+    static func savedSetSummaries(
+        install: StardewInstall,
+        fileManager: FileManager = .default
+    ) -> [ModSetSummary] {
+        let urls = (try? setFileURLs(install: install, fileManager: fileManager)) ?? []
+        // The mods decide only what the app's own sets turn off, not their names.
+        let savedSets = urls.compactMap { try? readSet(at: $0, currentMods: []).set }
+        let sets = savedSets.isEmpty ? starterSets(from: []) : savedSets
+        return sortedByName(sets).map(ModSetSummary.init(modSet:))
+    }
+
+    private static func sortedByName(_ sets: [ModSet]) -> [ModSet] {
+        sets.sorted {
             $0.name.localizedCaseInsensitiveCompare($1.name) == .orderedAscending
         }
-        return result
     }
 
     /// Creates a user set under a new id with the source set's base and choices.
@@ -235,27 +264,7 @@ enum ModSetStore {
         var issues: [ModSetLoadIssue] = []
         for url in urls {
             do {
-                let fileIdentifier = try ModSetIdentifier(fileURL: url)
-                let stored = try loadStoredSet(at: url)
-                let storedIdentifier = try validatedIdentifier(stored.id)
-                guard storedIdentifier == fileIdentifier else {
-                    throw ModSetStoreError.storedSetIDMismatch(
-                        fileID: fileIdentifier.rawValue,
-                        storedID: storedIdentifier.rawValue
-                    )
-                }
-
-                let isEditable = stored.isEditable ?? defaultEditability(for: stored.id)
-                var set = ModSet(
-                    id: stored.id,
-                    name: stored.name,
-                    disabledFolderNames: normalizeFolderNames(stored.disabledFolderNames),
-                    isEditable: isEditable,
-                    parentID: stored.parentID,
-                    enabledFolderNames: normalizeFolderNames(stored.enabledFolderNames ?? [])
-                )
-                set = appProvidedSet(for: set.id, currentMods: currentMods) ?? set
-
+                let (stored, set) = try readSet(at: url, currentMods: currentMods)
                 if stored.isEditable == nil
                     || stored.isEditable != set.isEditable
                     || set.name != stored.name
@@ -276,6 +285,32 @@ enum ModSetStore {
             }
         }
         return ModSetLoadResult(sets: sets, issues: issues)
+    }
+
+    /// A set's file as it is stored, and the set it stands for.
+    private static func readSet(
+        at url: URL,
+        currentMods: [ModInfo]
+    ) throws -> (stored: StoredModSet, set: ModSet) {
+        let fileIdentifier = try ModSetIdentifier(fileURL: url)
+        let stored = try loadStoredSet(at: url)
+        let storedIdentifier = try validatedIdentifier(stored.id)
+        guard storedIdentifier == fileIdentifier else {
+            throw ModSetStoreError.storedSetIDMismatch(
+                fileID: fileIdentifier.rawValue,
+                storedID: storedIdentifier.rawValue
+            )
+        }
+
+        let set = appProvidedSet(for: stored.id, currentMods: currentMods) ?? ModSet(
+            id: stored.id,
+            name: stored.name,
+            disabledFolderNames: normalizeFolderNames(stored.disabledFolderNames),
+            isEditable: stored.isEditable ?? defaultEditability(for: stored.id),
+            parentID: stored.parentID,
+            enabledFolderNames: normalizeFolderNames(stored.enabledFolderNames ?? [])
+        )
+        return (stored, set)
     }
 
     private static func starterSets(from mods: [ModInfo]) -> [ModSet] {

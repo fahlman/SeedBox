@@ -1,0 +1,576 @@
+{
+  "sourceLanguage" : "en",
+  "strings" : {
+    "Show activity in ${applicationName}" : {
+      "comment" : "Phrases people say to Siri. Opens Activity. Keep ${applicationName} exactly as written, once in each phrase.",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Zeige die Aktivität in ${applicationName}",
+              "Öffne die ${applicationName}-Aktivität"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Show activity in ${applicationName}",
+              "Open ${applicationName} activity"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Muestra la actividad en ${applicationName}",
+              "Abre la actividad de ${applicationName}"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Affiche l’activité dans ${applicationName}",
+              "Ouvre l’activité de ${applicationName}"
+            ]
+          }
+        },
+        "it" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mostra l'attività in ${applicationName}",
+              "Apri l'attività di ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}のアクティビティを表示",
+              "${applicationName}でアクティビティを開く"
+            ]
+          }
+        },
+        "ko" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}에서 활동 보기",
+              "${applicationName} 활동 열기"
+            ]
+          }
+        },
+        "nl" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Toon activiteit in ${applicationName}",
+              "Open activiteit van ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mostre a atividade no ${applicationName}",
+              "Abra a atividade do ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "在${applicationName}中显示活动",
+              "打开${applicationName}活动"
+            ]
+          }
+        }
+      }
+    },
+    "Show diagnostics in ${applicationName}" : {
+      "comment" : "Phrases people say to Siri. Opens the Diagnostics settings. Keep ${applicationName} exactly as written, once in each phrase.",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Zeige die Diagnose in ${applicationName}",
+              "Öffne die ${applicationName}-Diagnose"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Show diagnostics in ${applicationName}",
+              "Open ${applicationName} diagnostics"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Muestra los diagnósticos en ${applicationName}",
+              "Abre los diagnósticos de ${applicationName}"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Affiche les diagnostics dans ${applicationName}",
+              "Ouvre les diagnostics de ${applicationName}"
+            ]
+          }
+        },
+        "it" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mostra la diagnostica in ${applicationName}",
+              "Apri la diagnostica di ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}の診断データを表示",
+              "${applicationName}で診断データを開く"
+            ]
+          }
+        },
+        "ko" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}에서 진단 보기",
+              "${applicationName} 진단 열기"
+            ]
+          }
+        },
+        "nl" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Toon diagnostische gegevens in ${applicationName}",
+              "Open diagnostische gegevens van ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mostre os diagnósticos no ${applicationName}",
+              "Abra os diagnósticos do ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "在${applicationName}中显示诊断",
+              "打开${applicationName}诊断"
+            ]
+          }
+        }
+      }
+    },
+    "Show errors in ${applicationName}" : {
+      "comment" : "Phrases people say to Siri. Shows the mods with errors. Keep ${applicationName} exactly as written, once in each phrase.",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Zeige Fehler in ${applicationName}",
+              "Öffne die ${applicationName}-Fehler"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Show errors in ${applicationName}",
+              "Open ${applicationName} errors"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Muestra los errores en ${applicationName}",
+              "Abre los errores de ${applicationName}"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Affiche les erreurs dans ${applicationName}",
+              "Ouvre les erreurs de ${applicationName}"
+            ]
+          }
+        },
+        "it" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mostra gli errori in ${applicationName}",
+              "Apri gli errori di ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}のエラーを表示",
+              "${applicationName}でエラーを開く"
+            ]
+          }
+        },
+        "ko" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}에서 오류 보기",
+              "${applicationName} 오류 열기"
+            ]
+          }
+        },
+        "nl" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Toon fouten in ${applicationName}",
+              "Open fouten van ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mostre os erros no ${applicationName}",
+              "Abra os erros do ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "在${applicationName}中显示错误",
+              "打开${applicationName}错误"
+            ]
+          }
+        }
+      }
+    },
+    "Show problems in ${applicationName}" : {
+      "comment" : "Phrases people say to Siri. Opens Problems. Keep ${applicationName} exactly as written, once in each phrase.",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Zeige Probleme in ${applicationName}",
+              "Öffne die ${applicationName}-Probleme"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Show problems in ${applicationName}",
+              "Open ${applicationName} problems"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Muestra los problemas en ${applicationName}",
+              "Abre los problemas de ${applicationName}"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Affiche les problèmes dans ${applicationName}",
+              "Ouvre les problèmes de ${applicationName}"
+            ]
+          }
+        },
+        "it" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mostra i problemi in ${applicationName}",
+              "Apri i problemi di ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}の問題を表示",
+              "${applicationName}で問題を開く"
+            ]
+          }
+        },
+        "ko" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}에서 문제 보기",
+              "${applicationName} 문제 열기"
+            ]
+          }
+        },
+        "nl" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Toon problemen in ${applicationName}",
+              "Open problemen van ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mostre os problemas no ${applicationName}",
+              "Abra os problemas do ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "在${applicationName}中显示问题",
+              "打开${applicationName}问题"
+            ]
+          }
+        }
+      }
+    },
+    "Show restore history in ${applicationName}" : {
+      "comment" : "Phrases people say to Siri. Opens Restore History. Keep ${applicationName} exactly as written, once in each phrase.",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Zeige den Wiederherstellungsverlauf in ${applicationName}",
+              "Öffne den ${applicationName}-Wiederherstellungsverlauf"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Show restore history in ${applicationName}",
+              "Open ${applicationName} restore history"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Muestra el historial de restauración en ${applicationName}",
+              "Abre el historial de restauración de ${applicationName}"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Affiche l’historique de restauration dans ${applicationName}",
+              "Ouvre l’historique de restauration de ${applicationName}"
+            ]
+          }
+        },
+        "it" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mostra la cronologia ripristini in ${applicationName}",
+              "Apri la cronologia ripristini di ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}の復元履歴を表示",
+              "${applicationName}で復元履歴を開く"
+            ]
+          }
+        },
+        "ko" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}에서 복원 기록 보기",
+              "${applicationName} 복원 기록 열기"
+            ]
+          }
+        },
+        "nl" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Toon herstelgeschiedenis in ${applicationName}",
+              "Open herstelgeschiedenis van ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mostre o histórico de restauração no ${applicationName}",
+              "Abra o histórico de restauração do ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "在${applicationName}中显示恢复历史记录",
+              "打开${applicationName}恢复历史记录"
+            ]
+          }
+        }
+      }
+    },
+    "Show warnings in ${applicationName}" : {
+      "comment" : "Phrases people say to Siri. Shows the mods with warnings. Keep ${applicationName} exactly as written, once in each phrase.",
+      "localizations" : {
+        "de" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Zeige Warnungen in ${applicationName}",
+              "Öffne die ${applicationName}-Warnungen"
+            ]
+          }
+        },
+        "en" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Show warnings in ${applicationName}",
+              "Open ${applicationName} warnings"
+            ]
+          }
+        },
+        "es" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Muestra las advertencias en ${applicationName}",
+              "Abre las advertencias de ${applicationName}"
+            ]
+          }
+        },
+        "fr" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Affiche les avertissements dans ${applicationName}",
+              "Ouvre les avertissements de ${applicationName}"
+            ]
+          }
+        },
+        "it" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mostra gli avvisi in ${applicationName}",
+              "Apri gli avvisi di ${applicationName}"
+            ]
+          }
+        },
+        "ja" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}の警告を表示",
+              "${applicationName}で警告を開く"
+            ]
+          }
+        },
+        "ko" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "${applicationName}에서 경고 보기",
+              "${applicationName} 경고 열기"
+            ]
+          }
+        },
+        "nl" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Toon waarschuwingen in ${applicationName}",
+              "Open waarschuwingen van ${applicationName}"
+            ]
+          }
+        },
+        "pt-BR" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "Mostre os avisos no ${applicationName}",
+              "Abra os avisos do ${applicationName}"
+            ]
+          }
+        },
+        "zh-Hans" : {
+          "stringSet" : {
+            "state" : "translated",
+            "values" : [
+              "在${applicationName}中显示警告",
+              "打开${applicationName}警告"
+            ]
+          }
+        }
+      }
+    }
+  },
+  "version" : "1.0"
+}

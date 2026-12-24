@@ -66,6 +66,10 @@ extension ModManagerView {
             selectedLibraryItemID: &selectedLibraryItemID,
             selectedModIDs: &selectedModIDs
         )
+        if case .opensSettings(let section) = result {
+            settingsNavigation.requestedSection = section
+            openSettings()
+        }
         // A route closes the open sheet, but a problem search keeps its own
         // until the search ends.
         syncBisectionSheet()
@@ -407,9 +411,6 @@ extension ModManagerView {
     func syncAppShortcutRequest() {
         guard canOpenAppShortcutRequest else {
             return
-        }
-        if let request = SeedBoxShortcutRouter.shared.consumePendingRequest() {
-            openRoute(request.route)
         }
         if let route = SeedBoxShortcutRouter.shared.consumePendingRoute() {
             openRoute(route)

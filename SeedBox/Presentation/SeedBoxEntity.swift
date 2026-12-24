@@ -139,7 +139,7 @@ enum SeedBoxEntityCatalog {
             symbolName: smartSet.systemImage,
             keywords: [smartSet.title],
             route: .smartModSet(smartSet),
-            surfaces: [.spotlight, .menuBar]
+            surfaces: [.spotlight, .shortcuts, .menuBar]
         )
     }
 
@@ -160,7 +160,8 @@ enum SeedBoxEntityCatalog {
         [
             destination("problems", AppStrings.Toolbar.problems, "exclamationmark.triangle", .problems),
             destination("activity", AppStrings.Toolbar.activity, "clock", .activity),
-            destination("restoreHistory", AppStrings.RestoreHistory.title, "clock.arrow.circlepath", .restoreHistory)
+            destination("restoreHistory", AppStrings.RestoreHistory.title, "clock.arrow.circlepath", .restoreHistory),
+            destination("diagnostics", AppStrings.Settings.diagnosticsSection, "waveform.path.ecg", .diagnostics)
         ]
     }
 
@@ -190,6 +191,8 @@ enum SeedBoxEntityCatalog {
             return .activity
         case "restoreHistory":
             return .restoreHistory
+        case "diagnostics":
+            return .diagnostics
         default:
             return nil
         }
