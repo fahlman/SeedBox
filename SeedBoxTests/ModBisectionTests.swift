@@ -280,6 +280,44 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         )
     }
 
+    /// The search is the only record of which mods were on. Without a list of the
+    /// mods, ending it would turn none back on.
+    func testASearchWaitsUntilTheModsCanBeRead() async throws {
+        let install = try makeInstall()
+        for modName in ["Alpha", "Bravo", "Charlie", "Delta"] {
+            try makeInstalledMod(name: modName, in: install)
+        }
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        await viewModel.startBisection()
+        let session = try XCTUnwrap(viewModel.state.bisectionSession)
+        func setPermissions(_ permissions: Int) throws {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: permissions],
+                ofItemAtPath: install.modDirectoryURL.path
+            )
+        }
+        try setPermissions(0o000)
+        defer {
+            try? setPermissions(0o755)
+        }
+        await viewModel.refreshAfterActivation()
+        XCTAssertFalse(viewModel.state.hasLoadedMods)
+
+        await viewModel.recordBisectionResult(problemOccurred: true)
+        XCTAssertEqual(viewModel.state.bisectionSession, session)
+        XCTAssertEqual(viewModel.state.activityStatus?.severity, .error)
+        await viewModel.cancelBisection()
+        XCTAssertEqual(viewModel.state.bisectionSession, session)
+
+        try setPermissions(0o755)
+        await viewModel.cancelBisection()
+
+        XCTAssertNil(viewModel.state.bisectionSession)
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
+            "Alpha": true, "Bravo": true, "Charlie": true, "Delta": true
+        ])
+    }
+
     func testCancelCanBeTriedAgainWhenModsCannotBeRestored() async throws {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()
