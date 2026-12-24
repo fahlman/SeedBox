@@ -5,6 +5,38 @@ struct ModDuplicateGroup: Identifiable, Equatable, Sendable {
     var title: String
     var detail: String
     var mods: [ModInfo]
+
+    /// The copy to keep: highest version first, then enabled over disabled,
+    /// then the alphabetically first folder for stability.
+    var preferredCopy: ModInfo? {
+        mods.max { lhs, rhs in
+            let lhsVersion = lhs.manifest?.version?.trimmedNonEmpty
+            let rhsVersion = rhs.manifest?.version?.trimmedNonEmpty
+            switch (lhsVersion, rhsVersion) {
+            case (nil, nil):
+                break
+            case (nil, .some):
+                return true
+            case (.some, nil):
+                return false
+            case (.some(let lhsVersion), .some(let rhsVersion)):
+                switch ModVersionComparator.compare(lhsVersion, to: rhsVersion) {
+                case .orderedAscending:
+                    return true
+                case .orderedDescending:
+                    return false
+                case .orderedSame:
+                    break
+                }
+            }
+
+            if lhs.isEnabled != rhs.isEnabled {
+                return !lhs.isEnabled
+            }
+
+            return lhs.folderName.localizedCaseInsensitiveCompare(rhs.folderName) == .orderedDescending
+        }
+    }
 }
 
 struct ModSetDifference: Identifiable, Equatable, Sendable {
