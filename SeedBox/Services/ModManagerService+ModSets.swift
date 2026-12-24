@@ -51,6 +51,16 @@ extension ModManagerService {
         }
     }
 
+    /// Shows that part of a change failed, once the selected set has been saved.
+    /// If saving it failed too, that is noted already, and the person sees both.
+    func recordFailure(_ message: String, afterSavingModSetIn state: inout ModManagerState) {
+        var messages = [message]
+        if let status = state.activityStatus, status.severity == .error {
+            messages.append(status.message)
+        }
+        recordFailure(messages.joined(separator: " "), in: &state)
+    }
+
     func applyModSet(
         _ set: ModSet,
         in currentState: ModManagerState,

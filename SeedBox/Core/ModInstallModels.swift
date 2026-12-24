@@ -18,9 +18,9 @@ struct UpdatedModResult: Equatable, Sendable {
     /// Whether the user's config.json from the replaced copy was carried into
     /// the new copy.
     var preservedConfig = false
-    /// The replaced copy had a config.json but carrying it forward failed —
-    /// the user's settings will reset unless restored from the archive.
-    var configPreservationFailed = false
+    /// The replaced copy had a config.json, or files the game or the user added,
+    /// that couldn't be carried into the new copy. They are only in the archive.
+    var settingsPreservationFailed = false
 }
 
 struct RestoredModResult: Equatable, Sendable {

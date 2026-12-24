@@ -381,28 +381,45 @@ enum ModLibrary {
     ) throws -> [URL] {
         try ModArchive.archive(
             mods.map { mod in
-                guard !ModManifestReader.holdsOnlyOneMod(mod.url, fileManager: fileManager) else {
-                    return mod.url
-                }
-
-                // Another mod can have been put beside this one since the folder
-                // was read.
-                let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID
-                let manifestURL = ModManifestReader.findManifests(in: mod.url, fileManager: fileManager)
-                    .first { url in
-                        let manifest = ModManifestReader.loadManifest(at: url)
-                        return manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID == uniqueID
-                    }
-                guard let manifestURL else {
-                    throw ModLibraryError.modFolderMissing(mod.url)
-                }
-                return manifestURL.deletingLastPathComponent()
+                try ModManifestReader.holdsOnlyOneMod(mod.url, fileManager: fileManager)
+                    ? mod.url
+                    : ownFolderURL(of: mod, fileManager: fileManager)
             },
             into: install,
             archiveDirectory: archiveDirectory,
             reason: .deleted,
             fileManager: fileManager
         )
+    }
+
+    /// Gives a copy of a mod the player's files from another copy that it doesn't
+    /// have. Someone may have set it up already, so nothing in it is replaced.
+    static func carryPlayerFiles(
+        from oldCopy: ModInfo,
+        to newCopy: ModInfo,
+        fileManager: FileManager = .default
+    ) throws -> ModPlayerFiles.CarryResult {
+        try ModPlayerFiles.carry(
+            from: ownFolderURL(of: oldCopy, fileManager: fileManager),
+            to: ownFolderURL(of: newCopy, fileManager: fileManager),
+            replacingSettings: false,
+            fileManager: fileManager
+        )
+    }
+
+    /// The folder that holds the mod's manifest. It can be inside the one in Mods,
+    /// and another mod can have been put beside it since the folder was read.
+    private static func ownFolderURL(of mod: ModInfo, fileManager: FileManager) throws -> URL {
+        let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID
+        let manifestURL = ModManifestReader.findManifests(in: mod.url, fileManager: fileManager)
+            .first { url in
+                let manifest = ModManifestReader.loadManifest(at: url)
+                return manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID == uniqueID
+            }
+        guard let manifestURL else {
+            throw ModLibraryError.modFolderMissing(mod.url)
+        }
+        return manifestURL.deletingLastPathComponent()
     }
 
     static func restoreArchivedMods(

@@ -61,10 +61,10 @@ extension ModManagerService {
         )
         var changeMessage = installSummary(for: installResult)
         let failedConfigNames = installResult.updated
-            .filter(\.configPreservationFailed)
+            .filter(\.settingsPreservationFailed)
             .map(\.displayName)
         if !failedConfigNames.isEmpty {
-            changeMessage += " " + AppStrings.Status.couldNotPreserveConfigs(
+            changeMessage += " " + AppStrings.Status.playerFilesLeftBehind(
                 failedConfigNames.joined(separator: ", ")
             )
         }
@@ -116,7 +116,7 @@ extension ModManagerService {
             )
             // An offer about the original files already shows this message.
             if !failedConfigNames.isEmpty, auditedState.pendingSourceCleanupOffer == nil {
-                recordFailure(changeMessage, in: &auditedState)
+                recordFailure(changeMessage, afterSavingModSetIn: &auditedState)
             }
             return auditedState
         } catch is SecurityScopedFolderAccessError {
@@ -372,7 +372,7 @@ extension ModManagerService {
             .map(\.displayName)
             .joined(separator: "\n")
         details["config_failures"] = installResult.updated
-            .filter(\.configPreservationFailed)
+            .filter(\.settingsPreservationFailed)
             .map(\.displayName)
             .joined(separator: "\n")
         return details

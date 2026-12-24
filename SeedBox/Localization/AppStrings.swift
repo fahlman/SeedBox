@@ -644,8 +644,8 @@ enum AppStrings {
             String(localized: "Couldn't archive duplicate copies: \(errorDescription)")
         }
 
-        static func couldNotPreserveConfigs(_ modNames: String) -> String {
-            String(localized: "Couldn't carry settings forward for \(modNames); the previous settings remain in the archive.")
+        static func playerFilesLeftBehind(_ modNames: String) -> String {
+            String(localized: "Some settings or added files of \(modNames) weren't carried over. They are still in Restore History.")
         }
 
         static let bisectionNeedsMoreMods = String(localized: "Enable at least two mods to search for a problem mod.")

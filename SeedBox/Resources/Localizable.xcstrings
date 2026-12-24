@@ -9754,71 +9754,6 @@
         }
       }
     },
-    "Couldn't carry settings forward for %@; the previous settings remain in the archive." : {
-      "comment" : "Warning appended to the install status when a mod's config.json couldn't be copied into its updated copy. %@ is a comma-separated list of mod names; keep it intact.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Die Einstellungen für %1$@ konnten nicht übernommen werden; die bisherigen Einstellungen bleiben im Archiv erhalten."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Couldn't carry settings forward for %1$@; the previous settings remain in the archive."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "No se pudieron transferir los ajustes de %1$@; los ajustes anteriores permanecen en el archivo."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossible de transférer les réglages de %1$@ ; les réglages précédents restent dans l'archive."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Impossibile trasferire le impostazioni di %1$@; le impostazioni precedenti restano nell'archivio."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@の設定を引き継げませんでした。以前の設定はアーカイブに残っています。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@의 설정을 이어받지 못했습니다. 이전 설정은 보관함에 남아 있습니다."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Kan de instellingen voor %1$@ niet overnemen; de vorige instellingen blijven in het archief."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "Não foi possível transferir as configurações de %1$@; as configurações anteriores permanecem no arquivo."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "无法为 %1$@ 保留设置；先前的设置仍保留在归档中。"
-          }
-        }
-      }
-    },
     "Couldn't check for mod updates: %@" : {
       "comment" : "Error status when the update check fails. %@ is the underlying error description; keep it intact.",
       "localizations" : {
@@ -29683,6 +29618,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "SMAPI 跳过了此模组，原因：%1$@"
+          }
+        }
+      }
+    },
+    "Some settings or added files of %@ weren't carried over. They are still in Restore History." : {
+      "comment" : "Added to a status message when a mod's settings or files that someone added stayed in its old copy. %@ is a comma-separated list of mod names; keep it intact.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Einige Einstellungen oder hinzugefügte Dateien von %1$@ wurden nicht übernommen. Sie sind noch im Wiederherstellungsverlauf."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Some settings or added files of %1$@ weren't carried over. They are still in Restore History."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algunos ajustes o archivos añadidos de %1$@ no se transfirieron. Siguen en el Historial de restauración."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Certains réglages ou fichiers ajoutés de %1$@ n'ont pas été repris. Ils se trouvent toujours dans l'historique de restauration."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Alcune impostazioni o alcuni file aggiunti di %1$@ non sono stati trasferiti. Si trovano ancora nella cronologia di ripristino."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@の一部の設定または追加されたファイルは引き継がれませんでした。復元履歴に残っています。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@의 일부 설정 또는 추가된 파일을 이어받지 못했습니다. 복원 기록에 남아 있습니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Sommige instellingen of toegevoegde bestanden van %1$@ zijn niet overgenomen. Ze staan nog in de herstelgeschiedenis."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Algumas configurações ou arquivos adicionados de %1$@ não foram transferidos. Eles ainda estão no Histórico de restauração."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 的部分设置或添加的文件未保留。它们仍在恢复历史中。"
           }
         }
       }

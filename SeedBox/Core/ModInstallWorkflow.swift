@@ -3,7 +3,6 @@ import Foundation
 enum ModInstallWorkflow {
     static let installStagingDirectoryPrefix = ".seedbox-install-staging-"
     private static let installStagingMarkerFileName = ".seedbox-staging"
-    private static let maximumPreservedConfigByteCount = 64 * 1_024 * 1_024
 
     static func installMods(
         from sourceURLs: [URL],
@@ -184,13 +183,14 @@ enum ModInstallWorkflow {
                 at: stagedURL,
                 fileManager: fileManager
             )
-            let configOutcome = existingMod.map {
-                preserveUserConfig(
+            ModPlayerFiles.noteEndOfArrival(in: stagedURL)
+            let playerFiles = existingMod.map {
+                ModPlayerFiles.carry(
                     from: $0.url,
                     to: stagedURL,
                     fileManager: fileManager
                 )
-            } ?? .nothingToPreserve
+            } ?? ModPlayerFiles.CarryResult()
             stagedOperations.append(
                 StagedInstallOperation(
                     candidate: candidate,
@@ -198,7 +198,7 @@ enum ModInstallWorkflow {
                     destinationURL: destinationURL,
                     existingMod: existingMod,
                     replacementKind: replacementKind,
-                    configOutcome: configOutcome,
+                    playerFiles: playerFiles,
                     archivedURL: nil
                 )
             )
@@ -267,8 +267,8 @@ enum ModInstallWorkflow {
                         previousVersion: existingMod.version,
                         installedVersion: operation.candidate.manifest?.version?.trimmedNonEmpty,
                         replacementKind: replacementKind,
-                        preservedConfig: operation.configOutcome == .preserved,
-                        configPreservationFailed: operation.configOutcome == .failed
+                        preservedConfig: operation.playerFiles.carriedSettings,
+                        settingsPreservationFailed: operation.playerFiles.failed
                     )
                 )
             } else {
@@ -408,19 +408,13 @@ enum ModInstallWorkflow {
         case update(candidate: ModInstallCandidate, existingMod: InstalledModLocation, replacementKind: ModReplacementKind)
     }
 
-    private enum ConfigPreservationOutcome: Equatable {
-        case nothingToPreserve
-        case preserved
-        case failed
-    }
-
     private struct StagedInstallOperation {
         var candidate: ModInstallCandidate
         var stagedURL: URL
         var destinationURL: URL
         var existingMod: InstalledModLocation?
         var replacementKind: ModReplacementKind?
-        var configOutcome: ConfigPreservationOutcome
+        var playerFiles: ModPlayerFiles.CarryResult
         var archivedURL: URL?
     }
 
@@ -505,39 +499,6 @@ enum ModInstallWorkflow {
             } catch {
                 AppLog.scan.error("Removing \(childURL.lastPathComponent, privacy: .public) failed: \(error)")
             }
-        }
-    }
-
-    private static func preserveUserConfig(
-        from sourceModURL: URL,
-        to destinationURL: URL,
-        fileManager: FileManager
-    ) -> ConfigPreservationOutcome {
-        let sourceConfigURL = sourceModURL.appendingPathComponent(ModInfo.configFileName)
-        guard fileManager.fileExists(atPath: sourceConfigURL.path) else {
-            return .nothingToPreserve
-        }
-
-        let destinationConfigURL = destinationURL.appendingPathComponent(ModInfo.configFileName)
-        let stagedConfigURL = destinationURL.appendingPathComponent(".seedbox-config-staging")
-        try? fileManager.removeItem(at: stagedConfigURL)
-
-        do {
-            let configData = try BoundedFileReader.readRegularFile(
-                at: sourceConfigURL,
-                maximumByteCount: maximumPreservedConfigByteCount
-            )
-            try configData.write(to: stagedConfigURL, options: .atomic)
-            if fileManager.fileExists(atPath: destinationConfigURL.path) {
-                _ = try fileManager.replaceItemAt(destinationConfigURL, withItemAt: stagedConfigURL)
-            } else {
-                try fileManager.moveItem(at: stagedConfigURL, to: destinationConfigURL)
-            }
-            return .preserved
-        } catch {
-            try? fileManager.removeItem(at: stagedConfigURL)
-            AppLog.scan.error("Carrying config.json forward failed for \(destinationURL.lastPathComponent): \(error)")
-            return .failed
         }
     }
 }

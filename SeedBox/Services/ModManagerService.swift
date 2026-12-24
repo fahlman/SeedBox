@@ -499,7 +499,12 @@ actor ModManagerService {
         let modsToArchive = group.mods.filter { $0.id != keptMod.id }
         do {
             let currentInstall = install(for: nextState)
-            let archivedURLs = try performWithFolderAccess(state: &nextState) {
+            let (archivedURLs, playerFiles) = try performWithFolderAccess(state: &nextState) {
+                // The newest copy can be one that was added beside the others and
+                // has never been used. The settings are then in the copy that was.
+                let playerFiles = try modsToArchive.copyInUse().map {
+                    try ModLibrary.carryPlayerFiles(from: $0, to: keptMod)
+                } ?? ModPlayerFiles.CarryResult()
                 let archivedURLs = try ModLibrary.archiveCopies(
                     modsToArchive,
                     into: currentInstall
@@ -513,12 +518,16 @@ actor ModManagerService {
                         install: currentInstall
                     )
                 }
-                return archivedURLs
+                return (archivedURLs, playerFiles)
             }
-            let changeMessage = AppStrings.Status.keptAndArchivedDuplicates(
+            var changeMessage = AppStrings.Status.keptAndArchivedDuplicates(
                 keptName: keptMod.displayName,
                 count: modsToArchive.count
             )
+            let leftFilesBehind = playerFiles.failed || playerFiles.leftSettings
+            if leftFilesBehind {
+                changeMessage += " " + AppStrings.Status.playerFilesLeftBehind(keptMod.displayName)
+            }
             record(changeMessage, in: &nextState)
             nextState = refreshedState(from: nextState)
             var savedState = saveModChangesToSelectedModSet(
@@ -541,6 +550,9 @@ actor ModManagerService {
                 ],
                 in: &savedState
             )
+            if leftFilesBehind {
+                recordFailure(changeMessage, afterSavingModSetIn: &savedState)
+            }
             return savedState
         } catch is SecurityScopedFolderAccessError {
             return nextState
