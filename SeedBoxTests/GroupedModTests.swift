@@ -75,8 +75,8 @@ final class GroupedModTests: SeedBoxTestCase {
             replacementPolicy: .replaceExisting
         )
 
-        XCTAssertEqual(result.skipped.map(\.reason), [.alreadyInstalled])
-        XCTAssertTrue(result.installed.isEmpty)
+        XCTAssertEqual(result.installedURLs.map(\.lastPathComponent), ["Fruit 2"])
+        XCTAssertTrue(result.skipped.isEmpty)
         XCTAssertTrue(result.updated.isEmpty)
         XCTAssertEqual(try folderNames(in: group.url), ["Apples", "Pears"])
     }
@@ -164,6 +164,24 @@ final class GroupedModTests: SeedBoxTestCase {
         XCTAssertNil(result.archivedCurrentURL)
         XCTAssertEqual(try folderNames(in: group.url), ["Apples", "Pears"])
         XCTAssertEqual(newerURLs.map(version(at:)), ["2.0.0", "2.0.0"])
+    }
+
+    func testRestoringAGroupNeverReplacesAModWithItsName() throws {
+        let install = try makeInstall()
+        _ = try makeGroup(in: install)
+        let entry = try XCTUnwrap(ModLibrary.scan(install: install).first)
+        _ = try ModLibrary.archive(entry, into: install)
+        let modURL = try makeInstalledMod(name: "Fruit", in: install, version: "1.0.0")
+        let archivedMods = try ModArchive.archivedMods(in: install.archivedModsDirectoryURL)
+
+        XCTAssertThrowsError(try ModLibrary.restoreArchivedMods(archivedMods, into: install))
+
+        XCTAssertEqual(version(at: modURL), "1.0.0")
+        XCTAssertEqual(try folderNames(in: install.modDirectoryURL), ["Fruit"])
+        XCTAssertEqual(
+            try ModArchive.archivedMods(in: install.archivedModsDirectoryURL).map(\.folderName),
+            ["Fruit"]
+        )
     }
 
     func testRestoringAFolderAroundOneModNeverReplacesAGroup() throws {

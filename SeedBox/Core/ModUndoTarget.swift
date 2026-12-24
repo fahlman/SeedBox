@@ -21,7 +21,8 @@ struct ModUndoTarget: Equatable, Sendable {
         version = manifest?.version?.trimmedNonEmpty
     }
 
-    /// Whether restoring one of these would replace the other.
+    /// Whether one of these can't be restored beside the other: it would replace
+    /// it, or stop because a different mod has the folder name.
     func isSameMod(as other: ModUndoTarget) -> Bool {
         folderToken == other.folderToken || (uniqueID != nil && uniqueID == other.uniqueID)
     }

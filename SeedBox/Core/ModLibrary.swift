@@ -360,6 +360,7 @@ enum ModLibrary {
         )
         let topFolderURLsByToken = ModInstalledCatalog.topFolderURLsByToken(for: currentLocations)
         var claimedCurrentPaths: Set<String> = []
+        var claimedFolderTokens: Set<String> = []
         var restorePlans: [(
             archivedMod: ArchivedModInfo,
             destinationURL: URL,
@@ -385,7 +386,8 @@ enum ModLibrary {
             )
             // A folder around mods was archived whole. If it holds one mod, it takes the
             // place of that mod, never of others beside it. If it holds several, it takes
-            // the place of the folder with its name, never of a mod elsewhere.
+            // the place of the group with its name, never of a mod with that name or of a
+            // mod elsewhere.
             let currentURL: URL?
             if ModManifestReader.directoryContainsManifest(archivedMod.url) {
                 currentURL = matchingLocation?.url
@@ -396,14 +398,24 @@ enum ModLibrary {
                         : location.url
                 }
             } else {
-                currentURL = topFolderURLsByToken[folderToken]
+                currentURL = topFolderURLsByToken[folderToken].flatMap { topFolderURL in
+                    ModManifestReader.directoryContainsManifest(topFolderURL) ? nil : topFolderURL
+                }
             }
             let destinationURL = currentURL
                 ?? install.modDirectoryURL.appendingPathComponent(archivedMod.folderName)
 
-            if fileManager.fileExists(atPath: destinationURL.path),
-               currentURL == nil {
-                throw ModLibraryError.destinationExists(destinationURL)
+            if currentURL == nil {
+                if let otherFolderURL = topFolderURLsByToken[folderToken] {
+                    throw ModLibraryError.destinationExists(otherFolderURL)
+                }
+                // Two of these can share a name too, with one on and one off.
+                guard claimedFolderTokens.insert(folderToken).inserted else {
+                    throw ModLibraryError.destinationExists(destinationURL)
+                }
+                if fileManager.fileExists(atPath: destinationURL.path) {
+                    throw ModLibraryError.destinationExists(destinationURL)
+                }
             }
             if let currentURL,
                !claimedCurrentPaths.insert(currentURL.standardizedFileURL.path).inserted {

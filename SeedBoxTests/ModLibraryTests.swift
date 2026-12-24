@@ -787,7 +787,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         for (url, version, uniqueID) in [
             (installedURL, "1.0.0", "Test.Alpha"),
             (sameIDURL, "2.0.0", "Test.Alpha"),
-            (sameFolderURL, "2.0.0", "Test.Other")
+            (sameFolderURL, "2.0.0", "")
         ] {
             try FileManager.default.createDirectory(at: url, withIntermediateDirectories: true)
             try writeManifest(name: "Alpha", to: url, version: version, uniqueID: uniqueID)
@@ -806,6 +806,89 @@ final class ModLibraryTests: SeedBoxTestCase {
         XCTAssertEqual(
             try ModLibrary.scan(install: install).map(\.manifest?.uniqueID),
             ["Test.Alpha"]
+        )
+    }
+
+    func testAddingADifferentModWithTheSameFolderNameKeepsBoth() throws {
+        for isInstalledModEnabled in [true, false] {
+            let install = makeInstall(
+                modsDirectory: temporaryDirectory
+                    .appendingPathComponent("Mods \(isInstalledModEnabled)", isDirectory: true)
+            )
+            let installedURL = try makeInstalledMod(
+                name: "Apples",
+                in: install,
+                folderName: "Fruit",
+                enabled: isInstalledModEnabled,
+                version: "1.0.0",
+                uniqueID: "Test.Apples"
+            )
+            let installedConfigURL = installedURL.appendingPathComponent("config.json")
+            try Data("apples".utf8).write(to: installedConfigURL)
+            let downloadsURL = temporaryDirectory
+                .appendingPathComponent("Downloads \(isInstalledModEnabled)", isDirectory: true)
+            let sourceURLs = try ["Pears", "Plums"].map { name in
+                try makeModPackage(
+                    name: name,
+                    in: downloadsURL.appendingPathComponent(name, isDirectory: true),
+                    folderName: "Fruit",
+                    version: "2.0.0",
+                    uniqueID: "Test.\(name)"
+                )
+            }
+
+            for (sourceURL, folderName) in zip(sourceURLs, ["Fruit 2", "Fruit 3"]) {
+                let preview = try ModLibrary.previewImport(from: [sourceURL], into: install)
+                defer {
+                    ModLibrary.discardImportPreview(preview)
+                }
+                XCTAssertEqual(preview.items.map(\.action), [.install])
+                XCTAssertEqual(preview.items.map(\.destinationFolderName), [folderName])
+
+                let installResult = try ModLibrary.installPreview(preview, into: install)
+                XCTAssertEqual(installResult.installedURLs.map(\.lastPathComponent), [folderName])
+                XCTAssertTrue(installResult.updated.isEmpty)
+                XCTAssertFalse(
+                    FileManager.default.fileExists(
+                        atPath: install.modDirectoryURL
+                            .appendingPathComponent(folderName)
+                            .appendingPathComponent("config.json")
+                            .path
+                    )
+                )
+            }
+
+            XCTAssertEqual(try Data(contentsOf: installedConfigURL), Data("apples".utf8))
+            XCTAssertEqual(
+                Set(try ModLibrary.scan(install: install).map(\.manifest?.uniqueID)),
+                ["Test.Apples", "Test.Pears", "Test.Plums"]
+            )
+        }
+    }
+
+    func testAddingDifferentModsWithTheSameFolderNameTogetherKeepsBoth() throws {
+        let install = try makeInstall()
+        let sourceURLs = try ["Apples", "Pears"].map { name in
+            try makeModPackage(
+                name: name,
+                in: temporaryDirectory.appendingPathComponent("Downloads/\(name)", isDirectory: true),
+                folderName: "Fruit",
+                uniqueID: "Test.\(name)"
+            )
+        }
+
+        let preview = try ModLibrary.previewImport(from: sourceURLs, into: install)
+        defer {
+            ModLibrary.discardImportPreview(preview)
+        }
+        XCTAssertEqual(preview.items.map(\.action), [.install, .install])
+        XCTAssertEqual(preview.items.map(\.destinationFolderName), ["Fruit", "Fruit 2"])
+
+        let installResult = try ModLibrary.installPreview(preview, into: install)
+        XCTAssertTrue(installResult.skipped.isEmpty)
+        XCTAssertEqual(
+            Set(try ModLibrary.scan(install: install).map(\.manifest?.uniqueID)),
+            ["Test.Apples", "Test.Pears"]
         )
     }
 
@@ -1300,6 +1383,64 @@ final class ModLibraryTests: SeedBoxTestCase {
             "2.0.0"
         )
         XCTAssertFalse(FileManager.default.fileExists(atPath: archivedURL.path))
+    }
+
+    func testRestoringAModLeavesADifferentOneWithTheSameFolderNameInPlace() throws {
+        for isInstalledModEnabled in [true, false] {
+            let install = makeInstall(
+                modsDirectory: temporaryDirectory
+                    .appendingPathComponent("Mods \(isInstalledModEnabled)", isDirectory: true)
+            )
+            let installedURL = try makeInstalledMod(
+                name: "Pears",
+                in: install,
+                folderName: "Fruit",
+                enabled: isInstalledModEnabled,
+                uniqueID: "Test.Pears"
+            )
+            let archiveDirectory = temporaryDirectory
+                .appendingPathComponent("Archive \(isInstalledModEnabled)", isDirectory: true)
+            let archivedURL = try makeModPackage(
+                name: "Apples",
+                in: archiveDirectory.appendingPathComponent("2026-06-05T12-00-00Z-deleted", isDirectory: true),
+                folderName: "Fruit",
+                uniqueID: "Test.Apples"
+            )
+            let archivedMod = try XCTUnwrap(ModArchive.archivedMods(in: archiveDirectory).first)
+
+            XCTAssertThrowsError(
+                try ModLibrary.restoreArchivedMods(
+                    [archivedMod],
+                    into: install,
+                    archiveDirectory: archiveDirectory
+                )
+            ) { error in
+                guard case ModLibraryError.destinationExists(let url) = error else {
+                    return XCTFail("Unexpected error: \(error)")
+                }
+                assertSameFileURL(url, installedURL)
+            }
+            XCTAssertEqual(
+                try ModLibrary.scan(install: install).map(\.manifest?.uniqueID),
+                ["Test.Pears"]
+            )
+            XCTAssertTrue(FileManager.default.fileExists(atPath: archivedURL.path))
+        }
+    }
+
+    func testRestoringTwoModsWithTheSameFolderNameTogetherMovesNeither() throws {
+        let install = try makeInstall()
+        for (name, isEnabled) in [("Apples", true), ("Pears", false)] {
+            try makeInstalledMod(name: name, in: install, folderName: "Fruit", enabled: isEnabled)
+            _ = try ModLibrary.archive(ModLibrary.scan(install: install), into: install)
+        }
+        let archivedMods = try ModArchive.archivedMods(in: install.archivedModsDirectoryURL)
+        XCTAssertEqual(Set(archivedMods.map(\.displayName)), ["Apples", "Pears"])
+
+        XCTAssertThrowsError(try ModLibrary.restoreArchivedMods(archivedMods, into: install))
+
+        XCTAssertTrue(try ModLibrary.scan(install: install).isEmpty)
+        XCTAssertEqual(try ModArchive.archivedMods(in: install.archivedModsDirectoryURL).count, 2)
     }
 
     func testPreviousVersionMatchesSelectedModByUniqueID() throws {
