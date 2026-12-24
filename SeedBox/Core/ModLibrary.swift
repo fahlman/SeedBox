@@ -582,19 +582,11 @@ enum ModLibrary {
         archiveDirectory: URL,
         fileManager: FileManager
     ) {
-        guard containerURL.deletingLastPathComponent().standardizedFileURL == archiveDirectory.standardizedFileURL,
-              let children = try? fileManager.contentsOfDirectory(
-                at: containerURL,
-                includingPropertiesForKeys: nil
-              ),
-              // The metadata sidecar doesn't keep a container alive once its
-              // last archived mod is restored.
-              !children.contains(where: { fileManager.directoryExists(at: $0) })
-        else {
+        guard containerURL.deletingLastPathComponent().standardizedFileURL == archiveDirectory.standardizedFileURL else {
             return
         }
 
-        try? fileManager.removeItem(at: containerURL)
+        ModArchive.removeContainerIfEmpty(containerURL, fileManager: fileManager)
     }
 
 }
