@@ -191,9 +191,10 @@ enum ModArchive {
     /// containers they were in. Someone can add their own files in Finder, and they
     /// would be gone for good. So a folder without an archive date stays, and so does
     /// whatever is beside a copy. The exception is a mod beside a copy whose record
-    /// doesn't name its folders, because nothing tells the two apart. A copy that an
-    /// interrupted move in another Mods folder needs stays too. While that can't be
-    /// told, all of them stay.
+    /// doesn't name its folders, because nothing tells the two apart. A copy that
+    /// someone locked stays, and so does one that an interrupted move in another Mods
+    /// folder needs. While that can't be told, all of them stay. One that can't be
+    /// deleted is reported after the others are gone.
     static func pruneExpiredArchives(
         in install: StardewInstall,
         archiveDirectory: URL? = nil,
@@ -223,24 +224,35 @@ enum ModArchive {
         )
 
         var prunedCount = 0
+        var firstError: (any Error)?
         for containerURL in archivedContainers
         where isNonSymbolicDirectory(containerURL) {
             guard let startDate = retentionStartDate(for: containerURL), startDate < cutoffDate else {
                 continue
             }
 
-            guard !FileMoveTransaction.isNeeded(containerURL, by: neededPaths) else {
+            guard !FileMoveTransaction.isNeeded(containerURL, by: neededPaths),
+                  !fileManager.isLocked(at: containerURL)
+            else {
                 continue
             }
 
-            let folderURLs = archivedFolderURLs(in: containerURL, fileManager: fileManager)
-            for folderURL in folderURLs {
-                try fileManager.removeItem(at: folderURL)
+            do {
+                let folderURLs = archivedFolderURLs(in: containerURL, fileManager: fileManager)
+                for folderURL in folderURLs {
+                    try fileManager.unlockItem(at: folderURL)
+                    try fileManager.removeItem(at: folderURL)
+                }
+                removeContainerIfEmpty(containerURL, fileManager: fileManager)
+                prunedCount += folderURLs.isEmpty ? 0 : 1
+            } catch {
+                firstError = firstError ?? error
             }
-            removeContainerIfEmpty(containerURL, fileManager: fileManager)
-            prunedCount += folderURLs.isEmpty ? 0 : 1
         }
 
+        if let firstError {
+            throw firstError
+        }
         return prunedCount
     }
 

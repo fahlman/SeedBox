@@ -51,7 +51,7 @@ enum ModLibrary {
             fileManager: fileManager
         )
         // Staged mods are gone by now unless an interrupted install still has to
-        // be undone. They aren't installed, so they don't count as mods.
+        // be undone, or they couldn't be deleted. They don't count as mods.
         let keepsStagedMods = interruptedMove?.willRetry == true
 
         var invalidFolders: [InvalidModFolder] = []
@@ -64,7 +64,16 @@ enum ModLibrary {
             guard url.lastPathComponent != ".DS_Store" else {
                 continue
             }
-            if keepsStagedMods, ModInstallWorkflow.isStagingDirectory(url) {
+            guard !ModInstallWorkflow.isStagingDirectory(url) else {
+                if !keepsStagedMods {
+                    invalidFolders.append(
+                        InvalidModFolder(
+                            url: url,
+                            folderName: url.lastPathComponent,
+                            reason: AppStrings.Problems.leftoverFolder
+                        )
+                    )
+                }
                 continue
             }
 
@@ -527,6 +536,8 @@ enum ModLibrary {
                 throw ModLibraryError.modFolderMissing(archivedMod.url)
             }
 
+            // Deleting it was asked for, so a lock doesn't stop it halfway.
+            try fileManager.unlockItem(at: archivedMod.url)
             try fileManager.removeItem(at: archivedMod.url)
             deletedCount += 1
             removeEmptyArchiveContainerIfNeeded(

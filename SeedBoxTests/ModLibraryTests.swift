@@ -2242,10 +2242,10 @@ final class ModLibraryTests: SeedBoxTestCase {
         let sentinelURL = outsideDirectory.appendingPathComponent("keep.txt")
         try Data("keep".utf8).write(to: sentinelURL)
         let linkedStagingURL = modsDirectory.appendingPathComponent(
-            "\(ModInstallWorkflow.installStagingDirectoryPrefix)linked"
+            "\(ModInstallWorkflow.installStagingDirectoryPrefix)\(UUID().uuidString)"
         )
         let unmarkedStagingURL = modsDirectory.appendingPathComponent(
-            "\(ModInstallWorkflow.installStagingDirectoryPrefix)unmarked"
+            "\(ModInstallWorkflow.installStagingDirectoryPrefix)\(UUID().uuidString)"
         )
         try FileManager.default.createSymbolicLink(
             at: linkedStagingURL,

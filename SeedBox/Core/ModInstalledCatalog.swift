@@ -42,7 +42,9 @@ enum ModInstalledCatalog {
         )) ?? []
 
         return topFolderURLs
-            .filter { fileManager.directoryExists(at: $0) }
+            .filter {
+                fileManager.directoryExists(at: $0) && !ModInstallWorkflow.isStagingDirectory($0)
+            }
             .flatMap { topFolderURL -> [InstalledModLocation] in
                 let manifestURLs = ModManifestReader.findManifests(
                     in: topFolderURL,

@@ -35,6 +35,29 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
         ))
     }
 
+    func testAMoveThatStopsWithBothFoldersIsNamedAndStaysPending() throws {
+        let sourceURL = try makeDirectory(named: "A").standardizedFileURL
+        let destinationURL = sourceURL.deletingLastPathComponent().appendingPathComponent(".A")
+
+        XCTAssertThrowsError(
+            try FileMoveTransaction.perform(
+                [FileMoveOperation(sourceURL: sourceURL, destinationURL: destinationURL)],
+                context: transactionContext,
+                // A move to another disk copies the folder and then deletes it.
+                moveItem: { sourceURL, destinationURL in
+                    try FileManager.default.copyItem(at: sourceURL, to: destinationURL)
+                    throw CocoaError(.fileWriteNoPermission)
+                }
+            )
+        ) { error in
+            for url in [sourceURL, destinationURL] {
+                XCTAssertTrue(error.localizedDescription.contains(url.path))
+            }
+        }
+        XCTAssertTrue(FileMoveTransaction.isUndoPending(context: transactionContext))
+        XCTAssertTrue(FileManager.default.directoryExists(at: sourceURL))
+    }
+
     func testRecoveryReversesMovesCompletedBeforeInterruption() throws {
         let sourceA = try makeDirectory(named: "A")
         let sourceB = try makeDirectory(named: "B")
@@ -338,7 +361,7 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
         let context = install.fileMoveTransactionContext()
         let modURL = try makeInstalledMod(name: "Alpha", in: install, version: "1.0.0")
         let stagingURL = install.modDirectoryURL.appendingPathComponent(
-            "\(ModInstallWorkflow.installStagingDirectoryPrefix)test",
+            "\(ModInstallWorkflow.installStagingDirectoryPrefix)\(UUID().uuidString)",
             isDirectory: true
         )
         let stagedURL = try makeModPackage(name: "Alpha", in: stagingURL, version: "2.0.0")
@@ -380,7 +403,7 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
         try makeInstalledMod(name: "Bravo", in: install)
         let installedURL = try makeInstalledMod(name: "Alpha", in: install)
         let stagingURL = install.modDirectoryURL.appendingPathComponent(
-            "\(ModInstallWorkflow.installStagingDirectoryPrefix)test",
+            "\(ModInstallWorkflow.installStagingDirectoryPrefix)\(UUID().uuidString)",
             isDirectory: true
         )
         try writeJournal(
@@ -450,7 +473,7 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
         let modsURL = install.modDirectoryURL
         try makeInstalledMod(name: "Bravo", in: install)
         let stagingURL = modsURL.appendingPathComponent(
-            "\(ModInstallWorkflow.installStagingDirectoryPrefix)test",
+            "\(ModInstallWorkflow.installStagingDirectoryPrefix)\(UUID().uuidString)",
             isDirectory: true
         )
         let stagedURL = try makeModPackage(name: "Alpha", in: stagingURL)
