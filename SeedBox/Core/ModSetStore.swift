@@ -92,10 +92,14 @@ enum ModSetStore {
             install: install,
             fileManager: fileManager
         )
-        if result.sets.isEmpty {
-            result.sets = starterSets(from: currentMods)
-            for set in result.sets {
+        for set in missingAppProvidedSets(in: result.sets, currentMods: currentMods) {
+            result.sets.append(set)
+            do {
                 try saveSet(set, install: install, fileManager: fileManager)
+            } catch {
+                result.issues.append(
+                    ModSetLoadIssue(fileName: "\(set.id).plist", reason: error.localizedDescription)
+                )
             }
         }
 
@@ -113,7 +117,7 @@ enum ModSetStore {
         let urls = (try? setFileURLs(install: install, fileManager: fileManager)) ?? []
         // The mods decide only what the app's own sets turn off, not their names.
         let savedSets = urls.compactMap { try? readSet(at: $0, currentMods: []).set }
-        let sets = savedSets.isEmpty ? starterSets(from: []) : savedSets
+        let sets = savedSets + missingAppProvidedSets(in: savedSets, currentMods: [])
         return sortedByName(sets).map(ModSetSummary.init(modSet:))
     }
 
@@ -265,6 +269,10 @@ enum ModSetStore {
         for url in urls {
             do {
                 let (stored, set) = try readSet(at: url, currentMods: currentMods)
+                // The set can be used even if it can't be saved, as when the disk
+                // is full. What is saved below is worked out again on every load.
+                sets.append(set)
+
                 if stored.isEditable == nil
                     || stored.isEditable != set.isEditable
                     || set.name != stored.name
@@ -273,7 +281,6 @@ enum ModSetStore {
                     || set.enabledFolderNames != normalizeFolderNames(stored.enabledFolderNames ?? []) {
                     try saveSet(set, install: install, fileManager: fileManager)
                 }
-                sets.append(set)
             } catch {
                 issues.append(
                     ModSetLoadIssue(
@@ -313,12 +320,19 @@ enum ModSetStore {
         return (stored, set)
     }
 
-    private static func starterSets(from mods: [ModInfo]) -> [ModSet] {
+    /// All, Default, and None always exist, so one without a file is made here.
+    private static func missingAppProvidedSets(
+        in sets: [ModSet],
+        currentMods mods: [ModInfo]
+    ) -> [ModSet] {
         [
             allStarterSet(),
             defaultStarterSet(from: mods),
             noneStarterSet(from: mods)
         ]
+        .filter { appProvidedSet in
+            !sets.contains { $0.id == appProvidedSet.id }
+        }
     }
 
     private static func allStarterSet() -> ModSet {
