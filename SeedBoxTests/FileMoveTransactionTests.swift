@@ -503,6 +503,85 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
         XCTAssertTrue(FileManager.default.directoryExists(at: modURL))
     }
 
+    func testPruningKeepsWhatAnInterruptedMoveInAnotherFolderNeeds() throws {
+        let otherInstall = try makeInstall()
+        let install = makeInstall(
+            modsDirectory: temporaryDirectory.appendingPathComponent("Other Game/Mods", isDirectory: true)
+        )
+        XCTAssertEqual(install.archivedModsDirectoryURL, otherInstall.archivedModsDirectoryURL)
+        let longAgo = Date(timeIntervalSince1970: 0)
+        let modURL = try makeInstalledMod(name: "Alpha", in: otherInstall)
+        let neededURL = try ModArchive.archive(modURL, into: otherInstall, reason: .updated, date: longAgo)
+        let expiredURL = try ModArchive.archive(
+            makeInstalledMod(name: "Bravo", in: install),
+            into: install,
+            reason: .deleted,
+            date: longAgo
+        )
+        let otherContext = otherInstall.fileMoveTransactionContext()
+        try writeJournal(
+            operations: [FileMoveOperation(sourceURL: modURL, destinationURL: neededURL)],
+            context: otherContext
+        )
+
+        XCTAssertEqual(try ModArchive.pruneExpiredArchives(in: install), 1)
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: expiredURL.path))
+        try FileMoveTransaction.recoverIfNeeded(context: otherContext)
+        XCTAssertTrue(FileManager.default.directoryExists(at: modURL))
+    }
+
+    /// A record that can't be read may be about any archived copy.
+    func testPruningWaitsWhileARecordFromAnotherFolderCannotBeRead() throws {
+        let otherInstall = try makeInstall()
+        let install = makeInstall(
+            modsDirectory: temporaryDirectory.appendingPathComponent("Other Game/Mods", isDirectory: true)
+        )
+        let archivedURL = try ModArchive.archive(
+            makeInstalledMod(name: "Alpha", in: otherInstall),
+            into: otherInstall,
+            reason: .deleted,
+            date: Date(timeIntervalSince1970: 0)
+        )
+        let journalURL = otherInstall.fileMoveTransactionContext().journalURL
+        try Data("damaged".utf8).write(to: journalURL)
+
+        XCTAssertEqual(try ModArchive.pruneExpiredArchives(in: install), 0)
+        XCTAssertTrue(FileManager.default.directoryExists(at: archivedURL))
+
+        try FileManager.default.removeItem(at: journalURL)
+        XCTAssertEqual(try ModArchive.pruneExpiredArchives(in: install), 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: archivedURL.path))
+    }
+
+    func testACopyThatAnotherFolderNeedsCanBeRestoredButNotDeleted() throws {
+        let otherInstall = try makeInstall()
+        let install = makeInstall(
+            modsDirectory: temporaryDirectory.appendingPathComponent("Other Game/Mods", isDirectory: true)
+        )
+        let modURL = try makeInstalledMod(name: "Alpha", in: otherInstall)
+        let neededURL = try ModArchive.archive(modURL, into: otherInstall, reason: .updated)
+        _ = try ModArchive.archive(makeInstalledMod(name: "Bravo", in: install), into: install, reason: .deleted)
+        try writeJournal(
+            operations: [FileMoveOperation(sourceURL: modURL, destinationURL: neededURL)],
+            context: otherInstall.fileMoveTransactionContext()
+        )
+        let archivedMods = try ModArchive.archivedMods(in: install.archivedModsDirectoryURL)
+        XCTAssertEqual(Set(archivedMods.map(\.displayName)), ["Alpha", "Bravo"])
+
+        XCTAssertThrowsError(try ModLibrary.deleteArchivedMods(archivedMods, in: install)) { error in
+            XCTAssertEqual(error as? InterruptedMoveError, .neededByOtherFolder(modName: "Alpha"))
+        }
+        XCTAssertEqual(
+            try ModLibrary.deleteArchivedMods(archivedMods.filter { $0.displayName == "Bravo" }, in: install),
+            1
+        )
+
+        let neededMods = archivedMods.filter { $0.displayName == "Alpha" }
+        XCTAssertEqual(try ModLibrary.restoreArchivedMods(neededMods, into: install).count, 1)
+        XCTAssertEqual(try ModLibrary.scan(install: install).map(\.displayName), ["Alpha"])
+    }
+
     func testPruningWaitsUntilAnInterruptedMoveIsUndone() throws {
         let install = try makeInstall()
         let modURL = try makeInstalledMod(name: "Alpha", in: install)

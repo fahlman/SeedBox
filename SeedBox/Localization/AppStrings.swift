@@ -1167,6 +1167,10 @@ enum AppStrings {
         static let interruptedMoveRecordUnusable = String(localized: "A change to your mod folders was interrupted, and Seed Box couldn't use its record of it. Check your Mods folder and Restore History.")
         static let interruptedMoveMustBeUndoneFirst = String(localized: "Seed Box must first undo a change to your mod folders that was interrupted. Open Problems for details.")
 
+        static func interruptedMoveInAnotherFolderNeeds(_ modName: String) -> String {
+            String(localized: "A change in another Mods folder was interrupted, and \(modName) may be the only copy of that mod. Choose that folder again first, so Seed Box can undo the change.")
+        }
+
         static func modSetNotFound(_ id: String) -> String {
             String(localized: "Mod set \(id) was not found.")
         }
