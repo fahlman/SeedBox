@@ -13,6 +13,11 @@ struct InstalledModLocation: Equatable {
         url.lastPathComponent
     }
 
+    /// A mod inside another folder is off when that folder is.
+    var isEnabled: Bool {
+        !topFolderURL.lastPathComponent.hasPrefix(".")
+    }
+
     var displayName: String {
         manifest?.name ?? folderName.trimmingPrefix(Character("."))
     }
@@ -86,23 +91,24 @@ enum ModInstalledCatalog {
     /// the normalized destination folder name when either mod has no ID. Two
     /// mods with different IDs are never the same mod, whatever their folders
     /// are called. The name of a folder that groups other mods never matches,
-    /// because replacing it would remove them.
+    /// because replacing it would remove them. If the mod has several copies,
+    /// this is the one in use.
     static func matchingInstalledMod(
         normalizedUniqueID: String?,
         destinationToken: String,
         installedMods: [InstalledModLocation]
     ) -> InstalledModLocation? {
         if let normalizedUniqueID,
-           let match = installedMods.first(where: { installedMod in
+           let match = installedMods.filter({ installedMod in
                installedMod.normalizedUniqueID == normalizedUniqueID
-           }) {
+           }).copyInUse() {
             return match
         }
 
-        return installedMods.first { installedMod in
+        return installedMods.filter { installedMod in
             installedMod.isDirectlyInsideMods
                 && installedMod.folderName.normalizedFolderToken == destinationToken
                 && (normalizedUniqueID == nil || installedMod.normalizedUniqueID == nil)
-        }
+        }.copyInUse()
     }
 }
