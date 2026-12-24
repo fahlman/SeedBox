@@ -115,7 +115,7 @@ final class ModManagerViewModel {
     }
 
     func recordModsFolderSelectionError(_ error: Error) {
-        record(AppStrings.Status.couldNotChooseModsFolder(error.localizedDescription), severity: .error)
+        recordFailure(AppStrings.Status.couldNotChooseModsFolder(error.localizedDescription))
     }
 
     func revealModsFolder() {
@@ -165,7 +165,7 @@ final class ModManagerViewModel {
     }
 
     func recordAddModsSelectionError(_ error: Error) {
-        record(AppStrings.Status.couldNotChooseMods(error.localizedDescription), severity: .error)
+        recordFailure(AppStrings.Status.couldNotChooseMods(error.localizedDescription))
     }
 
     func keepSourceFiles(for offer: SourceCleanupOffer, remembersChoice: Bool) async {
@@ -297,7 +297,7 @@ final class ModManagerViewModel {
     }
 
     func recordSMAPILogFolderSelectionError(_ error: Error) {
-        record(AppStrings.Status.couldNotChooseLogFolder(error.localizedDescription), severity: .error)
+        recordFailure(AppStrings.Status.couldNotChooseLogFolder(error.localizedDescription))
     }
 
     func dismissLastSessionNotice() async {
@@ -396,10 +396,7 @@ final class ModManagerViewModel {
     }
 
     func recordModSetImportSelectionError(_ error: Error) {
-        record(
-            AppStrings.Status.couldNotImportModSet(error.localizedDescription),
-            severity: .error
-        )
+        recordFailure(AppStrings.Status.couldNotImportModSet(error.localizedDescription))
     }
 
     func recordModSetExported(named setName: String) async {
@@ -412,9 +409,8 @@ final class ModManagerViewModel {
 
     func recordModSetExportError(_ error: Error) async {
         commit(
-            await service.recordActivity(
-                AppStrings.Status.couldNotExportModSet(error.localizedDescription),
-                severity: .error
+            await service.recordFailure(
+                AppStrings.Status.couldNotExportModSet(error.localizedDescription)
             )
         )
     }
@@ -442,9 +438,9 @@ final class ModManagerViewModel {
         return try ExportableModSet.make(for: selectedSet, mods: state.mods, in: state.modSets)
     }
 
-    private func record(_ message: String, severity: StatusEvent.Severity = .info) {
+    private func recordFailure(_ message: String) {
         Task {
-            commit(await service.recordActivity(message, severity: severity))
+            commit(await service.recordFailure(message))
         }
     }
 
@@ -452,8 +448,8 @@ final class ModManagerViewModel {
         switch outcome {
         case .completed:
             break
-        case .recorded(let event):
-            record(event.message, severity: event.severity)
+        case .failed(let message):
+            recordFailure(message)
         case .folderAccessLost(let message):
             Task {
                 commit(await service.noteFolderAccessLost(message: message))
@@ -489,6 +485,8 @@ final class ModManagerViewModel {
             return
         }
 
-        record(message, severity: .error)
+        Task {
+            commit(await service.recordBackgroundProblem(message))
+        }
     }
 }

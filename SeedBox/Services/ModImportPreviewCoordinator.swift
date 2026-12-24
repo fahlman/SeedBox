@@ -21,11 +21,11 @@ final class ModImportPreviewCoordinator {
         readiness: ModManagerReadiness
     ) async -> ModImportPreviewResult {
         if let blockedMessage = readiness.managementBlockedMessage {
-            return .failure(.info(blockedMessage))
+            return .failure(.failed(blockedMessage))
         }
 
         guard !selectedURLs.isEmpty else {
-            return .failure(.info(AppStrings.Status.chooseModFoldersOrZipArchives))
+            return .failure(.failed(AppStrings.Status.chooseModFoldersOrZipArchives))
         }
 
         do {
@@ -48,7 +48,7 @@ final class ModImportPreviewCoordinator {
             return .failure(.folderAccessLost(failureReporter.reportLostAccess(error)))
         } catch {
             return .failure(
-                .error(AppStrings.Status.couldNotPreviewMods(error.localizedDescription))
+                .failed(AppStrings.Status.couldNotPreviewMods(error.localizedDescription))
             )
         }
     }

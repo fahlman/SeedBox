@@ -26,6 +26,9 @@ extension ModManagerService {
             summary: summary,
             in: &nextState
         )
+        if !cleanupResult.failures.isEmpty {
+            recordFailure(summary, in: &nextState)
+        }
         return nextState
     }
 
@@ -62,6 +65,9 @@ extension ModManagerService {
                     cleanupSummary: cleanupSummary,
                     isNotificationOnly: true
                 )
+            if state.pendingSourceCleanupOffer == nil, !cleanupResult.failures.isEmpty {
+                recordFailure(cleanupSummary, in: &state)
+            }
             return
         }
 

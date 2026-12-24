@@ -5,19 +5,12 @@ import Foundation
 /// canonical state owned by the service actor.
 enum WorkspaceActionOutcome {
     case completed
-    case recorded(StatusEvent)
+    /// It failed or was refused, for the reason in the message.
+    case failed(String)
     /// The saved bookmark isn't working right now, so the state's folder-access
     /// flag must drop. The message is nil when the same failure was already
     /// reported.
     case folderAccessLost(String?)
-
-    static func info(_ message: String) -> Self {
-        .recorded(StatusEvent(severity: .info, message: message))
-    }
-
-    static func error(_ message: String) -> Self {
-        .recorded(StatusEvent(severity: .error, message: message))
-    }
 }
 
 @MainActor
@@ -32,7 +25,7 @@ final class ModManagerWorkspacePresenter {
 
     func revealModsFolder(readiness: ModManagerReadiness, install: StardewInstall) -> WorkspaceActionOutcome {
         if let blockedMessage = readiness.managementBlockedMessage {
-            return .info(blockedMessage)
+            return .failed(blockedMessage)
         }
 
         return revealWithFolderAccess(
@@ -50,7 +43,7 @@ final class ModManagerWorkspacePresenter {
             NSWorkspace.shared.activateFileViewerSelecting([install.archivedModsDirectoryURL])
             return .completed
         } catch {
-            return .error(
+            return .failed(
                 AppStrings.Status.couldNotRevealArchivedMods(error.localizedDescription)
             )
         }
@@ -58,7 +51,7 @@ final class ModManagerWorkspacePresenter {
 
     func revealMod(_ mod: ModInfo, readiness: ModManagerReadiness) -> WorkspaceActionOutcome {
         if let blockedMessage = readiness.managementBlockedMessage {
-            return .info(blockedMessage)
+            return .failed(blockedMessage)
         }
 
         return revealWithFolderAccess(
@@ -82,7 +75,7 @@ final class ModManagerWorkspacePresenter {
         } catch let error as SecurityScopedFolderAccessError {
             return .folderAccessLost(failureReporter.reportLostAccess(error))
         } catch {
-            return .error(failureMessage(error.localizedDescription))
+            return .failed(failureMessage(error.localizedDescription))
         }
     }
 }

@@ -118,9 +118,8 @@ extension ModManagerService {
 
             AppLog.updateCheck.error("Update check failed: \(error)")
             var nextState = state
-            record(
+            recordBackgroundProblem(
                 AppStrings.Status.couldNotCheckForModUpdates(error.localizedDescription),
-                severity: .error,
                 in: &nextState
             )
             return commit(nextState)
