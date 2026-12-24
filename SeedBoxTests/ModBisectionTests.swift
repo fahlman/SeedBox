@@ -387,6 +387,194 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         ])
     }
 
+    func testChoosingAnotherFolderPutsTheModsBackFirst() async throws {
+        let install = try makeInstall()
+        let otherInstall = makeInstall(
+            modsDirectory: temporaryDirectory.appendingPathComponent("Other Game/Mods", isDirectory: true)
+        )
+        for modName in ["Alpha", "Bravo"] {
+            try makeInstalledMod(name: modName, in: install)
+            try makeInstalledMod(name: modName, in: otherInstall, enabled: false)
+        }
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        await viewModel.startBisection()
+
+        await viewModel.chooseModsFolder(otherInstall.modDirectoryURL)
+
+        XCTAssertNil(viewModel.state.bisectionSession)
+        XCTAssertEqual(
+            viewModel.state.pendingActionNotice?.detail,
+            AppStrings.Status.bisectionCancelled
+        )
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), ["Alpha": false, "Bravo": false])
+        XCTAssertEqual(
+            modEnabledStates(in: try ModLibrary.scan(install: install)),
+            ["Alpha": true, "Bravo": true]
+        )
+    }
+
+    func testASearchGoesOnInAFolderThatWasMoved() async throws {
+        let install = try makeInstall()
+        for modName in ["Alpha", "Bravo"] {
+            try makeInstalledMod(name: modName, in: install)
+        }
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        await viewModel.startBisection()
+        let session = try XCTUnwrap(viewModel.state.bisectionSession)
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        XCTAssertEqual(viewModel.state.bisectionSession, session)
+
+        let movedURL = temporaryDirectory.appendingPathComponent("Moved Game/Mods", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: movedURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try FileManager.default.moveItem(at: install.modDirectoryURL, to: movedURL)
+        await viewModel.chooseModsFolder(movedURL)
+        XCTAssertEqual(viewModel.state.bisectionSession, session)
+        await viewModel.cancelBisection()
+
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), ["Alpha": true, "Bravo": true])
+    }
+
+    func testASearchGoesOnInACopyOfItsFolder() async throws {
+        let install = try makeInstall()
+        for modName in ["Alpha", "Bravo"] {
+            try makeInstalledMod(name: modName, in: install)
+        }
+        try makeInstalledMod(name: "Charlie", in: install, enabled: false)
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        await viewModel.startBisection()
+        let copyURL = temporaryDirectory.appendingPathComponent("Copied Game/Mods", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: copyURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try FileManager.default.copyItem(at: install.modDirectoryURL, to: copyURL)
+        try FileManager.default.removeItem(at: install.modDirectoryURL)
+
+        await viewModel.chooseModsFolder(copyURL)
+        XCTAssertNotNil(viewModel.state.bisectionSession)
+        await viewModel.cancelBisection()
+
+        XCTAssertEqual(
+            modEnabledStates(in: viewModel.state.mods),
+            ["Alpha": true, "Bravo": true, "Charlie": false]
+        )
+    }
+
+    func testASearchThatGoesOnInACopyPutsTheOriginalBack() async throws {
+        let install = try makeInstall()
+        for modName in ["Alpha", "Bravo"] {
+            try makeInstalledMod(name: modName, in: install)
+        }
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        await viewModel.startBisection()
+        let copyURL = temporaryDirectory.appendingPathComponent("Copied Game/Mods", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: copyURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try FileManager.default.copyItem(at: install.modDirectoryURL, to: copyURL)
+
+        await viewModel.chooseModsFolder(copyURL)
+        XCTAssertNotNil(viewModel.state.bisectionSession)
+        XCTAssertNil(viewModel.state.pendingActionNotice)
+        XCTAssertFalse(viewModel.state.auditTrail.recentEntries.contains { $0.details["event"] == "finished" })
+
+        // The original is no longer as the test left it, so the search ends.
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        XCTAssertNil(viewModel.state.bisectionSession)
+        for folderURL in [install.modDirectoryURL, copyURL] {
+            let mods = try ModLibrary.scan(install: makeInstall(modsDirectory: folderURL))
+            XCTAssertEqual(modEnabledStates(in: mods), ["Alpha": true, "Bravo": true])
+        }
+    }
+
+    func testAnotherFolderIsNotChosenWhileTheModsCannotBePutBack() async throws {
+        let install = try makeInstall()
+        let otherInstall = makeInstall(
+            modsDirectory: temporaryDirectory.appendingPathComponent("Other Game/Mods", isDirectory: true)
+        )
+        for modName in ["Alpha", "Bravo"] {
+            try makeInstalledMod(name: modName, in: install)
+            try makeInstalledMod(name: modName, in: otherInstall, enabled: false)
+        }
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        await viewModel.startBisection()
+        let session = try XCTUnwrap(viewModel.state.bisectionSession)
+        let modsDirectoryPath = viewModel.state.modsDirectoryPath
+        try Data().write(to: install.modDirectoryURL.appendingPathComponent("Bravo"))
+
+        await viewModel.chooseModsFolder(otherInstall.modDirectoryURL)
+
+        XCTAssertEqual(viewModel.state.bisectionSession, session)
+        XCTAssertEqual(viewModel.state.modsDirectoryPath, modsDirectoryPath)
+        XCTAssertEqual(
+            modEnabledStates(in: try ModLibrary.scan(install: otherInstall)),
+            ["Alpha": false, "Bravo": false]
+        )
+    }
+
+    func testASearchLeavesAnotherFolderAloneWhenItsOwnIsUnreachable() async throws {
+        let install = try makeInstall()
+        let otherInstall = makeInstall(
+            modsDirectory: temporaryDirectory.appendingPathComponent("Other Game/Mods", isDirectory: true)
+        )
+        for modName in ["Alpha", "Bravo"] {
+            try makeInstalledMod(name: modName, in: install)
+            try makeInstalledMod(name: modName, in: otherInstall, enabled: false)
+        }
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        await viewModel.startBisection()
+        try FileManager.default.moveItem(
+            at: install.modDirectoryURL,
+            to: temporaryDirectory.appendingPathComponent("Unplugged", isDirectory: true)
+        )
+
+        await viewModel.chooseModsFolder(otherInstall.modDirectoryURL)
+
+        XCTAssertNil(viewModel.state.bisectionSession)
+        XCTAssertEqual(
+            viewModel.state.pendingActionNotice?.detail,
+            AppStrings.Status.bisectionFolderUnreachable
+        )
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), ["Alpha": false, "Bravo": false])
+    }
+
+    /// Otherwise nothing but repairing the folder in Finder would help.
+    func testASearchEndsWhenItsFolderCannotBeRead() async throws {
+        let install = try makeInstall()
+        let otherInstall = makeInstall(
+            modsDirectory: temporaryDirectory.appendingPathComponent("Other Game/Mods", isDirectory: true)
+        )
+        for modName in ["Alpha", "Bravo"] {
+            try makeInstalledMod(name: modName, in: install)
+            try makeInstalledMod(name: modName, in: otherInstall, enabled: false)
+        }
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        await viewModel.startBisection()
+        func setPermissions(_ permissions: Int) throws {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: permissions],
+                ofItemAtPath: install.modDirectoryURL.path
+            )
+        }
+        try setPermissions(0o000)
+        defer {
+            try? setPermissions(0o755)
+        }
+
+        await viewModel.chooseModsFolder(otherInstall.modDirectoryURL)
+
+        XCTAssertNil(viewModel.state.bisectionSession)
+        XCTAssertEqual(
+            viewModel.state.pendingActionNotice?.detail,
+            AppStrings.Status.bisectionFolderUnreachable
+        )
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), ["Alpha": false, "Bravo": false])
+    }
+
     /// The search is the only record of which mods were on, so quitting while
     /// Seed Box reads the folder again must not lose it.
     func testTheSearchIsSavedAsSoonAsModsAreTurnedOff() async throws {

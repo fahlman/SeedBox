@@ -132,11 +132,20 @@ actor ModManagerService {
             recordFailure(AppStrings.Status.chooseFolderNamed(StardewInstall.modFolderName), in: &nextState)
             return nextState
         }
+        let copySession = bisectionSession(continuingInCopyAt: resolvedURL, in: nextState)
+        guard endBisection(
+            beforeChoosing: resolvedURL,
+            continuesInCopy: copySession != nil,
+            in: &nextState
+        ) else {
+            return nextState
+        }
 
         do {
             try folderAccessCoordinator.saveBookmark(for: resolvedURL)
             nextState.hasSavedFolderAccess = folderAccessCoordinator.hasBookmark
             nextState.modsDirectoryPath = resolvedURL.path
+            nextState.bisectionSession = copySession ?? nextState.bisectionSession
 
             nextState = refreshedState(from: nextState)
             record(AppStrings.Status.selectedFolder(resolvedURL.path), in: &nextState)
