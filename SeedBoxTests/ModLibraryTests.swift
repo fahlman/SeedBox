@@ -1432,7 +1432,7 @@ final class ModLibraryTests: SeedBoxTestCase {
         let install = try makeInstall()
         for (name, isEnabled) in [("Apples", true), ("Pears", false)] {
             try makeInstalledMod(name: name, in: install, folderName: "Fruit", enabled: isEnabled)
-            _ = try ModLibrary.archive(ModLibrary.scan(install: install), into: install)
+            _ = try ModLibrary.archiveCopies(ModLibrary.scan(install: install), into: install)
         }
         let archivedMods = try ModArchive.archivedMods(in: install.archivedModsDirectoryURL)
         XCTAssertEqual(Set(archivedMods.map(\.displayName)), ["Apples", "Pears"])
