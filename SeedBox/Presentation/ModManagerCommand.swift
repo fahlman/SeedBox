@@ -189,7 +189,7 @@ enum ModManagerCommand {
         case .duplicateModSet:
             state.canManageMods && state.selectedSet != nil
         case .exportModSet:
-            state.canManageMods && state.selectedSet != nil
+            state.canExportSelectedModSet
         case .pruneExpiredArchives:
             state.canPruneExpiredArchives
         case .editModSet:

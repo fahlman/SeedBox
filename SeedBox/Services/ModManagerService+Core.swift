@@ -39,13 +39,21 @@ extension ModManagerService {
         }
     }
 
+    /// Whether the mods can be changed. If they can't, this notes why.
+    ///
+    /// Before the Mods folder is first read, and after a read failed, the state
+    /// lists no mods. A Mod Set would then be made, changed, or applied as if none
+    /// were installed, so this reads the folder first.
     func guardCanManageMods(in state: inout ModManagerState) -> Bool {
-        guard let blockedMessage = state.readiness.managementBlockedMessage else {
-            return true
+        if !state.hasLoadedMods {
+            state = reconcileWithLastReadMods(from: state)
         }
-
-        record(blockedMessage, in: &state)
-        return false
+        if let blockedMessage = state.readiness.managementBlockedMessage {
+            record(blockedMessage, in: &state)
+            return false
+        }
+        // If the mods still aren't read, reading the folder has just noted why.
+        return state.hasLoadedMods
     }
 
     func performWithFolderAccess<T>(
