@@ -586,71 +586,6 @@
         }
       }
     },
-    "%@ is already installed at %@." : {
-      "comment" : "Dynamic user-visible string. %@ placeholders are app-provided names, paths, or descriptions; keep placeholders intact.",
-      "localizations" : {
-        "de" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ ist bereits bei %2$@ installiert."
-          }
-        },
-        "en" : {
-          "stringUnit" : {
-            "state" : "new",
-            "value" : "%1$@ is already installed at %2$@."
-          }
-        },
-        "es" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ ya está instalado en %2$@."
-          }
-        },
-        "fr" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ est déjà installé sur %2$@."
-          }
-        },
-        "it" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ è già installato su %2$@."
-          }
-        },
-        "ja" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ は %2$@ にすでにインストールされています。"
-          }
-        },
-        "ko" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@는 %2$@에 이미 설치되어 있습니다."
-          }
-        },
-        "nl" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ is al geïnstalleerd op %2$@."
-          }
-        },
-        "pt-BR" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "O %1$@ já está instalado no %2$@."
-          }
-        },
-        "zh-Hans" : {
-          "stringUnit" : {
-            "state" : "translated",
-            "value" : "%1$@ 已安装在 %2$@ 上。"
-          }
-        }
-      }
-    },
     "%@ is already installed." : {
       "comment" : "Dynamic user-visible string. %@ placeholders are app-provided names, paths, or descriptions; keep placeholders intact.",
       "localizations" : {
@@ -777,6 +712,71 @@
           "stringUnit" : {
             "state" : "translated",
             "value" : "%1$@ 已禁用"
+          }
+        }
+      }
+    },
+    "%@ is in the Mods folder twice, once enabled and once disabled. Remove one copy, then try again. Problems lists duplicate mods." : {
+      "comment" : "Error when a mod can't be turned on or off. %@ is the name of the mod's folder. Problems is the name of a window.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ ist zweimal im Mods-Ordner, einmal aktiviert und einmal deaktiviert. Entferne eine Kopie und versuche es dann noch einmal. „Probleme“ zeigt doppelte Mods an."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ is in the Mods folder twice, once enabled and once disabled. Remove one copy, then try again. Problems lists duplicate mods."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ está dos veces en la carpeta Mods, una vez activado y otra desactivado. Elimina una de las copias e inténtalo de nuevo. Problemas muestra los mods duplicados."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ se trouve deux fois dans le dossier Mods, une fois activé et une fois désactivé. Supprimez une des copies, puis réessayez. Problèmes affiche les mods en double."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ è presente due volte nella cartella Mods, una volta attivata e una disattivata. Rimuovi una delle copie e riprova. Problemi mostra le mod duplicate."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@はModsフォルダに2つあり、一方は有効、もう一方は無効です。どちらかを削除してから、もう一度お試しください。重複しているMODは「問題」に表示されます。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@이(가) Mods 폴더에 두 개 있으며, 하나는 활성화되어 있고 하나는 비활성화되어 있습니다. 사본 하나를 제거한 다음 다시 시도하세요. 중복된 모드는 문제에 표시됩니다."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ staat twee keer in de map Mods, één keer ingeschakeld en één keer uitgeschakeld. Verwijder een van de kopieën en probeer het opnieuw. Problemen toont dubbele mods."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ está duas vezes na pasta Mods, uma vez ativado e outra desativado. Remova uma das cópias e tente novamente. Problemas mostra os mods duplicados."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "%1$@ 在 Mods 文件夹中有两份，一份已启用，一份已禁用。请移除其中一份，然后重试。“问题”会列出重复的模组。"
           }
         }
       }

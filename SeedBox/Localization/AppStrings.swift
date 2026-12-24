@@ -1149,8 +1149,8 @@ enum AppStrings {
             String(localized: "A mod already exists at \(path).")
         }
 
-        static func modAlreadyInstalled(folderName: String, path: String) -> String {
-            String(localized: "\(folderName) is already installed at \(path).")
+        static func hasEnabledAndDisabledCopies(folderName: String) -> String {
+            String(localized: "\(folderName) is in the Mods folder twice, once enabled and once disabled. Remove one copy, then try again. Problems lists duplicate mods.")
         }
 
         static func modFolderDoesNotExist(at path: String) -> String {

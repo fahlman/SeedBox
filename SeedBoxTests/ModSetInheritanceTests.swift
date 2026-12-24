@@ -330,6 +330,30 @@ final class ModSetInheritanceTests: SeedBoxTestCase {
         XCTAssertEqual(recordedStandalone.enabledFolderNames, [])
     }
 
+    /// The game loads the copy that is on, so a second one that is off changes
+    /// nothing until it is the only one left.
+    func testRecordingChangesFollowsTheCopyThatIsOn() {
+        let set = makeSet(id: "favorites", disabled: ["Bravo"])
+        let copyOn = makeMod(name: "Alpha", enabled: true)
+        let copyOff = makeMod(name: "Alpha", enabled: false)
+
+        let added = ModSetResolver.recordingChanges(
+            from: [copyOn],
+            to: [copyOn, copyOff],
+            in: set,
+            allSets: [set]
+        )
+        let removed = ModSetResolver.recordingChanges(
+            from: [copyOn, copyOff],
+            to: [copyOff],
+            in: set,
+            allSets: [set]
+        )
+
+        XCTAssertEqual(added.disabledFolderNames, ["Bravo"])
+        XCTAssertEqual(Set(removed.disabledFolderNames), ["Alpha", "Bravo"])
+    }
+
     /// A base's file can be unreadable for a while. The set must still have its
     /// own choices when the base is back.
     func testRecordingChangesKeepsWhatASetTurnsOnWhileABaseIsMissing() throws {

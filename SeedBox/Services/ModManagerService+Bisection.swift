@@ -24,6 +24,9 @@ extension ModManagerService {
         }
 
         do {
+            // The search turns every mod off sooner or later. Finding out here
+            // saves the player a game session.
+            try ModLibrary.checkEveryModCanBeTurnedOff(nextState.mods)
             let enabledTokens = prepareTest(in: &session, mods: nextState.mods)
             guard Set(session.testingTokens) != Set(session.candidateTokens) else {
                 showBisectionEnd(
@@ -346,15 +349,22 @@ extension ModManagerService {
         let mods = state.mods
         let currentInstall = install(for: state)
         let sessionTokens = Set(session.originalEnabledTokens + session.originalDisabledTokens)
+        // The search never tests a mod that was off when it started. If someone
+        // added a newer copy of it since, that one stays on: the older copy has the
+        // name it would need, and then nothing could end the search.
+        let tokensOff = Set(mods.filter { !$0.isEnabled }.map(\.enabledFolderName.normalizedFolderToken))
+        let tokensLeftAlone = tokensOff.intersection(session.originalDisabledTokens)
         let folderIdentity = try performWithFolderAccess(state: &state) {
             _ = try ModLibrary.applyEnabledStates(
                 to: mods,
                 install: currentInstall,
                 shouldEnable: { mod in
                     let token = mod.enabledFolderName.normalizedFolderToken
-                    return sessionTokens.contains(token)
-                        ? enabledTokens.contains(token)
-                        : mod.isEnabled
+                    guard sessionTokens.contains(token) else {
+                        return mod.isEnabled
+                    }
+                    return enabledTokens.contains(token)
+                        || (mod.isEnabled && tokensLeftAlone.contains(token))
                 }
             )
             return SourceFileIdentity(url: currentInstall.modDirectoryURL.resolvingSymlinksInPath())

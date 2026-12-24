@@ -539,13 +539,30 @@ final class ModLibraryTests: SeedBoxTestCase {
                 install: install
             )
         ) { error in
-            guard case .modAlreadyInstalled(let folderName, let url) = error as? ModLibraryError else {
-                XCTFail("Expected modAlreadyInstalled error, got \(error).")
+            guard case .hasEnabledAndDisabledCopies(let folderName) = error as? ModLibraryError else {
+                XCTFail("Expected hasEnabledAndDisabledCopies error, got \(error).")
                 return
             }
 
             XCTAssertEqual(folderName, "ContentPatcher")
-            assertSameFileURL(url, enabledURL)
+        }
+    }
+
+    /// Problems lists copies of a mod, but not a file or a different mod.
+    func testTurningOffNamesWhatElseHasTheName() throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Alpha", in: install)
+        try makeInstalledMod(name: "Bravo", in: install, folderName: "Shared")
+        try makeInstalledMod(name: "Charlie", in: install, folderName: "Shared", enabled: false)
+        try Data().write(to: install.modDirectoryURL.appendingPathComponent(".Alpha"))
+
+        for mod in try ModLibrary.scan(install: install) where mod.isEnabled {
+            XCTAssertThrowsError(try ModLibrary.setEnabled(mod, enabled: false, install: install)) { error in
+                guard case .destinationExists(let url) = error as? ModLibraryError else {
+                    return XCTFail("Expected destinationExists error, got \(error).")
+                }
+                XCTAssertEqual(url.lastPathComponent, "." + mod.folderName)
+            }
         }
     }
 
