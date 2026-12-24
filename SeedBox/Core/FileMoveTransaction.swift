@@ -177,9 +177,10 @@ enum FileMoveTransaction {
         try journalData.write(to: context.journalURL, options: .atomic)
 
         let mover = moveItem ?? { sourceURL, destinationURL in
-            try fileManager.moveItem(at: sourceURL, to: destinationURL)
+            try move(sourceURL, to: destinationURL, fileManager: fileManager)
         }
         var completedOperations: [JournalOperation] = []
+        var pathsLeftInBothPlaces: [String] = []
 
         do {
             for journalOperation in journalOperations {
@@ -189,15 +190,28 @@ enum FileMoveTransaction {
                 ) else {
                     throw FileMoveTransactionSecurityError.fileIdentityChanged
                 }
-                try mover(operation.sourceURL, operation.destinationURL)
+                do {
+                    try mover(operation.sourceURL, operation.destinationURL)
+                } catch {
+                    let paths = [operation.sourceURL, operation.destinationURL]
+                    if paths.allSatisfy(fileSystemEntryExists(at:)) {
+                        pathsLeftInBothPlaces = paths.map(\.path)
+                    }
+                    throw error
+                }
                 completedOperations.append(journalOperation)
                 try verifyCompletedMove(journalOperation)
             }
         } catch {
-            let rollbackErrors = rollback(
+            var rollbackErrors = rollback(
                 completedOperations,
                 moveItem: mover
             )
+            if !pathsLeftInBothPlaces.isEmpty {
+                rollbackErrors.append(
+                    AppStrings.Errors.interruptedMoveCouldNotBeUndone(folderPaths: pathsLeftInBothPlaces)
+                )
+            }
             let cleanupErrors = removeJournalIfRollbackCompleted(
                 at: context.journalURL,
                 rollbackErrors: rollbackErrors,
@@ -326,7 +340,7 @@ enum FileMoveTransaction {
         }
 
         let mover = moveItem ?? { sourceURL, destinationURL in
-            try fileManager.moveItem(at: sourceURL, to: destinationURL)
+            try move(sourceURL, to: destinationURL, fileManager: fileManager)
         }
         var remainingPaths: [String] = []
         var canRetry = false
@@ -703,6 +717,20 @@ enum FileMoveTransaction {
                     userInfo: [NSFilePathErrorKey: destinationParentURL.path]
                 )
             }
+        }
+    }
+
+    /// On one disk a move is a rename. Between two disks it takes more.
+    private static func move(
+        _ sourceURL: URL,
+        to destinationURL: URL,
+        fileManager: FileManager
+    ) throws {
+        let operation = FileMoveOperation(sourceURL: sourceURL, destinationURL: destinationURL)
+        if movePreservesFileIdentity(operation) {
+            try fileManager.moveItem(at: sourceURL, to: destinationURL)
+        } else {
+            try fileManager.moveItemToAnotherDisk(at: sourceURL, to: destinationURL)
         }
     }
 

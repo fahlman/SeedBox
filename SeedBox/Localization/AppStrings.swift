@@ -961,6 +961,7 @@ enum AppStrings {
             String(localized: "Requires SMAPI \(minimumVersion) or newer; \(installedVersion) is installed.")
         }
 
+        static let leftoverFolder = String(localized: "This folder was left over when adding mods, and Seed Box couldn't delete it. To delete it in Finder, press Shift-Command-Period to show hidden files.")
         static let linkedFolder = String(localized: "This folder is a link to another location, so Seed Box doesn't manage it.")
         static let missingManifest = String(localized: "No manifest.json was found in this folder.")
         static let noProblems = String(localized: "No problems")
