@@ -32,6 +32,7 @@ struct BisectionSheet: View {
             VStack(alignment: .leading, spacing: 10) {
                 Label(AppStrings.Bisection.currentTest, systemImage: "slider.horizontal.3")
                     .font(.headline)
+                    .accessibilityAddTraits(.isHeader)
 
                 ScrollView {
                     VStack(alignment: .leading, spacing: 12) {
@@ -106,6 +107,22 @@ struct BisectionSheet: View {
         }
         .padding(24)
         .frame(minWidth: 560)
+        .onChange(of: session.step) {
+            announce(presentation.stepSummary)
+        }
+        .onChange(of: activityStatus) {
+            if let activityStatus, activityStatus.severity == .error {
+                announce(activityStatus.message)
+            }
+        }
+    }
+
+    /// An answer brings up the next test, or an error, while VoiceOver is still at
+    /// the button that was pressed, so nothing else would say that anything changed.
+    private func announce(_ message: String) {
+        var announcement = AttributedString(message)
+        announcement.accessibilitySpeechAnnouncementPriority = .high
+        AccessibilityNotification.Announcement(announcement).post()
     }
 
     private func labeledSection(
@@ -116,6 +133,7 @@ struct BisectionSheet: View {
         VStack(alignment: .leading, spacing: 6) {
             Label(title, systemImage: systemImage)
                 .font(.headline)
+                .accessibilityAddTraits(.isHeader)
             Text(text)
                 .foregroundStyle(.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -133,6 +151,7 @@ struct BisectionSheet: View {
                 .font(.subheadline)
                 .fontWeight(.semibold)
                 .foregroundStyle(tint)
+                .accessibilityAddTraits(.isHeader)
 
             if names.isEmpty {
                 Text(AppStrings.Bisection.noMods)
