@@ -531,6 +531,17 @@ extension ModManagerService {
         return commit(nextState)
     }
 
+    /// Clears the notice once a window shows it. A newer notice stays.
+    func dismissActionNotice(id: ActionNotice.ID) -> ModManagerState {
+        guard state.pendingActionNotice?.id == id else {
+            return state
+        }
+
+        var nextState = state
+        nextState.pendingActionNotice = nil
+        return commit(nextState)
+    }
+
     /// Called when a main-actor collaborator (Finder reveal, import preview)
     /// hit a folder-access failure.
     func noteFolderAccessLost(message: String?) -> ModManagerState {

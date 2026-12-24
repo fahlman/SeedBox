@@ -4,7 +4,6 @@ import SwiftUI
 struct BisectionSheet: View {
     var session: ModBisectionSession
     var mods: [ModInfo]
-    var activityStatus: StatusEvent?
     var reportResult: (Bool) -> Void
     var cancel: () -> Void
 
@@ -76,12 +75,6 @@ struct BisectionSheet: View {
                 text: presentation.safetyNote
             )
 
-            if let activityStatus, activityStatus.severity == .error {
-                Label(activityStatus.message, systemImage: "exclamationmark.triangle")
-                    .foregroundStyle(.red)
-                    .fixedSize(horizontal: false, vertical: true)
-            }
-
             HStack {
                 Button(role: .cancel) {
                     cancel()
@@ -110,15 +103,10 @@ struct BisectionSheet: View {
         .onChange(of: session.step) {
             announce(presentation.stepSummary)
         }
-        .onChange(of: activityStatus) {
-            if let activityStatus, activityStatus.severity == .error {
-                announce(activityStatus.message)
-            }
-        }
     }
 
-    /// An answer brings up the next test, or an error, while VoiceOver is still at
-    /// the button that was pressed, so nothing else would say that anything changed.
+    /// An answer brings up the next test while VoiceOver is still at the button that
+    /// was pressed, so nothing else would say that anything changed.
     private func announce(_ message: String) {
         var announcement = AttributedString(message)
         announcement.accessibilitySpeechAnnouncementPriority = .high

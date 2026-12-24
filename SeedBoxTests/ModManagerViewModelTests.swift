@@ -1498,6 +1498,33 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         ])
     }
 
+    /// Seed Box found the mod by itself, so nobody is waiting for an answer.
+    func testAFailureWhileFollowingTheModsFolderShowsNothing() async throws {
+        let install = try makeInstall()
+        let defaults = try makeIsolatedUserDefaults()
+        try makeInstalledMod(name: "Alpha", in: install)
+        let viewModel = await makeReadyViewModel(for: install, defaults: defaults)
+        await viewModel.createModSet(named: "Favorites")
+        let service = makeService(defaults: defaults, install: install, initialState: viewModel.state)
+        func setPermissions(_ permissions: Int) throws {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: permissions],
+                ofItemAtPath: install.modSetDirectoryURL.path
+            )
+        }
+        try setPermissions(0o500)
+        defer {
+            try? setPermissions(0o755)
+        }
+        try makeInstalledMod(name: "Bravo", in: install)
+
+        let (state, _) = await service.reconcileObservedModsFolderChange()
+
+        XCTAssertEqual(state.mods.map(\.displayName).sorted(), ["Alpha", "Bravo"])
+        XCTAssertTrue(state.activityMessage.hasPrefix(AppStrings.Status.couldNotSaveModSet("")), state.activityMessage)
+        XCTAssertNil(state.pendingActionNotice)
+    }
+
     func testObservedAddedModIsEnabledAndSavedIntoCustomSet() async throws {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()

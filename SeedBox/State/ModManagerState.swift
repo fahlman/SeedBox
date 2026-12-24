@@ -10,6 +10,14 @@ struct StatusEvent: Equatable, Sendable {
     var message: String
 }
 
+/// Something the person needs to see after an action, such as why it failed.
+/// Each one has its own identity, so the same failure twice is shown twice.
+struct ActionNotice: Identifiable, Equatable, Sendable {
+    var id = UUID()
+    var title: String
+    var detail: String?
+}
+
 struct DataStoreIssue: Identifiable, Equatable, Sendable {
     var id: String
     var title: String
@@ -41,6 +49,9 @@ struct ModManagerState: Equatable, Sendable {
     var selectedModSetID: String
     var appliedModSetID: String?
     var activityStatus: StatusEvent?
+    /// What to tell the person about their last action. The first active window
+    /// to show it clears it.
+    var pendingActionNotice: ActionNotice?
     var bisectionSession: ModBisectionSession?
     var hasSMAPILogFolderAccess: Bool
     var lastSessionReport: SMAPILogReport?

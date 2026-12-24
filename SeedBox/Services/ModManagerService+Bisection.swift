@@ -26,7 +26,7 @@ extension ModManagerService {
         do {
             let enabledTokens = prepareTest(in: &session, mods: nextState.mods)
             guard Set(session.testingTokens) != Set(session.candidateTokens) else {
-                record(
+                recordBisectionFinding(
                     AppStrings.Status.bisectionNarrowedToGroup(
                         modNames(for: session.candidateTokens, in: nextState)
                     ),
@@ -176,7 +176,11 @@ extension ModManagerService {
             return commit(nextState)
         }
 
-        record(finding ?? AppStrings.Status.bisectionCancelled, in: &nextState)
+        if let finding {
+            recordBisectionFinding(finding, in: &nextState)
+        } else {
+            record(AppStrings.Status.bisectionCancelled, in: &nextState)
+        }
         auditBisection(
             summary: nextState.activityMessage,
             details: [
@@ -186,6 +190,16 @@ extension ModManagerService {
             in: &nextState
         )
         return commit(nextState)
+    }
+
+    /// The search window closes when the search ends, so the finding is shown on
+    /// its own.
+    private func recordBisectionFinding(_ finding: String, in state: inout ModManagerState) {
+        record(finding, in: &state)
+        state.pendingActionNotice = ActionNotice(
+            title: AppStrings.Bisection.title,
+            detail: finding
+        )
     }
 
     /// Returns the mods to turn on for the next test: the testing half plus

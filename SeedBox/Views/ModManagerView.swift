@@ -11,6 +11,7 @@ struct ModManagerView: View {
     @State var presentation = ModManagerViewPresentation()
     @Environment(\.undoManager) var undoManager
     @Environment(\.openSettings) var openSettings
+    @Environment(\.appearsActive) var appearsActive
 
     static var addableModContentTypes: [UTType] {
         var contentTypes: [UTType] = [.folder]
@@ -34,11 +35,14 @@ struct ModManagerView: View {
         // reconstruct the dependency graph and re-run the search filter.
         let presentationState = presentationState
 
-        // One chain of all of these takes the compiler too long.
-        let contentWithDialogs = showingFileDialogs(
+        let content = showingAlerts(
             on: windowContent(presentationState),
-            presentationState
+            isSheet: false,
+            presentationState: presentationState
         )
+
+        // One chain of all of these takes the compiler too long.
+        let contentWithDialogs = showingFileDialogs(on: content, presentationState)
         let contentWithNotices = showingSheetsAndNotices(on: contentWithDialogs, presentationState)
         return followingLibrary(on: contentWithNotices, presentationState)
             .focusedValue(\.modManagerCommandContext, commandContext(presentationState))
@@ -139,17 +143,12 @@ struct ModManagerView: View {
     ) -> some View {
         content
             .sheet(item: activeSheet) { sheet in
-                sheetContent(for: sheet, presentationState: presentationState)
+                showingAlerts(
+                    on: sheetContent(for: sheet, presentationState: presentationState),
+                    isSheet: true,
+                    presentationState: presentationState
+                )
             }
-            .alert(
-                presentation.alert?.title ?? AppStrings.Alerts.dependencyWarning,
-                isPresented: alertIsPresented,
-                presenting: presentation.alert,
-                actions: alertActions,
-                message: { alert in
-                    alertMessage(for: alert, presentationState: presentationState)
-                }
-            )
             .onChange(of: presentationState.pendingSourceCleanupOffer?.id) {
                 syncSourceCleanupOffer()
             }
@@ -161,6 +160,17 @@ struct ModManagerView: View {
             }
             .onChange(of: presentationState.state.pendingLastSessionNotice?.id) {
                 syncLastSessionNotice()
+            }
+            .onChange(of: presentationState.state.pendingActionNotice?.id) {
+                syncActionNotice()
+            }
+            .onChange(of: appearsActive) {
+                syncActionNotice()
+            }
+            .onChange(of: presentation.alert?.id) {
+                // Each may have waited for an alert that has just closed.
+                syncActionNotice()
+                syncLaunchModUpdateCheck(presentationState)
             }
     }
 
@@ -189,6 +199,7 @@ struct ModManagerView: View {
                 syncSourceCleanupOffer()
                 syncBisectionSheet()
                 syncLastSessionNotice()
+                syncActionNotice()
                 syncLaunchModUpdateCheck(presentationState)
                 syncAppShortcutRequest()
             }
