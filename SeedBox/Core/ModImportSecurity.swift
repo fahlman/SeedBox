@@ -44,6 +44,14 @@ struct ModImportSelectionLimits: Sendable {
         maximumTotalByteCount: 4 * 1024 * 1024 * 1024
     )
 
+    /// For adding what a preview found. The person chose few enough folders and
+    /// ZIP files, but one of them can hold any number of mods.
+    static let previewedMods = ModImportSelectionLimits(
+        maximumSourceCount: .max,
+        maximumEntryCount: standard.maximumEntryCount,
+        maximumTotalByteCount: standard.maximumTotalByteCount
+    )
+
     var maximumSourceCount: Int
     var maximumEntryCount: Int
     var maximumTotalByteCount: UInt64
