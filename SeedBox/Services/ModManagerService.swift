@@ -470,7 +470,7 @@ actor ModManagerService {
 
         guard let group = nextState.duplicateGroups.first(where: { $0.id == id }),
               group.mods.count > 1,
-              let keptMod = preferredDuplicate(in: group.mods)
+              let keptMod = group.preferredCopy
         else {
             return nextState
         }
@@ -530,38 +530,6 @@ actor ModManagerService {
                 in: &nextState
             )
             return nextState
-        }
-    }
-
-    /// Picks the duplicate copy to keep: highest version first, then enabled
-    /// over disabled, then the alphabetically first folder for stability.
-    private func preferredDuplicate(in mods: [ModInfo]) -> ModInfo? {
-        mods.max { lhs, rhs in
-            let lhsVersion = lhs.manifest?.version?.trimmedNonEmpty
-            let rhsVersion = rhs.manifest?.version?.trimmedNonEmpty
-            switch (lhsVersion, rhsVersion) {
-            case (nil, nil):
-                break
-            case (nil, .some):
-                return true
-            case (.some, nil):
-                return false
-            case (.some(let lhsVersion), .some(let rhsVersion)):
-                switch ModVersionComparator.compare(lhsVersion, to: rhsVersion) {
-                case .orderedAscending:
-                    return true
-                case .orderedDescending:
-                    return false
-                case .orderedSame:
-                    break
-                }
-            }
-
-            if lhs.isEnabled != rhs.isEnabled {
-                return !lhs.isEnabled
-            }
-
-            return lhs.folderName.localizedCaseInsensitiveCompare(rhs.folderName) == .orderedDescending
         }
     }
 
