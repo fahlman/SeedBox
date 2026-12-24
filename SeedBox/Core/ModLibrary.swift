@@ -518,9 +518,18 @@ enum ModLibrary {
         fileManager: FileManager = .default
     ) throws -> Int {
         let archiveDirectory = archiveDirectory ?? install.archivedModsDirectoryURL
-        try FileMoveTransaction.requireNoPendingUndo(
-            context: install.fileMoveTransactionContext(archiveDirectory: archiveDirectory)
-        )
+        let moveContext = install.fileMoveTransactionContext(archiveDirectory: archiveDirectory)
+        try FileMoveTransaction.requireNoPendingUndo(context: moveContext)
+        // Another Mods folder may have no other copy of the mod. Restoring one that
+        // it needs is fine, because then the mod isn't lost. A record that can't be
+        // read names no mod, so it doesn't keep people from deleting what they chose.
+        let neededPaths = FileMoveTransaction.pathsNeededByOtherFolders(
+            than: moveContext,
+            fileManager: fileManager
+        ).paths
+        if let neededMod = archivedMods.first(where: { FileMoveTransaction.isNeeded($0.url, by: neededPaths) }) {
+            throw InterruptedMoveError.neededByOtherFolder(modName: neededMod.displayName)
+        }
 
         var deletedCount = 0
         let resolvedArchiveDirectory = archiveDirectory

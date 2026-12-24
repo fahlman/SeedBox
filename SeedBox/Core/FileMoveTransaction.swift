@@ -7,6 +7,8 @@ struct FileMoveOperation: Codable, Equatable, Sendable {
 }
 
 struct FileMoveTransactionContext: Equatable, Sendable {
+    static let journalNamePrefix = "file-move-"
+
     let journalDirectoryURL: URL
     let allowedRootPaths: [String]
     let journalURL: URL
@@ -25,7 +27,7 @@ struct FileMoveTransactionContext: Equatable, Sendable {
 
         let identity = StableDigest.sha256Hex(components: allowedRootPaths)
         journalURL = self.journalDirectoryURL
-            .appendingPathComponent("file-move-\(identity).plist", isDirectory: false)
+            .appendingPathComponent("\(Self.journalNamePrefix)\(identity).plist", isDirectory: false)
     }
 }
 
@@ -86,6 +88,8 @@ enum InterruptedMoveError: Error, Equatable, LocalizedError, Sendable {
     /// The record of the move is damaged or names a folder it must not.
     case unusableRecord
     case undoPending
+    /// Undoing a move in another Mods folder may need this archived mod.
+    case neededByOtherFolder(modName: String)
 
     var errorDescription: String? {
         switch self {
@@ -95,6 +99,8 @@ enum InterruptedMoveError: Error, Equatable, LocalizedError, Sendable {
             AppStrings.Errors.interruptedMoveRecordUnusable
         case .undoPending:
             AppStrings.Errors.interruptedMoveMustBeUndoneFirst
+        case .neededByOtherFolder(let modName):
+            AppStrings.Errors.interruptedMoveInAnotherFolderNeeds(modName)
         }
     }
 }
@@ -233,6 +239,55 @@ enum FileMoveTransaction {
         guard !isUndoPending(context: context) else {
             throw InterruptedMoveError.undoPending
         }
+    }
+
+    /// The paths that undoing an interrupted move in another Mods folder needs.
+    /// That can only be done once the folder is chosen again, and until then the
+    /// archive can hold the only copy of its mods.
+    ///
+    /// `isComplete` is false if the record of such a move couldn't be read, which
+    /// may then need any archived mod.
+    static func pathsNeededByOtherFolders(
+        than context: FileMoveTransactionContext,
+        fileManager: FileManager = .default
+    ) -> (paths: Set<String>, isComplete: Bool) {
+        let journalURLs: [URL]
+        do {
+            journalURLs = try fileManager.contentsOfDirectory(
+                at: context.journalDirectoryURL,
+                includingPropertiesForKeys: nil
+            )
+        } catch CocoaError.fileReadNoSuchFile {
+            // The folder is made for the first move.
+            return ([], true)
+        } catch {
+            AppLog.scan.error("Couldn't look for interrupted moves in other folders: \(error)")
+            return ([], false)
+        }
+
+        var paths: Set<String> = []
+        var isComplete = true
+        for url in journalURLs
+        where url.lastPathComponent.hasPrefix(FileMoveTransactionContext.journalNamePrefix)
+            && url.lastPathComponent != context.journalURL.lastPathComponent {
+            do {
+                for operation in try loadJournal(at: url).operations.map(\.operation) {
+                    paths.insert(canonicalPathResolvingExistingAncestor(for: operation.sourceURL))
+                    paths.insert(canonicalPathResolvingExistingAncestor(for: operation.destinationURL))
+                }
+            } catch {
+                AppLog.scan.error("Couldn't read the record of a move in another folder: \(error)")
+                isComplete = false
+            }
+        }
+        return (paths, isComplete)
+    }
+
+    /// Whether `url`, or something in it, is one of the needed paths. Then it must
+    /// not be deleted.
+    static func isNeeded(_ url: URL, by neededPaths: Set<String>) -> Bool {
+        let path = canonicalPathResolvingExistingAncestor(for: url)
+        return neededPaths.contains { $0 == path || $0.hasPrefix(path + "/") }
     }
 
     /// Undoes a move that a crash or restart interrupted.
@@ -403,14 +458,10 @@ enum FileMoveTransaction {
         return fileManager.directoryExists(at: parentURL)
     }
 
-    /// Reads the journal and checks that every move in it stays inside the
-    /// approved folders. Throws `FileMoveTransactionSecurityError` for a journal
-    /// that must not be used.
-    private static func loadJournalOperations(
-        context: FileMoveTransactionContext,
-        fileManager: FileManager
-    ) throws -> [JournalOperation] {
-        let values = try context.journalURL.resourceValues(
+    /// Reads a journal of a size and format that Seed Box writes. Throws
+    /// `FileMoveTransactionSecurityError` for any other.
+    private static func loadJournal(at journalURL: URL) throws -> Journal {
+        let values = try journalURL.resourceValues(
             forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey]
         )
         guard values.isSymbolicLink != true else {
@@ -426,7 +477,7 @@ enum FileMoveTransaction {
         let data: Data
         do {
             data = try BoundedFileReader.readRegularFile(
-                at: context.journalURL,
+                at: journalURL,
                 maximumByteCount: maximumJournalByteCount
             )
         } catch BoundedFileReadError.exceedsLimit {
@@ -443,6 +494,17 @@ enum FileMoveTransaction {
         guard journal.schemaVersion == schemaVersion else {
             throw FileMoveTransactionSecurityError.invalidJournal
         }
+        return journal
+    }
+
+    /// Reads this context's journal and checks that every move in it stays inside
+    /// the approved folders. Throws `FileMoveTransactionSecurityError` for a
+    /// journal that must not be used.
+    private static func loadJournalOperations(
+        context: FileMoveTransactionContext,
+        fileManager: FileManager
+    ) throws -> [JournalOperation] {
+        let journal = try loadJournal(at: context.journalURL)
         guard journal.allowedRootPaths == context.allowedRootPaths else {
             throw FileMoveTransactionSecurityError.rootsDoNotMatch
         }
@@ -563,7 +625,7 @@ enum FileMoveTransaction {
         }
     }
 
-    fileprivate static func canonicalPathResolvingExistingAncestor(for url: URL) -> String {
+    static func canonicalPathResolvingExistingAncestor(for url: URL) -> String {
         let standardizedURL = url.standardizedFileURL
         var unresolvedComponents: [String] = []
         var candidateURL = standardizedURL
