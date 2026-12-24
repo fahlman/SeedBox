@@ -72,9 +72,9 @@ enum ModFilterEngine {
         context: ModFilterContext
     ) -> Bool {
         switch selection {
-        case .builtInSmart(let smartSet):
+        case .filter(.builtInSmart(let smartSet)):
             return includes(mod, in: smartSet, context: context)
-        case .userSmart(let id):
+        case .filter(.userSmart(let id)):
             guard let query = context.userSearchQueries[id] else {
                 return false
             }

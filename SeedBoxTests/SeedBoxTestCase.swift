@@ -219,7 +219,6 @@ class SeedBoxTestCase: XCTestCase {
     func makeViewModel(
         for install: StardewInstall,
         defaults: UserDefaults,
-        selectedModSetID: String = ModSetStore.defaultSetID,
         modsFolderMonitor: ModsFolderMonitoring = ModsFolderMonitor(),
         folderChangeNotifier: ModFolderChangeNotifying = SpyModFolderChangeNotifier(),
         updateChecker: ModUpdateChecking = UnexpectedModUpdateChecker()
@@ -227,7 +226,6 @@ class SeedBoxTestCase: XCTestCase {
         ModManagerViewModel(
             defaults: defaults,
             folders: makeFolders(for: install),
-            selectedModSetID: selectedModSetID,
             modsFolderMonitor: modsFolderMonitor,
             folderChangeNotifier: folderChangeNotifier,
             sourceFileTrash: makeSourceFileTrash(),

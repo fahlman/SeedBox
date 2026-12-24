@@ -24,56 +24,56 @@ final class SeedBoxRouteTests: XCTestCase {
             (.restoreHistory, .restoreHistory)
         ] {
             var presentation = ModManagerViewPresentation()
-            var selectedLibraryItemID = ModLibrarySelection.initialID
+            var libraryFilter: ModLibraryFilter?
             var selectedModIDs: Set<String> = ["selected-mod"]
 
             let result = makeDispatcher().dispatch(
                 route,
                 presentation: &presentation,
-                selectedLibraryItemID: &selectedLibraryItemID,
+                libraryFilter: &libraryFilter,
                 selectedModIDs: &selectedModIDs
             )
 
             XCTAssertEqual(result, .handled)
             XCTAssertEqual(presentation.sheet?.id, expectedSheet.id)
-            XCTAssertEqual(selectedLibraryItemID, ModLibrarySelection.initialID)
+            XCTAssertNil(libraryFilter)
             XCTAssertEqual(selectedModIDs, ["selected-mod"])
         }
     }
 
     func testDiagnosticsRouteOpensSettingsAndLeavesTheWindowAlone() {
         var presentation = ModManagerViewPresentation()
-        var selectedLibraryItemID = ModLibrarySelection.initialID
+        var libraryFilter: ModLibraryFilter?
         var selectedModIDs: Set<String> = ["selected-mod"]
 
         let result = makeDispatcher().dispatch(
             .diagnostics,
             presentation: &presentation,
-            selectedLibraryItemID: &selectedLibraryItemID,
+            libraryFilter: &libraryFilter,
             selectedModIDs: &selectedModIDs
         )
 
         XCTAssertEqual(result, .opensSettings(.diagnostics))
         XCTAssertNil(presentation.sheet)
-        XCTAssertEqual(selectedLibraryItemID, ModLibrarySelection.initialID)
+        XCTAssertNil(libraryFilter)
         XCTAssertEqual(selectedModIDs, ["selected-mod"])
     }
 
     func testDispatchesLibraryRoute() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
-        var selectedLibraryItemID = "missing-mod-set-id"
+        var libraryFilter: ModLibraryFilter? = .userSmart("visible")
         var selectedModIDs: Set<String> = ["selected-mod"]
 
         let result = makeDispatcher().dispatch(
             .library,
             presentation: &presentation,
-            selectedLibraryItemID: &selectedLibraryItemID,
+            libraryFilter: &libraryFilter,
             selectedModIDs: &selectedModIDs
         )
 
         XCTAssertEqual(result, .handled)
         XCTAssertNil(presentation.sheet)
-        XCTAssertEqual(selectedLibraryItemID, ModLibrarySelection.initialID)
+        XCTAssertEqual(libraryFilter, .userSmart("visible"))
         XCTAssertTrue(selectedModIDs.isEmpty)
     }
 
@@ -88,68 +88,68 @@ final class SeedBoxRouteTests: XCTestCase {
 
     func testDispatchesUserSmartModSetRoute() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
-        var selectedLibraryItemID = ModLibrarySelection.initialID
+        var libraryFilter: ModLibraryFilter?
         var selectedModIDs: Set<String> = ["selected-mod"]
 
         let result = makeDispatcher().dispatch(
             .userSmartModSet(id: "visible"),
             presentation: &presentation,
-            selectedLibraryItemID: &selectedLibraryItemID,
+            libraryFilter: &libraryFilter,
             selectedModIDs: &selectedModIDs
         )
 
         XCTAssertEqual(result, .handled)
         XCTAssertNil(presentation.sheet)
-        XCTAssertEqual(selectedLibraryItemID, ModLibrarySelection.userSmartID("visible"))
+        XCTAssertEqual(libraryFilter, .userSmart("visible"))
         XCTAssertTrue(selectedModIDs.isEmpty)
     }
 
     func testMissingUserSmartModSetRouteIsUnavailable() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
-        var selectedLibraryItemID = ModLibrarySelection.initialID
+        var libraryFilter: ModLibraryFilter?
         var selectedModIDs: Set<String> = ["selected-mod"]
 
         let result = makeDispatcher().dispatch(
             .userSmartModSet(id: "missing"),
             presentation: &presentation,
-            selectedLibraryItemID: &selectedLibraryItemID,
+            libraryFilter: &libraryFilter,
             selectedModIDs: &selectedModIDs
         )
 
         XCTAssertEqual(result, .unavailable)
         XCTAssertEqual(presentation.sheet?.id, ModManagerSheet.activity.id)
-        XCTAssertEqual(selectedLibraryItemID, ModLibrarySelection.initialID)
+        XCTAssertNil(libraryFilter)
         XCTAssertEqual(selectedModIDs, ["selected-mod"])
     }
 
     func testModSetRouteOpensTheSetInUse() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
-        var selectedLibraryItemID = ModLibrarySelection.smartID(.allMods)
+        var libraryFilter: ModLibraryFilter? = .builtInSmart(.allMods)
         var selectedModIDs: Set<String> = ["selected-mod"]
 
         let result = makeDispatcher(modSetInUse: "favorites").dispatch(
             .modSet(id: "favorites"),
             presentation: &presentation,
-            selectedLibraryItemID: &selectedLibraryItemID,
+            libraryFilter: &libraryFilter,
             selectedModIDs: &selectedModIDs
         )
 
         XCTAssertEqual(result, .handled)
         XCTAssertNil(presentation.sheet)
         XCTAssertNil(presentation.alert)
-        XCTAssertEqual(selectedLibraryItemID, ModLibrarySelection.modSetID("favorites"))
+        XCTAssertNil(libraryFilter)
         XCTAssertTrue(selectedModIDs.isEmpty)
     }
 
     func testModSetRouteAsksBeforeSwitchingToAnotherSet() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
-        var selectedLibraryItemID = ModLibrarySelection.initialID
+        var libraryFilter: ModLibraryFilter?
         var selectedModIDs: Set<String> = ["selected-mod"]
 
         let result = makeDispatcher().dispatch(
             .modSet(id: "favorites"),
             presentation: &presentation,
-            selectedLibraryItemID: &selectedLibraryItemID,
+            libraryFilter: &libraryFilter,
             selectedModIDs: &selectedModIDs
         )
 
@@ -160,7 +160,7 @@ final class SeedBoxRouteTests: XCTestCase {
         }
         XCTAssertEqual(set.id, "favorites")
         // The window still shows the set in use.
-        XCTAssertEqual(selectedLibraryItemID, ModLibrarySelection.initialID)
+        XCTAssertNil(libraryFilter)
         XCTAssertEqual(selectedModIDs, ["selected-mod"])
     }
 
@@ -168,13 +168,13 @@ final class SeedBoxRouteTests: XCTestCase {
         var state = makeState(modSetInUse: "favorites")
         state.appliedModSetID = nil
         var presentation = ModManagerViewPresentation()
-        var selectedLibraryItemID = ModLibrarySelection.modSetID("favorites")
+        var libraryFilter: ModLibraryFilter?
         var selectedModIDs: Set<String> = []
 
         SeedBoxRouteDispatcher(state: state).dispatch(
             .modSet(id: "favorites"),
             presentation: &presentation,
-            selectedLibraryItemID: &selectedLibraryItemID,
+            libraryFilter: &libraryFilter,
             selectedModIDs: &selectedModIDs
         )
 
@@ -199,13 +199,13 @@ final class SeedBoxRouteTests: XCTestCase {
             )
         )
         var presentation = ModManagerViewPresentation()
-        var selectedLibraryItemID = ModLibrarySelection.initialID
+        var libraryFilter: ModLibraryFilter?
         var selectedModIDs: Set<String> = []
 
         SeedBoxRouteDispatcher(state: state).dispatch(
             .modSet(id: "favorites"),
             presentation: &presentation,
-            selectedLibraryItemID: &selectedLibraryItemID,
+            libraryFilter: &libraryFilter,
             selectedModIDs: &selectedModIDs
         )
 
@@ -215,7 +215,7 @@ final class SeedBoxRouteTests: XCTestCase {
             return XCTFail("Expected the missing-requirements question")
         }
         XCTAssertEqual(setID, "favorites")
-        XCTAssertEqual(selectedLibraryItemID, ModLibrarySelection.initialID)
+        XCTAssertNil(libraryFilter)
     }
 
     func testModSetRouteDoesNotSwitchDuringAProblemSearch() throws {
@@ -224,91 +224,91 @@ final class SeedBoxRouteTests: XCTestCase {
             ModBisection.start(enabledTokens: ["hiddenmod", "visiblemod"], disabledTokens: [])
         )
         var presentation = ModManagerViewPresentation(sheet: .bisection)
-        var selectedLibraryItemID = ModLibrarySelection.initialID
+        var libraryFilter: ModLibraryFilter?
         var selectedModIDs: Set<String> = []
 
         let result = SeedBoxRouteDispatcher(state: state).dispatch(
             .modSet(id: "favorites"),
             presentation: &presentation,
-            selectedLibraryItemID: &selectedLibraryItemID,
+            libraryFilter: &libraryFilter,
             selectedModIDs: &selectedModIDs
         )
 
         XCTAssertEqual(result, .unavailable)
         XCTAssertNil(presentation.alert)
         XCTAssertEqual(presentation.sheet?.id, ModManagerSheet.bisection.id)
-        XCTAssertEqual(selectedLibraryItemID, ModLibrarySelection.initialID)
+        XCTAssertNil(libraryFilter)
     }
 
     func testMissingModSetRouteIsUnavailable() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
-        var selectedLibraryItemID = ModLibrarySelection.initialID
+        var libraryFilter: ModLibraryFilter?
         var selectedModIDs: Set<String> = ["selected-mod"]
 
         let result = makeDispatcher().dispatch(
             .modSet(id: "missing"),
             presentation: &presentation,
-            selectedLibraryItemID: &selectedLibraryItemID,
+            libraryFilter: &libraryFilter,
             selectedModIDs: &selectedModIDs
         )
 
         XCTAssertEqual(result, .unavailable)
         XCTAssertEqual(presentation.sheet?.id, ModManagerSheet.activity.id)
-        XCTAssertEqual(selectedLibraryItemID, ModLibrarySelection.initialID)
+        XCTAssertNil(libraryFilter)
         XCTAssertEqual(selectedModIDs, ["selected-mod"])
     }
 
     func testDispatchesModRouteWithoutChangingCompatibleLibrarySelection() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
-        var selectedLibraryItemID = ModLibrarySelection.smartID(.allMods)
+        var libraryFilter: ModLibraryFilter? = .builtInSmart(.allMods)
         var selectedModIDs: Set<String> = []
 
         let result = makeDispatcher().dispatch(
             .mod(id: visibleMod.id),
             presentation: &presentation,
-            selectedLibraryItemID: &selectedLibraryItemID,
+            libraryFilter: &libraryFilter,
             selectedModIDs: &selectedModIDs
         )
 
         XCTAssertEqual(result, .handled)
         XCTAssertNil(presentation.sheet)
-        XCTAssertEqual(selectedLibraryItemID, ModLibrarySelection.smartID(.allMods))
+        XCTAssertEqual(libraryFilter, .builtInSmart(.allMods))
         XCTAssertEqual(selectedModIDs, [visibleMod.id])
     }
 
     func testDispatchesModRouteByFallingBackToAllModsWhenCurrentFilterExcludesIt() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
-        var selectedLibraryItemID = ModLibrarySelection.smartID(.warnings)
+        var libraryFilter: ModLibraryFilter? = .builtInSmart(.warnings)
         var selectedModIDs: Set<String> = []
 
         let result = makeDispatcher().dispatch(
             .mod(id: hiddenFromWarningsMod.id),
             presentation: &presentation,
-            selectedLibraryItemID: &selectedLibraryItemID,
+            libraryFilter: &libraryFilter,
             selectedModIDs: &selectedModIDs
         )
 
         XCTAssertEqual(result, .handled)
         XCTAssertNil(presentation.sheet)
-        XCTAssertEqual(selectedLibraryItemID, ModLibrarySelection.smartID(.allMods))
+        XCTAssertEqual(libraryFilter, .builtInSmart(.allMods))
         XCTAssertEqual(selectedModIDs, [hiddenFromWarningsMod.id])
     }
 
     func testMissingModRouteIsUnavailable() {
         var presentation = ModManagerViewPresentation(sheet: .activity)
-        var selectedLibraryItemID = ModLibrarySelection.smartID(.allMods)
+        var libraryFilter: ModLibraryFilter? = .builtInSmart(.allMods)
         var selectedModIDs: Set<String> = []
 
         let result = makeDispatcher().dispatch(
             .mod(id: "missing-mod"),
             presentation: &presentation,
-            selectedLibraryItemID: &selectedLibraryItemID,
+            libraryFilter: &libraryFilter,
             selectedModIDs: &selectedModIDs
         )
 
         XCTAssertEqual(result, .unavailable)
         XCTAssertEqual(presentation.sheet?.id, ModManagerSheet.activity.id)
-        XCTAssertEqual(selectedLibraryItemID, ModLibrarySelection.smartID(.allMods))
+        XCTAssertEqual(libraryFilter, .builtInSmart(.allMods))
         XCTAssertTrue(selectedModIDs.isEmpty)
     }
 
@@ -319,21 +319,21 @@ final class SeedBoxRouteTests: XCTestCase {
         line: UInt = #line
     ) {
         var presentation = ModManagerViewPresentation(sheet: .activity)
-        var selectedLibraryItemID = ModLibrarySelection.initialID
+        var libraryFilter: ModLibraryFilter?
         var selectedModIDs: Set<String> = ["selected-mod"]
 
         let result = makeDispatcher().dispatch(
             route,
             presentation: &presentation,
-            selectedLibraryItemID: &selectedLibraryItemID,
+            libraryFilter: &libraryFilter,
             selectedModIDs: &selectedModIDs
         )
 
         XCTAssertEqual(result, .handled, file: file, line: line)
         XCTAssertNil(presentation.sheet, file: file, line: line)
         XCTAssertEqual(
-            selectedLibraryItemID,
-            ModLibrarySelection.smartID(smartSet),
+            libraryFilter,
+            .builtInSmart(smartSet),
             file: file,
             line: line
         )

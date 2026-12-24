@@ -7,6 +7,7 @@ struct ModManagerPreferences {
         static let lastAppliedModSetID = "lastAppliedModSetID"
         static let lastKnownModFolderTokens = "lastKnownModFolderTokens"
         static let modsDirectoryPath = "modsDirectoryPath"
+        static let selectedModSetID = "selectedModSetID"
         static let moveModFilesToTrashAfterAddingMods = "moveModFilesToTrashAfterAddingMods"
         static let suppressAddModsSuccessNotification = "suppressAddModsSuccessNotification"
         static let automaticallyPrunesExpiredArchives = "automaticallyPrunesExpiredArchives"
@@ -34,6 +35,11 @@ struct ModManagerPreferences {
 
     var lastAppliedModSetID: String? {
         defaults.string(forKey: Key.lastAppliedModSetID)
+    }
+
+    /// Versions that didn't save this yet did save which set was applied.
+    var selectedModSetID: String? {
+        defaults.string(forKey: Key.selectedModSetID) ?? lastAppliedModSetID
     }
 
     var sourceCleanupSettings: SourceCleanupSettings {
@@ -153,6 +159,7 @@ struct ModManagerPreferences {
             defaults.removeObject(forKey: Key.lastAppliedModSetID)
         }
         defaults.set(state.modsDirectoryPath, forKey: Key.modsDirectoryPath)
+        defaults.set(state.selectedModSetID, forKey: Key.selectedModSetID)
         bisectionSession = state.bisectionSession
 
         guard state.hasLoadedMods else {

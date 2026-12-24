@@ -86,7 +86,6 @@ final class SeedBoxShortcutsTests: SeedBoxTestCase {
         let reopened = makeViewModel(
             for: install,
             defaults: defaults,
-            selectedModSetID: ModSetStore.noneSetID,
             modsFolderMonitor: SpyModsFolderMonitor()
         )
         await reopened.refresh()
@@ -116,29 +115,25 @@ final class SeedBoxShortcutsTests: SeedBoxTestCase {
         XCTAssertEqual(try Data(contentsOf: context.journalURL), journal)
     }
 
-    /// The window remembers the set it shows, and after a relaunch that set gets
-    /// every change to a mod. A set that was only opened must not become that one.
+    /// After a relaunch, the selected set gets every change to a mod. A set that was
+    /// only opened must not become that one.
     func testOpeningASetThatIsNotInUseNeverChangesItsChoices() async throws {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()
         let (viewModel, winter, summer) = try await makeWinterAndSummer(in: install, defaults: defaults)
 
         var presentation = ModManagerViewPresentation()
-        var selectedLibraryItemID = ModLibrarySelection.modSetID(summer.id)
+        var libraryFilter: ModLibraryFilter?
         var selectedModIDs: Set<String> = []
         SeedBoxRouteDispatcher(state: viewModel.state).dispatch(
             .modSet(id: winter.id),
             presentation: &presentation,
-            selectedLibraryItemID: &selectedLibraryItemID,
+            libraryFilter: &libraryFilter,
             selectedModIDs: &selectedModIDs
         )
         XCTAssertEqual(presentation.alert?.id, "switch-mod-set-\(winter.id)")
 
         let reopened = makeViewModel(for: install, defaults: defaults)
-        let rememberedSetID = try XCTUnwrap(
-            ModLibrarySelection(id: selectedLibraryItemID).selectedModSetID
-        )
-        await reopened.restoreSelectedModSet(id: rememberedSetID)
         await reopened.refresh()
         await reopened.setMod(try mod(named: "Alpha", in: reopened), enabled: false)
 
@@ -164,14 +159,10 @@ final class SeedBoxShortcutsTests: SeedBoxTestCase {
         let didSwitch = await viewModel.selectModSet(id: winter.id)
         try setPermissions(0o755)
         XCTAssertFalse(didSwitch)
-        XCTAssertEqual(viewModel.state.selectedModSetID, summer.id)
-        XCTAssertNil(ModLibrarySelection.itemID(afterSwitchingTo: winter.id, in: viewModel.state))
+        XCTAssertEqual(ModLibrarySelection(filter: nil, in: viewModel.state), .modSet(summer.id))
 
         await viewModel.selectModSet(id: winter.id)
-        XCTAssertEqual(
-            ModLibrarySelection.itemID(afterSwitchingTo: winter.id, in: viewModel.state),
-            ModLibrarySelection.modSetID(winter.id)
-        )
+        XCTAssertEqual(ModLibrarySelection(filter: nil, in: viewModel.state), .modSet(winter.id))
     }
 
     func testTheLastSessionNoticeWaitsForAnOpenAlertAndShowsOnce() {

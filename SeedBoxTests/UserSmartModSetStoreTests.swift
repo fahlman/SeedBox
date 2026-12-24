@@ -198,7 +198,7 @@ final class UserSmartModSetStoreTests: SeedBoxTestCase {
             preferences: ModManagerPreferences(defaults: defaults)
         )
 
-        let state = stateStore.initialState(selectedModSetID: ModSetStore.defaultSetID)
+        let state = stateStore.initialState()
 
         XCTAssertEqual(state.userSmartModSets, [smartModSet])
     }
@@ -214,7 +214,7 @@ final class UserSmartModSetStoreTests: SeedBoxTestCase {
             folders: makeFolders(for: install),
             preferences: ModManagerPreferences(defaults: defaults)
         )
-        var state = stateStore.initialState(selectedModSetID: ModSetStore.defaultSetID)
+        var state = stateStore.initialState()
         state.userSmartModSets = [
             UserSmartModSet(
                 id: "updates",
@@ -309,7 +309,7 @@ final class UserSmartModSetStoreTests: SeedBoxTestCase {
             folders: makeFolders(for: install),
             preferences: ModManagerPreferences(defaults: defaults)
         )
-        var state = stateStore.initialState(selectedModSetID: ModSetStore.defaultSetID)
+        var state = stateStore.initialState()
 
         XCTAssertEqual(state.userSmartModSets, [])
         XCTAssertEqual(state.dataStoreIssues.map(\.id), ["user-smart-mod-sets"])

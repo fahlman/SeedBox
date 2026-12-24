@@ -6,7 +6,7 @@ struct ModManagerView: View {
     var settingsNavigation: SettingsNavigation
     var isReadyForRequests: Bool
     @Binding var searchText: String
-    @Binding var selectedLibraryItemID: String
+    @Binding var libraryFilter: ModLibraryFilter?
     @Binding var selectedModIDs: Set<String>
     @State var presentation = ModManagerViewPresentation()
     @Environment(\.undoManager) var undoManager
@@ -26,7 +26,7 @@ struct ModManagerView: View {
             state: viewModel.state,
             searchText: searchText,
             selectedModIDs: selectedModIDs,
-            selectedLibraryItemID: selectedLibraryItemID
+            libraryFilter: libraryFilter
         )
     }
 
@@ -183,9 +183,6 @@ struct ModManagerView: View {
         _ presentationState: ModManagerPresentationState
     ) -> some View {
         content
-            .onChange(of: presentationState.state.modSets) {
-                syncLibrarySelection(presentationState)
-            }
             .onChange(of: presentationState.state.modsDirectoryPath) {
                 // A mod in the new folder can have the same ID, and undoing
                 // something done in the old one would change it.
@@ -198,7 +195,6 @@ struct ModManagerView: View {
                 syncLaunchModUpdateCheck(presentationState)
             }
             .onAppear {
-                syncLibrarySelection(presentationState)
                 updateSheet()
                 syncLastSessionNotice()
                 syncActionNotice()
@@ -221,8 +217,7 @@ struct ModManagerView: View {
             NavigationSplitView {
                 ModLibrarySidebar(
                     presentationState: presentationState,
-                    selectedItemID: $selectedLibraryItemID,
-                    selectItem: selectLibraryItem(id:)
+                    selectItem: selectLibraryItem
                 )
             } detail: {
                 managedContent(presentationState)
@@ -239,7 +234,7 @@ struct ModManagerView: View {
 
     @ViewBuilder
     private func managedContent(_ presentationState: ModManagerPresentationState) -> some View {
-        if presentationState.librarySelection.smartSet == .recentlyDeleted {
+        if presentationState.librarySelection == .filter(.builtInSmart(.recentlyDeleted)) {
             RecentlyDeletedModsView(
                 archivedMods: ModLibrarySelection.recentlyDeletedArchivedMods(in: presentationState.state),
                 currentMods: presentationState.state.mods,

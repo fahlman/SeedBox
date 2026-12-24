@@ -100,13 +100,13 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
             state: state,
             searchText: "",
             selectedModIDs: [],
-            selectedLibraryItemID: ModLibrarySelection.smartID(.contentPatcherMods)
+            libraryFilter: .builtInSmart(.contentPatcherMods)
         )
         let regularModState = ModManagerPresentationState(
             state: state,
             searchText: "",
             selectedModIDs: [],
-            selectedLibraryItemID: ModLibrarySelection.smartID(.smapiMods)
+            libraryFilter: .builtInSmart(.smapiMods)
         )
 
         XCTAssertEqual(contentPackState.filteredMods.map(\.displayName), ["Farm Visuals"])
@@ -125,13 +125,13 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
             state: state,
             searchText: "",
             selectedModIDs: [],
-            selectedLibraryItemID: ModLibrarySelection.smartID(.enabled)
+            libraryFilter: .builtInSmart(.enabled)
         )
         let disabledState = ModManagerPresentationState(
             state: state,
             searchText: "",
             selectedModIDs: [],
-            selectedLibraryItemID: ModLibrarySelection.smartID(.disabled)
+            libraryFilter: .builtInSmart(.disabled)
         )
 
         XCTAssertEqual(enabledState.filteredMods.map(\.displayName), ["Active Mod"])
@@ -152,8 +152,7 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
                 state: state,
                 searchText: search,
                 selectedModIDs: [],
-                selectedLibraryItemID: smartSet.map(ModLibrarySelection.smartID)
-                    ?? ModLibrarySelection.initialID
+                libraryFilter: smartSet.map(ModLibraryFilter.builtInSmart)
             ).emptyModListReason
         }
 
@@ -209,7 +208,7 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
             state: state,
             searchText: "",
             selectedModIDs: [],
-            selectedLibraryItemID: ModLibrarySelection.smartID(.updatesAvailable)
+            libraryFilter: .builtInSmart(.updatesAvailable)
         )
 
         XCTAssertEqual(presentationState.filteredMods.map(\.displayName), ["Update Me"])
@@ -252,24 +251,24 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
             state: state,
             searchText: "",
             selectedModIDs: [],
-            selectedLibraryItemID: ModLibrarySelection.smartID(.warnings)
+            libraryFilter: .builtInSmart(.warnings)
         )
         let errorState = ModManagerPresentationState(
             state: state,
             searchText: "",
             selectedModIDs: [],
-            selectedLibraryItemID: ModLibrarySelection.smartID(.errors)
+            libraryFilter: .builtInSmart(.errors)
         )
 
         XCTAssertEqual(Set(warningState.filteredMods.map(\.displayName)), ["Optional Only"])
         XCTAssertEqual(Set(errorState.filteredMods.map(\.displayName)), ["Required Missing", "Mixed Problems"])
     }
 
-    func testLegacyProblemsSmartModSetSelectionMigratesToErrors() {
-        XCTAssertEqual(
-            ModLibrarySelection(id: "smart:problems"),
-            .builtInSmart(.errors)
-        )
+    func testWindowReopensOnTheSameFilter() {
+        for filter in SmartModSet.allCases.map(ModLibraryFilter.builtInSmart) + [.userSmart("saved")] {
+            XCTAssertEqual(ModLibraryFilter(rawValue: filter.rawValue), filter)
+        }
+        XCTAssertNil(ModLibraryFilter(rawValue: "smart:unknown"))
     }
 
     func testUserSmartModSetFiltersUsingSavedSearch() throws {
@@ -294,11 +293,10 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
             state: state,
             searchText: "",
             selectedModIDs: [],
-            selectedLibraryItemID: ModLibrarySelection.userSmartID(smartModSet.id)
+            libraryFilter: .userSmart(smartModSet.id)
         )
 
-        XCTAssertEqual(presentationState.librarySelection, .userSmart(smartModSet.id))
-        XCTAssertEqual(presentationState.librarySelection.userSmartModSetID, smartModSet.id)
+        XCTAssertEqual(presentationState.librarySelection, .filter(.userSmart(smartModSet.id)))
         XCTAssertEqual(presentationState.filteredMods.map(\.displayName), ["Farm Visuals"])
         XCTAssertEqual(presentationState.selectedLibraryItem?.title, "Farm Mods")
         XCTAssertEqual(presentationState.selectedLibraryItem?.systemImage, "leaf")
@@ -331,7 +329,7 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
             state: state,
             searchText: "Second",
             selectedModIDs: [],
-            selectedLibraryItemID: ModLibrarySelection.userSmartID(smartModSet.id)
+            libraryFilter: .userSmart(smartModSet.id)
         )
 
         XCTAssertEqual(presentationState.filteredMods.map(\.displayName), ["Second Enabled"])
@@ -347,28 +345,18 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
             state: state,
             searchText: "",
             selectedModIDs: [],
-            selectedLibraryItemID: ModLibrarySelection.userSmartID("missing")
+            libraryFilter: .userSmart("missing")
         )
 
         XCTAssertEqual(presentationState.librarySelection, .modSet(ModSetStore.defaultSetID))
         XCTAssertEqual(presentationState.selectedLibraryItem?.kind, .modSet)
     }
 
-    func testModSetSelectionIsKeptUntilTheSetsAreRead() throws {
-        let install = try makeInstall()
-        let selectionID = ModLibrarySelection.modSetID("favorites")
+    func testWindowShowsTheSelectedSetBeforeTheSetsAreRead() throws {
+        var state = makeState(install: try makeInstall(), modSets: [])
+        state.selectedModSetID = "favorites"
 
-        XCTAssertEqual(
-            ModLibrarySelection.resolvedID(
-                selectionID,
-                in: makeState(install: install, mods: [], modSets: [])
-            ),
-            selectionID
-        )
-        XCTAssertEqual(
-            ModLibrarySelection.resolvedID(selectionID, in: makeState(install: install, mods: [])),
-            ModLibrarySelection.modSetID(ModSetStore.defaultSetID)
-        )
+        XCTAssertEqual(ModLibrarySelection(filter: nil, in: state), .modSet("favorites"))
     }
 
     func testLibraryItemsRepresentBuiltInUserSmartAndRegularModSets() throws {
@@ -400,7 +388,7 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         )
 
         XCTAssertTrue(presentationState.builtInSmartModSetItems.contains {
-            $0.selection == .builtInSmart(.allMods)
+            $0.selection == .filter(.builtInSmart(.allMods))
                 && $0.kind == .builtInSmartModSet
                 && !$0.isUserEditable
         })
@@ -408,7 +396,7 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
             presentationState.userSmartModSetItems,
             [
                 ModLibraryItem(
-                    selection: .userSmart(smartModSet.id),
+                    selection: .filter(.userSmart(smartModSet.id)),
                     title: smartModSet.name,
                     systemImage: smartModSet.systemImageName,
                     count: 1,
@@ -440,8 +428,7 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         let presentationState = ModManagerPresentationState(
             state: state,
             searchText: "",
-            selectedModIDs: [mod.id],
-            selectedLibraryItemID: ModLibrarySelection.modSetID(userSet.id)
+            selectedModIDs: [mod.id]
         )
 
         XCTAssertTrue(presentationState.canShowDisplayedModStates)
@@ -468,8 +455,7 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         let presentationState = ModManagerPresentationState(
             state: state,
             searchText: "",
-            selectedModIDs: [mod.id],
-            selectedLibraryItemID: ModLibrarySelection.modSetID(noneSet.id)
+            selectedModIDs: [mod.id]
         )
 
         XCTAssertTrue(presentationState.canShowDisplayedModStates)
@@ -499,7 +485,7 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
             state: state,
             searchText: "",
             selectedModIDs: [mod.id],
-            selectedLibraryItemID: ModLibrarySelection.smartID(.allMods)
+            libraryFilter: .builtInSmart(.allMods)
         )
 
         XCTAssertFalse(presentationState.canEditDisplayedModStates)
@@ -538,7 +524,7 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
             state: state,
             searchText: "",
             selectedModIDs: [mod.id],
-            selectedLibraryItemID: ModLibrarySelection.userSmartID(smartModSet.id)
+            libraryFilter: .userSmart(smartModSet.id)
         )
 
         XCTAssertFalse(presentationState.canEditDisplayedModStates)
@@ -607,8 +593,7 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         let presentationState = ModManagerPresentationState(
             state: state,
             searchText: "",
-            selectedModIDs: [],
-            selectedLibraryItemID: ModLibrarySelection.modSetID("child")
+            selectedModIDs: []
         )
 
         let context = try XCTUnwrap(presentationState.selectedSetInheritanceContext)
@@ -635,8 +620,7 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         let presentationState = ModManagerPresentationState(
             state: state,
             searchText: "",
-            selectedModIDs: [],
-            selectedLibraryItemID: ModLibrarySelection.modSetID("solo")
+            selectedModIDs: []
         )
 
         XCTAssertNil(presentationState.selectedSetInheritanceContext)
@@ -654,17 +638,16 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         let presentationState = ModManagerPresentationState(
             state: state,
             searchText: "",
-            selectedModIDs: [],
-            selectedLibraryItemID: ModLibrarySelection.modSetID("base")
+            selectedModIDs: []
         )
 
         let itemsByID = Dictionary(
-            uniqueKeysWithValues: presentationState.modSetItems.map { ($0.selection.id, $0) }
+            uniqueKeysWithValues: presentationState.modSetItems.map { ($0.selection, $0) }
         )
-        XCTAssertNil(itemsByID[ModLibrarySelection.modSetID("base")]?.inheritsFromName)
-        XCTAssertEqual(itemsByID[ModLibrarySelection.modSetID("child")]?.inheritsFromName, "Base")
+        XCTAssertNil(itemsByID[.modSet("base")]?.inheritsFromName)
+        XCTAssertEqual(itemsByID[.modSet("child")]?.inheritsFromName, "Base")
         // A dangling base id shows no indicator rather than a broken one.
-        XCTAssertNil(itemsByID[ModLibrarySelection.modSetID("orphan")]?.inheritsFromName)
+        XCTAssertNil(itemsByID[.modSet("orphan")]?.inheritsFromName)
     }
 
     func testAvailableBaseSetsForNewSetIncludesAllSetsSorted() throws {
@@ -678,8 +661,7 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         let presentationState = ModManagerPresentationState(
             state: state,
             searchText: "",
-            selectedModIDs: [],
-            selectedLibraryItemID: ModLibrarySelection.modSetID("a")
+            selectedModIDs: []
         )
 
         // Creating a brand-new set: every existing set is an eligible base,
@@ -700,8 +682,7 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
         let presentationState = ModManagerPresentationState(
             state: state,
             searchText: "",
-            selectedModIDs: [],
-            selectedLibraryItemID: ModLibrarySelection.modSetID("root")
+            selectedModIDs: []
         )
 
         // Editing "root": it cannot inherit from itself or from its descendant

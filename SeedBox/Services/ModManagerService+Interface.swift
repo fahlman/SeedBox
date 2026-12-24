@@ -18,9 +18,8 @@ extension ModManagerService {
     }
 
     /// The Mod Sets, for a list outside the window. Shortcuts can ask before the
-    /// window has restored its Mod Set and loaded the library. A refresh then
-    /// would save a state that has forgotten which set is in use, so this only
-    /// reads the saved sets.
+    /// library is loaded. Loading it can change what is saved, which a list has no
+    /// reason to do, so until then this only reads the saved sets.
     func modSetSummaries() -> [ModSetSummary] {
         guard !state.hasLoadedMods else {
             return state.modSets.map(ModSetSummary.init(modSet:))
@@ -411,16 +410,6 @@ extension ModManagerService {
             state: nextState,
             value: beforeID != id && nextState.selectedModSetID == id
         )
-    }
-
-    func restoreSelectedModSet(id: String) -> ModManagerState {
-        guard state.selectedModSetID != id else {
-            return state
-        }
-
-        var nextState = state
-        nextState.selectedModSetID = id
-        return commit(nextState)
     }
 
     func deleteModSet(id: ModSet.ID) -> ModManagerState {

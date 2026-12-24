@@ -90,87 +90,67 @@ struct ModLibraryItem: Identifiable, Equatable, Sendable {
     /// is standalone. Drives the sidebar's inheritance indicator.
     var inheritsFromName: String? = nil
 
-    var id: String {
-        selection.id
+    var id: ModLibrarySelection {
+        selection
     }
 }
 
-enum ModLibrarySelection: Hashable, Sendable {
+/// A built-in filter or a saved search. The window stores which one it shows,
+/// because nothing else needs to know.
+enum ModLibraryFilter: Hashable, Sendable {
     case builtInSmart(SmartModSet)
     case userSmart(String)
+}
+
+extension ModLibraryFilter: RawRepresentable {
+    private static let smartPrefix = "smart:"
+    private static let userSmartPrefix = "userSmart:"
+
+    /// Lets the window reopen on the same filter.
+    var rawValue: String {
+        switch self {
+        case .builtInSmart(let smartSet):
+            Self.smartPrefix + smartSet.rawValue
+        case .userSmart(let id):
+            Self.userSmartPrefix + id
+        }
+    }
+
+    init?(rawValue: String) {
+        if rawValue.hasPrefix(Self.userSmartPrefix) {
+            self = .userSmart(String(rawValue.dropFirst(Self.userSmartPrefix.count)))
+        } else if rawValue.hasPrefix(Self.smartPrefix),
+                  let smartSet = SmartModSet(rawValue: String(rawValue.dropFirst(Self.smartPrefix.count))) {
+            self = .builtInSmart(smartSet)
+        } else {
+            return nil
+        }
+    }
+}
+
+/// What the window shows: a filter, or a Mod Set.
+enum ModLibrarySelection: Hashable, Sendable {
+    case filter(ModLibraryFilter)
     case modSet(String)
 
-    static let smartPrefix = "smart:"
-    static let userSmartPrefix = "userSmart:"
-    static let modSetPrefix = "modSet:"
-    static let initialID = modSetID(ModSetStore.defaultSetID)
-
-    init(id: String) {
-        if id.hasPrefix(Self.smartPrefix) {
-            let rawValue = String(id.dropFirst(Self.smartPrefix.count))
-            if rawValue == "problems" {
-                self = .builtInSmart(.errors)
-            } else {
-                self = SmartModSet(rawValue: rawValue).map(Self.builtInSmart) ?? .builtInSmart(.allMods)
-            }
-        } else if id.hasPrefix(Self.userSmartPrefix) {
-            self = .userSmart(String(id.dropFirst(Self.userSmartPrefix.count)))
-        } else if id.hasPrefix(Self.modSetPrefix) {
-            self = .modSet(String(id.dropFirst(Self.modSetPrefix.count)))
-        } else if id.isEmpty {
-            self = .modSet(ModSetStore.defaultSetID)
-        } else {
-            self = .modSet(id)
+    /// The filter the window stores, or without one the selected Mod Set, which
+    /// only the service stores.
+    init(filter: ModLibraryFilter?, in state: ModManagerState) {
+        switch filter {
+        case .userSmart(let id)? where !state.userSmartModSets.contains(where: { $0.id == id }):
+            self = .modSet(state.selectedModSetID)
+        case let filter?:
+            self = .filter(filter)
+        case nil:
+            self = .modSet(state.selectedModSetID)
         }
-    }
-
-    var id: String {
-        switch self {
-        case .builtInSmart(let smartSet):
-            return Self.smartID(smartSet)
-        case .userSmart(let id):
-            return Self.userSmartID(id)
-        case .modSet(let id):
-            return Self.modSetID(id)
-        }
-    }
-
-    var selectedModSetID: String? {
-        switch self {
-        case .builtInSmart, .userSmart:
-            return nil
-        case .modSet(let id):
-            return id
-        }
-    }
-
-    var smartSet: SmartModSet? {
-        switch self {
-        case .builtInSmart(let smartSet):
-            return smartSet
-        case .userSmart, .modSet:
-            return nil
-        }
-    }
-
-    var userSmartModSetID: String? {
-        switch self {
-        case .userSmart(let id):
-            return id
-        case .builtInSmart, .modSet:
-            return nil
-        }
-    }
-
-    var isSmartModSet: Bool {
-        smartSet != nil || userSmartModSetID != nil
     }
 
     func systemImage(in state: ModManagerState) -> String {
         switch self {
-        case .builtInSmart(let smartSet):
+        case .filter(.builtInSmart(let smartSet)):
             return smartSet.systemImage
-        case .userSmart(let id):
+        case .filter(.userSmart(let id)):
             return userSmartModSet(withID: id, in: state)?.systemImageName
                 ?? UserSmartModSet.defaultSystemImageName
         case .modSet:
@@ -178,51 +158,11 @@ enum ModLibrarySelection: Hashable, Sendable {
         }
     }
 
-    static func smartID(_ smartSet: SmartModSet) -> String {
-        "\(smartPrefix)\(smartSet.rawValue)"
-    }
-
-    static func userSmartID(_ id: String) -> String {
-        "\(userSmartPrefix)\(id)"
-    }
-
-    static func modSetID(_ id: String) -> String {
-        "\(modSetPrefix)\(id)"
-    }
-
-    /// What the window shows after it asked for another Mod Set. Nil when the set
-    /// couldn't be applied: the window then stays where it was, because the set it
-    /// shows is the one that later gets every change to a mod.
-    static func itemID(afterSwitchingTo setID: ModSet.ID, in state: ModManagerState) -> String? {
-        state.selectedModSetID == setID ? modSetID(setID) : nil
-    }
-
-    static func resolvedID(_ id: String, in state: ModManagerState) -> String {
-        let selection = ModLibrarySelection(id: id)
-        switch selection {
-        case .builtInSmart:
-            return selection.id
-        case .userSmart(let id):
-            if state.userSmartModSets.contains(where: { $0.id == id }) {
-                return selection.id
-            }
-            return fallbackModSetID(in: state)
-        case .modSet(let id):
-            // An empty list means the sets haven't been read, which is so when a
-            // window opens and while the Mods folder is missing. It doesn't mean
-            // this one is gone.
-            if state.modSets.isEmpty || state.modSets.contains(where: { $0.id == id }) {
-                return selection.id
-            }
-            return fallbackModSetID(in: state)
-        }
-    }
-
     func title(in state: ModManagerState) -> String {
         switch self {
-        case .builtInSmart(let smartSet):
+        case .filter(.builtInSmart(let smartSet)):
             return smartSet.title
-        case .userSmart(let id):
+        case .filter(.userSmart(let id)):
             return userSmartModSet(withID: id, in: state)?.name ?? AppStrings.App.name
         case .modSet(let id):
             return state.modSets.first { $0.id == id }?.name ?? AppStrings.App.name
@@ -232,7 +172,7 @@ enum ModLibrarySelection: Hashable, Sendable {
     func item(in context: ModFilterContext) -> ModLibraryItem? {
         let state = context.state
         switch self {
-        case .builtInSmart(let smartSet):
+        case .filter(.builtInSmart(let smartSet)):
             return ModLibraryItem(
                 selection: self,
                 title: smartSet.title,
@@ -241,7 +181,7 @@ enum ModLibrarySelection: Hashable, Sendable {
                 kind: .builtInSmartModSet,
                 isUserEditable: false
             )
-        case .userSmart(let id):
+        case .filter(.userSmart(let id)):
             guard let smartModSet = userSmartModSet(withID: id, in: state) else {
                 return nil
             }
@@ -282,13 +222,13 @@ enum ModLibrarySelection: Hashable, Sendable {
 
     static func builtInSmartItems(in context: ModFilterContext) -> [ModLibraryItem] {
         SmartModSet.allCases.compactMap { smartSet in
-            ModLibrarySelection.builtInSmart(smartSet).item(in: context)
+            ModLibrarySelection.filter(.builtInSmart(smartSet)).item(in: context)
         }
     }
 
     static func userSmartItems(in context: ModFilterContext) -> [ModLibraryItem] {
         context.state.userSmartModSets.compactMap { smartModSet in
-            ModLibrarySelection.userSmart(smartModSet.id).item(in: context)
+            ModLibrarySelection.filter(.userSmart(smartModSet.id)).item(in: context)
         }
     }
 
@@ -296,20 +236,6 @@ enum ModLibrarySelection: Hashable, Sendable {
         context.state.modSets.compactMap { modSet in
             ModLibrarySelection.modSet(modSet.id).item(in: context)
         }
-    }
-
-    private static func fallbackModSetID(in state: ModManagerState) -> String {
-        let availableIDs = Set(state.modSets.map(\.id))
-        if availableIDs.contains(state.selectedModSetID) {
-            return modSetID(state.selectedModSetID)
-        }
-        if availableIDs.contains(ModSetStore.defaultSetID) {
-            return modSetID(ModSetStore.defaultSetID)
-        }
-        if let firstSetID = state.modSets.first?.id {
-            return modSetID(firstSetID)
-        }
-        return initialID
     }
 
     private static func modCount(for set: ModSet, in state: ModManagerState) -> Int {
