@@ -24,13 +24,8 @@ extension ModManagerService {
         }
 
         do {
-            nextState = try applyTestConfiguration(for: &session, in: nextState)
-            if Set(session.testingTokens) == Set(session.candidateTokens) {
-                nextState = try applyEnabledTokens(
-                    Set(session.originalEnabledTokens),
-                    for: session,
-                    in: nextState
-                )
+            let enabledTokens = prepareTest(in: &session, mods: nextState.mods)
+            guard Set(session.testingTokens) != Set(session.candidateTokens) else {
                 record(
                     AppStrings.Status.bisectionNarrowedToGroup(
                         modNames(for: session.candidateTokens, in: nextState)
@@ -39,7 +34,7 @@ extension ModManagerService {
                 )
                 return commit(nextState)
             }
-            nextState.bisectionSession = session
+            try applyEnabledTokens(enabledTokens, movingOnTo: session, of: session, in: &nextState)
             record(bisectionProgressMessage(for: session), in: &nextState)
             auditBisection(
                 summary: nextState.activityMessage,
@@ -71,10 +66,10 @@ extension ModManagerService {
         do {
             switch ModBisection.narrowed(session, problemOccurred: problemOccurred) {
             case .continuing(var narrowedSession):
-                nextState = try applyTestConfiguration(for: &narrowedSession, in: nextState)
+                let enabledTokens = prepareTest(in: &narrowedSession, mods: nextState.mods)
                 // If dependencies force every remaining suspect into the same
                 // test, no further test can separate them.
-                if Set(narrowedSession.testingTokens) == Set(narrowedSession.candidateTokens) {
+                guard Set(narrowedSession.testingTokens) != Set(narrowedSession.candidateTokens) else {
                     return finishBisection(
                         session,
                         message: AppStrings.Status.bisectionNarrowedToGroup(
@@ -84,7 +79,12 @@ extension ModManagerService {
                         in: nextState
                     )
                 }
-                nextState.bisectionSession = narrowedSession
+                try applyEnabledTokens(
+                    enabledTokens,
+                    movingOnTo: narrowedSession,
+                    of: session,
+                    in: &nextState
+                )
                 record(bisectionProgressMessage(for: narrowedSession), in: &nextState)
                 auditBisection(
                     summary: nextState.activityMessage,
@@ -167,7 +167,7 @@ extension ModManagerService {
         let restoredTokens = Set(session.originalEnabledTokens).subtracting(disabledTokens)
 
         do {
-            nextState = try applyEnabledTokens(restoredTokens, for: session, in: nextState)
+            try applyEnabledTokens(restoredTokens, movingOnTo: nil, of: session, in: &nextState)
         } catch {
             AppLog.bisection.error("Bisection step failed: \(error)")
             record(
@@ -178,7 +178,6 @@ extension ModManagerService {
             return commit(nextState)
         }
 
-        nextState.bisectionSession = nil
         record(message, in: &nextState)
         auditBisection(
             summary: message,
@@ -191,20 +190,21 @@ extension ModManagerService {
         return commit(nextState)
     }
 
-    /// Enables the testing half plus every required dependency it needs to
-    /// load, and records which suspects ended up enabled so narrowing stays
-    /// honest when dependencies drag extra candidates along.
-    private func applyTestConfiguration(
-        for session: inout ModBisectionSession,
-        in state: ModManagerState
-    ) throws -> ModManagerState {
+    /// Returns the mods to turn on for the next test: the testing half plus
+    /// every required dependency it needs to load. Records which suspects that
+    /// includes, so narrowing stays honest when dependencies drag extra
+    /// candidates along.
+    private func prepareTest(
+        in session: inout ModBisectionSession,
+        mods installedMods: [ModInfo]
+    ) -> Set<String> {
         func mods(for tokens: [String]) -> [ModInfo] {
             let tokens = Set(tokens)
-            return state.mods.filter { tokens.contains($0.enabledFolderName.normalizedFolderToken) }
+            return installedMods.filter { tokens.contains($0.enabledFolderName.normalizedFolderToken) }
         }
         // Earlier tests have turned mods off, so what is on now doesn't show
         // which copy of a mod was in use.
-        let requiredMods = ModDependencyGraph(mods: state.mods).withRequiredMods(
+        let requiredMods = ModDependencyGraph(mods: installedMods).withRequiredMods(
             mods(for: session.testingTokens),
             modIDsInUse: Set(mods(for: session.originalEnabledTokens).map(\.id))
         )
@@ -214,21 +214,27 @@ extension ModManagerService {
         session.testingTokens = enabledTokens
             .filter { candidates.contains($0) }
             .sorted()
-        return try applyEnabledTokens(enabledTokens, for: session, in: state)
+        return enabledTokens
     }
 
     /// Renames mod folders so that, of the mods the session started with,
-    /// exactly the given tokens are enabled.
+    /// exactly the given tokens are enabled. Then moves the search on to
+    /// `nextSession`, or ends it if that is nil.
+    ///
+    /// The search is the only record of how the mods were, so it is saved as
+    /// soon as they are renamed. Saving it after the rescan would lose it if
+    /// Seed Box quit in between. It isn't saved before, because an interrupted
+    /// rename is undone, and then the folders match the search as it was.
     private func applyEnabledTokens(
         _ enabledTokens: Set<String>,
-        for session: ModBisectionSession,
-        in state: ModManagerState
-    ) throws -> ModManagerState {
-        var nextState = state
-        let mods = nextState.mods
-        let currentInstall = install(for: nextState)
+        movingOnTo nextSession: ModBisectionSession?,
+        of session: ModBisectionSession,
+        in state: inout ModManagerState
+    ) throws {
+        let mods = state.mods
+        let currentInstall = install(for: state)
         let sessionTokens = Set(session.originalEnabledTokens + session.originalDisabledTokens)
-        try performWithFolderAccess(state: &nextState) {
+        try performWithFolderAccess(state: &state) {
             _ = try ModLibrary.applyEnabledStates(
                 to: mods,
                 install: currentInstall,
@@ -240,7 +246,9 @@ extension ModManagerService {
                 }
             )
         }
-        return refreshedState(from: nextState)
+        state.bisectionSession = nextSession
+        stateStore.save(state)
+        state = refreshedState(from: state)
     }
 
     private func modNames(for tokens: [String], in state: ModManagerState) -> String {
