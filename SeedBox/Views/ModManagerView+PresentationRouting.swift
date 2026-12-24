@@ -52,7 +52,6 @@ extension ModManagerView {
                             for: offer,
                             remembersChoice: presentation.remembersSourceCleanupChoice
                         )
-                        presentation.dismissSheet()
                     }
                 },
                 dismissNotice: {

@@ -13,8 +13,15 @@ struct ModManagerViewPresentation {
     var isShowingModInspector = false
     var hasHandledLaunchModUpdateCheck = false
     var importPreviewRequestID: UUID?
+    /// A finished import preview that waits for the open sheet to close.
+    var waitingImportPreview: ModImportPreviewSession?
     private(set) var actionNotices = NoticeTurn<ActionNotice>()
     private(set) var lastSessionNotices = NoticeTurn<LastSessionNotice>()
+    private(set) var sourceCleanupOffers = NoticeTurn<SourceCleanupOffer>()
+
+    var isPreparingImport: Bool {
+        importPreviewRequestID != nil || waitingImportPreview != nil
+    }
 
     /// Shows a notice about the last game session once. While another alert is
     /// open it does nothing, so try again when that alert closes.
@@ -42,8 +49,42 @@ struct ModManagerViewPresentation {
         sheet = nil
     }
 
-    mutating func resetSourceCleanupChoice() {
-        remembersSourceCleanupChoice = false
+    /// Decides which sheet the window shows.
+    ///
+    /// A problem search keeps its own sheet until it ends, because the mods stay
+    /// in a test setup until then. An import preview and the question about the
+    /// original files wait for the open sheet to close, because it can hold
+    /// something half-typed.
+    mutating func updateSheet(
+        isSearchingForProblemMod: Bool,
+        sourceCleanupOffer: SourceCleanupOffer?
+    ) {
+        guard !isSearchingForProblemMod else {
+            if sheet?.id != ModManagerSheet.bisection.id {
+                sheet = .bisection
+            }
+            return
+        }
+
+        switch sheet {
+        case .bisection:
+            sheet = nil
+        case .sourceCleanup(let offer) where offer.id != sourceCleanupOffer?.id:
+            sheet = nil
+        default:
+            break
+        }
+        guard sheet == nil else {
+            return
+        }
+
+        if let offer = sourceCleanupOffers.next(sourceCleanupOffer, isAlertOpen: false) {
+            remembersSourceCleanupChoice = false
+            sheet = .sourceCleanup(offer)
+        } else if let preview = waitingImportPreview {
+            waitingImportPreview = nil
+            sheet = .importPreview(preview)
+        }
     }
 }
 

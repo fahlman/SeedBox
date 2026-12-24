@@ -72,12 +72,12 @@ extension ModManagerView {
         }
         // A route closes the open sheet, but a problem search keeps its own
         // until the search ends.
-        syncBisectionSheet()
+        updateSheet()
         return result
     }
 
     func addMods() {
-        guard presentation.importPreviewRequestID == nil else {
+        guard !presentation.isPreparingImport else {
             return
         }
         presentation.isAddingMods = true
@@ -268,7 +268,7 @@ extension ModManagerView {
     }
 
     func previewMods(from urls: [URL]) {
-        guard presentation.importPreviewRequestID == nil else {
+        guard !presentation.isPreparingImport else {
             return
         }
 
@@ -286,7 +286,8 @@ extension ModManagerView {
             presentation.importPreviewRequestID = nil
             switch result {
             case .success(let session):
-                presentation.sheet = .importPreview(session)
+                presentation.waitingImportPreview = session
+                updateSheet()
             case .failure:
                 // The view model has already recorded why.
                 break
@@ -303,7 +304,7 @@ extension ModManagerView {
 
     func installDroppedMods(from urls: [URL]) -> Bool {
         guard presentationState.canManageMods,
-              presentation.importPreviewRequestID == nil
+              !presentation.isPreparingImport
         else {
             return false
         }
@@ -557,25 +558,14 @@ extension ModManagerView {
         }
     }
 
-    func syncSourceCleanupOffer() {
-        presentation.resetSourceCleanupChoice()
-        if let offer = presentationState.pendingSourceCleanupOffer {
-            presentation.sheet = .sourceCleanup(offer)
-        } else if case .sourceCleanup = presentation.sheet {
-            presentation.dismissSheet()
-        }
-    }
-
-    func syncBisectionSheet() {
-        // Without a usable Mods folder the search can't go on, and the person
-        // needs the window to choose one.
-        if presentationState.state.bisectionSession != nil, presentationState.canManageMods {
-            if presentation.sheet?.id != ModManagerSheet.bisection.id {
-                presentation.sheet = .bisection
-            }
-        } else if case .bisection = presentation.sheet {
-            presentation.dismissSheet()
-        }
+    func updateSheet() {
+        presentation.updateSheet(
+            // Without a usable Mods folder the search can't go on, and the person
+            // needs the window to choose one.
+            isSearchingForProblemMod: viewModel.state.bisectionSession != nil
+                && viewModel.state.readiness.canManageMods,
+            sourceCleanupOffer: viewModel.state.pendingSourceCleanupOffer
+        )
     }
 
     func startBisection() {

@@ -96,10 +96,6 @@ struct ModManagerPresentationState {
         state.auditTrail
     }
 
-    var pendingSourceCleanupOffer: SourceCleanupOffer? {
-        state.pendingSourceCleanupOffer
-    }
-
     var problemSummary: ModProblemSummary {
         ModProblemSummary(
             dependencyIssues: state.dependencyIssues,
