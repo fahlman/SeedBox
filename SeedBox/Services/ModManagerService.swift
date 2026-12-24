@@ -479,7 +479,7 @@ actor ModManagerService {
         do {
             let currentInstall = install(for: nextState)
             let archivedURLs = try performWithFolderAccess(state: &nextState) {
-                let archivedURLs = try ModLibrary.archive(
+                let archivedURLs = try ModLibrary.archiveCopies(
                     modsToArchive,
                     into: currentInstall
                 )
