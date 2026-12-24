@@ -402,13 +402,19 @@ enum ModArchive {
         }
     }
 
+    /// The installed copy that restoring `archivedMod` replaces: one with the same
+    /// ID before one that only has the same folder name.
     static func currentMod(
         for archivedMod: ArchivedModInfo,
         in mods: [ModInfo]
     ) -> ModInfo? {
-        mods.first { mod in
-            archivedMod.matches(mod)
+        let matches = mods.filter { archivedMod.matches($0) }
+        let archivedID = archivedMod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID
+        let sameID = matches.filter { mod in
+            archivedID != nil
+                && mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID == archivedID
         }
+        return sameID.copyInUse() ?? matches.copyInUse()
     }
 
     private static func containerName(reason: ModArchiveReason, date: Date) -> String {
