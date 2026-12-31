@@ -452,26 +452,17 @@ enum ModLibrary {
             )
         }
 
-        do {
-            try FileMoveTransaction.perform(
-                (currentArchivePlan?.operations ?? []) + restoreOperations,
-                context: transactionContext,
-                fileManager: fileManager,
-                moveItem: moveItem
-            )
-        } catch {
-            if let currentArchivePlan {
-                ModArchive.removeContainerIfEmpty(
-                    currentArchivePlan.containerURL,
-                    fileManager: fileManager
-                )
-            }
-            throw error
-        }
+        try ModArchive.perform(
+            currentArchivePlan,
+            then: restoreOperations,
+            context: transactionContext,
+            fileManager: fileManager,
+            moveItem: moveItem
+        )
 
-        for plan in restorePlans {
-            removeEmptyArchiveContainerIfNeeded(
-                plan.archivedMod.containerURL,
+        for containerURL in Set(restorePlans.map(\.archivedMod.containerURL)) {
+            finishTakingCopies(
+                from: containerURL,
                 archiveDirectory: resolvedArchiveDirectory,
                 fileManager: fileManager
             )
@@ -518,6 +509,16 @@ enum ModLibrary {
         let resolvedArchiveDirectory = archiveDirectory
             .standardizedFileURL
             .resolvingSymlinksInPath()
+        var changedContainerURLs: Set<URL> = []
+        defer {
+            for containerURL in changedContainerURLs {
+                finishTakingCopies(
+                    from: containerURL,
+                    archiveDirectory: archiveDirectory,
+                    fileManager: fileManager
+                )
+            }
+        }
 
         for archivedMod in archivedMods {
             try validateArchivedModIsInsideArchive(
@@ -531,11 +532,7 @@ enum ModLibrary {
 
             try fileManager.removeItem(at: archivedMod.url)
             deletedCount += 1
-            removeEmptyArchiveContainerIfNeeded(
-                archivedMod.containerURL,
-                archiveDirectory: archiveDirectory,
-                fileManager: fileManager
-            )
+            changedContainerURLs.insert(archivedMod.containerURL)
         }
 
         return deletedCount
@@ -579,8 +576,8 @@ enum ModLibrary {
         }
     }
 
-    private static func removeEmptyArchiveContainerIfNeeded(
-        _ containerURL: URL,
+    private static func finishTakingCopies(
+        from containerURL: URL,
         archiveDirectory: URL,
         fileManager: FileManager
     ) {
@@ -588,7 +585,7 @@ enum ModLibrary {
             return
         }
 
-        ModArchive.removeContainerIfEmpty(containerURL, fileManager: fileManager)
+        ModArchive.finishTakingCopies(from: containerURL, fileManager: fileManager)
     }
 
 }

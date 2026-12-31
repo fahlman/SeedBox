@@ -1,3 +1,4 @@
+import Darwin
 import Foundation
 
 enum ModArchiveReason: String, Sendable {
@@ -39,11 +40,16 @@ struct ArchivedModInfo: Identifiable, Equatable, Sendable {
 private struct ArchiveContainerInfo: Codable {
     var date: Date
     var reason: String
-    /// The folders that Seed Box moved here.
-    var folderNames: [String]
+    /// The folders that Seed Box moved here, by name. Someone can put another folder
+    /// in the place of one, so the name alone doesn't tell. Nil until they are here.
+    var folders: [String: SourceFileIdentity]?
     /// When the time until the cleanup deletes this container starts, if that
     /// isn't `date`.
     var retentionStartDate: Date?
+
+    func isCopy(_ folderURL: URL) -> Bool {
+        folders?[folderURL.lastPathComponent]?.matchesFile(at: folderURL) == true
+    }
 }
 
 private final class CachedArchiveSummary {
@@ -127,17 +133,50 @@ enum ModArchive {
             date: date,
             fileManager: fileManager
         )
+        try perform(plan, context: transactionContext, fileManager: fileManager)
+        return plan.destinationURLs
+    }
+
+    /// Moves the plan's folders into the archive, and then does `otherMoves`. Does all
+    /// of them or none.
+    static func perform(
+        _ plan: ModArchiveMovePlan?,
+        then otherMoves: [FileMoveOperation] = [],
+        context: FileMoveTransactionContext,
+        fileManager: FileManager = .default,
+        moveItem: ((URL, URL) throws -> Void)? = nil
+    ) throws {
         do {
             try FileMoveTransaction.perform(
-                plan.operations,
-                context: transactionContext,
-                fileManager: fileManager
+                (plan?.operations ?? []) + otherMoves,
+                context: context,
+                fileManager: fileManager,
+                moveItem: moveItem
             )
         } catch {
-            removeContainerIfEmpty(plan.containerURL, fileManager: fileManager)
+            if let plan {
+                removeContainerIfEmpty(plan.containerURL, fileManager: fileManager)
+            }
             throw error
         }
-        return plan.destinationURLs
+        if let plan {
+            recordCopies(of: plan)
+        }
+    }
+
+    /// Notes which folders are the copies. This comes after the move, because one to
+    /// another disk makes new folders. A copy that isn't noted is never cleared, so a
+    /// failure here loses nothing.
+    static func recordCopies(of plan: ModArchiveMovePlan) {
+        guard var info = containerInfo(for: plan.containerURL) else {
+            return
+        }
+        var folders: [String: SourceFileIdentity] = [:]
+        for url in plan.destinationURLs {
+            folders[url.lastPathComponent] = SourceFileIdentity(url: url)
+        }
+        info.folders = folders
+        replaceContainerInfo(with: info, in: plan.containerURL)
     }
 
     static func prepareArchiveMoves(
@@ -175,8 +214,7 @@ enum ModArchive {
             at: containerURL,
             info: ArchiveContainerInfo(
                 date: date,
-                reason: reason.rawValue,
-                folderNames: operations.map(\.destinationURL.lastPathComponent)
+                reason: reason.rawValue
             ),
             fileManager: fileManager
         )
@@ -189,8 +227,9 @@ enum ModArchive {
     /// Deletes the archived copies from before `cutoffDate`, and returns how many
     /// containers they were in. Someone can add their own files in Finder, and they
     /// would be gone for good. So it deletes only the folders that a container's own
-    /// record names. A copy that an interrupted move in another Mods folder needs
-    /// stays too. While that can't be told, all of them stay.
+    /// record lists, as long as they are still the same ones. A copy that an
+    /// interrupted move in another Mods folder needs stays too. While that can't be
+    /// told, all of them stay.
     static func pruneExpiredArchives(
         in install: StardewInstall,
         archiveDirectory: URL? = nil,
@@ -222,7 +261,9 @@ enum ModArchive {
         var prunedCount = 0
         for containerURL in archivedContainers
         where isNonSymbolicDirectory(containerURL) {
-            guard let startDate = retentionStartDate(for: containerURL), startDate < cutoffDate else {
+            guard let info = containerInfo(for: containerURL),
+                  info.retentionStartDate ?? info.date < cutoffDate
+            else {
                 continue
             }
 
@@ -230,21 +271,18 @@ enum ModArchive {
                 continue
             }
 
-            let folderURLs = archivedFolderURLs(in: containerURL, fileManager: fileManager)
-            for folderURL in folderURLs {
+            var didClearCopy = false
+            // This checks each folder right before it deletes it.
+            for folderURL in folderURLs(in: containerURL, fileManager: fileManager)
+            where info.isCopy(folderURL) {
                 try fileManager.removeItem(at: folderURL)
+                didClearCopy = true
             }
-            removeContainerIfEmpty(containerURL, fileManager: fileManager)
-            prunedCount += folderURLs.isEmpty ? 0 : 1
+            finishTakingCopies(from: containerURL, fileManager: fileManager)
+            prunedCount += didClearCopy ? 1 : 0
         }
 
         return prunedCount
-    }
-
-    /// The date from which an archive container's time to stay is counted. A folder
-    /// without Seed Box's record has none.
-    private static func retentionStartDate(for containerURL: URL) -> Date? {
-        containerInfo(for: containerURL).map { $0.retentionStartDate ?? $0.date }
     }
 
     /// Keeps an archive container for another full period from now. Its archive
@@ -294,7 +332,11 @@ enum ModArchive {
         .filter(isNonSymbolicDirectory)
 
         let archivedMods = containers.flatMap { containerURL in
-            folderURLs(in: containerURL, fileManager: fileManager).compactMap { folderURL -> ArchivedModInfo? in
+            let info = containerInfo(for: containerURL)
+            let reason = info.flatMap { ModArchiveReason(rawValue: $0.reason) }
+                ?? legacyArchiveReason(from: containerURL)
+            let date = info?.date ?? legacyArchiveDate(for: containerURL)
+            return folderURLs(in: containerURL, fileManager: fileManager).compactMap { folderURL -> ArchivedModInfo? in
                 guard let manifestURL = ModManifestReader.findManifest(
                     in: folderURL,
                     fileManager: fileManager
@@ -306,8 +348,8 @@ enum ModArchive {
                     url: folderURL,
                     containerURL: containerURL,
                     folderName: folderURL.lastPathComponent,
-                    reason: archiveReason(from: containerURL),
-                    archivedDate: archiveDate(for: containerURL),
+                    reason: reason,
+                    archivedDate: date,
                     manifest: ModManifestReader.loadManifest(at: manifestURL),
                     manifestFileURL: regularFile(at: manifestURL),
                     configFileURL: regularFile(
@@ -325,17 +367,6 @@ enum ModArchive {
             default:
                 return lhs.displayName.localizedCaseInsensitiveCompare(rhs.displayName) == .orderedAscending
             }
-        }
-    }
-
-    /// The folders in an archive container that Seed Box moved there, as its record
-    /// says.
-    private static func archivedFolderURLs(in containerURL: URL, fileManager: FileManager) -> [URL] {
-        let folderNames = containerInfo(for: containerURL)?.folderNames ?? []
-        // Only looks among the folders that are there, so a damaged record can't
-        // name one somewhere else.
-        return folderURLs(in: containerURL, fileManager: fileManager).filter {
-            folderNames.contains($0.lastPathComponent)
         }
     }
 
@@ -367,10 +398,15 @@ enum ModArchive {
         let archivedMods = try archivedMods(in: archiveDirectory, fileManager: fileManager)
         let totalByteCount = try byteCount(of: archiveDirectory, fileManager: fileManager)
         // Only a copy can expire, not what someone put beside one.
-        let retentionStartDates = signature.keys
-            .map { archiveDirectory.appendingPathComponent($0, isDirectory: true) }
-            .filter { !archivedFolderURLs(in: $0, fileManager: fileManager).isEmpty }
-            .compactMap { retentionStartDate(for: $0) }
+        let retentionStartDates = signature.keys.compactMap { containerName -> Date? in
+            let containerURL = archiveDirectory.appendingPathComponent(containerName, isDirectory: true)
+            guard let info = containerInfo(for: containerURL),
+                  folderURLs(in: containerURL, fileManager: fileManager).contains(where: info.isCopy)
+            else {
+                return nil
+            }
+            return info.retentionStartDate ?? info.date
+        }
 
         let summary = ModArchiveSummary(
             archivedModCount: archivedMods.count,
@@ -482,7 +518,7 @@ enum ModArchive {
         do {
             try writeContainerInfo(info, in: containerURL)
         } catch {
-            try? fileManager.removeItem(at: containerURL)
+            rmdir(containerURL.path)
             throw error
         }
     }
@@ -493,6 +529,14 @@ enum ModArchive {
     ) throws {
         let infoURL = containerURL.appendingPathComponent(containerInfoFileName)
         try PropertyListEncoder().encode(info).write(to: infoURL, options: .atomic)
+    }
+
+    private static func replaceContainerInfo(with info: ArchiveContainerInfo, in containerURL: URL) {
+        do {
+            try writeContainerInfo(info, in: containerURL)
+        } catch {
+            AppLog.archive.error("Couldn't update an archive container's record: \(error)")
+        }
     }
 
     private static func containerInfo(for containerURL: URL) -> ArchiveContainerInfo? {
@@ -511,23 +555,6 @@ enum ModArchive {
             AppLog.archive.error("Archive metadata sidecar exists but couldn't be decoded: \(error)")
             return nil
         }
-    }
-
-    private static func archiveReason(from containerURL: URL) -> ModArchiveReason? {
-        if let info = containerInfo(for: containerURL),
-           let reason = ModArchiveReason(rawValue: info.reason) {
-            return reason
-        }
-
-        return legacyArchiveReason(from: containerURL)
-    }
-
-    private static func archiveDate(for containerURL: URL) -> Date? {
-        if let info = containerInfo(for: containerURL) {
-            return info.date
-        }
-
-        return legacyArchiveDate(for: containerURL)
     }
 
     // Containers created before the sidecar existed carry their metadata only
@@ -599,23 +626,56 @@ enum ModArchive {
         return fallbackURL
     }
 
-    /// Deletes an archive container that holds nothing more than its metadata file
-    /// and Finder's own. Any other file may be someone's, and keeps it. Callers
-    /// check first that the container is inside the archive.
-    static func removeContainerIfEmpty(
-        _ containerURL: URL,
-        fileManager: FileManager
-    ) {
+    /// Call this after copies were taken out of an archive container. Deletes the
+    /// container if it is empty now. If not, its record forgets those copies, so that
+    /// nothing put in their place later counts as one. Callers check first that the
+    /// container is inside the archive.
+    static func finishTakingCopies(from containerURL: URL, fileManager: FileManager) {
+        guard !removeContainerIfEmpty(containerURL, fileManager: fileManager),
+              var info = containerInfo(for: containerURL),
+              let folders = info.folders
+        else {
+            return
+        }
+        let remainingFolders = folders.filter { name, identity in
+            identity.matchesFile(at: containerURL.appendingPathComponent(name))
+        }
+        if remainingFolders.count != folders.count {
+            info.folders = remainingFolders
+            replaceContainerInfo(with: info, in: containerURL)
+        }
+    }
+
+    /// Deletes an archive container that holds nothing more than Seed Box's record and
+    /// Finder's own file, and returns whether it did. Anything else may be someone's,
+    /// also when it comes just now. So this deletes those two files by themselves, and
+    /// then the folder only if it is empty.
+    @discardableResult
+    private static func removeContainerIfEmpty(_ containerURL: URL, fileManager: FileManager) -> Bool {
         guard let children = try? fileManager.contentsOfDirectory(
             at: containerURL,
             includingPropertiesForKeys: nil
         ),
-        children.allSatisfy({ [containerInfoFileName, ".DS_Store"].contains($0.lastPathComponent) })
+        children.allSatisfy(isContainerMetadata)
         else {
-            return
+            return false
         }
 
-        try? fileManager.removeItem(at: containerURL)
+        for child in children {
+            unlink(child.path)
+        }
+        return rmdir(containerURL.path) == 0
+    }
+
+    private static func isContainerMetadata(_ url: URL) -> Bool {
+        switch url.lastPathComponent {
+        case containerInfoFileName:
+            containerInfo(for: url.deletingLastPathComponent()) != nil
+        case ".DS_Store":
+            regularFile(at: url) != nil
+        default:
+            false
+        }
     }
 
     private static func byteCount(

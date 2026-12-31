@@ -163,4 +163,189 @@ final class ModArchiveCleanupTests: SeedBoxTestCase {
         XCTAssertEqual(summary.archivedModCount, 1)
         XCTAssertEqual(summary.oldestArchiveDate, recentDate)
     }
+
+    /// The notes keep the container and its record. A name in the record says nothing
+    /// about a folder that came there later.
+    func testAFolderInThePlaceOfACopyStays() throws {
+        enum Removal: CaseIterable {
+            case inFinder, restore, deletion
+        }
+        for removal in Removal.allCases {
+            let install = makeInstall(
+                modsDirectory: temporaryDirectory.appendingPathComponent("\(removal)/Mods", isDirectory: true)
+            )
+            let archivedURL = try archiveLongAgo("Apples", in: install)
+            let containerURL = archivedURL.deletingLastPathComponent()
+            let notesURL = containerURL.appendingPathComponent("My Notes.txt")
+            try Data().write(to: notesURL)
+            let archivedMods = try ModArchive.archivedMods(in: install.archivedModsDirectoryURL)
+                .filter { $0.containerURL.lastPathComponent == containerURL.lastPathComponent }
+            XCTAssertEqual(archivedMods.count, 1)
+            switch removal {
+            case .inFinder:
+                try FileManager.default.removeItem(at: archivedURL)
+            case .restore:
+                XCTAssertEqual(try ModLibrary.restoreArchivedMods(archivedMods, into: install).count, 1)
+            case .deletion:
+                XCTAssertEqual(try ModLibrary.deleteArchivedMods(archivedMods, in: install), 1)
+            }
+            let ownFileURL = archivedURL.appendingPathComponent("Mine.txt")
+            try FileManager.default.createDirectory(at: archivedURL, withIntermediateDirectories: false)
+            try Data().write(to: ownFileURL)
+
+            for _ in 1...2 {
+                XCTAssertEqual(try ModArchive.pruneExpiredArchives(in: install), 0, "\(removal)")
+            }
+
+            XCTAssertTrue(FileManager.default.fileExists(atPath: ownFileURL.path), "\(removal)")
+            XCTAssertTrue(FileManager.default.fileExists(atPath: notesURL.path), "\(removal)")
+        }
+    }
+
+    /// It is the same folder as before, but the person put it there this time.
+    func testARestoredModThatSomeonePutsBackStays() throws {
+        let install = try makeInstall()
+        let archivedURL = try archiveLongAgo("Apples", in: install)
+        try Data().write(to: archivedURL.deletingLastPathComponent().appendingPathComponent("My Notes.txt"))
+        let archivedMods = try ModArchive.archivedMods(in: install.archivedModsDirectoryURL)
+        let restoredURL = try XCTUnwrap(
+            ModLibrary.restoreArchivedMods(archivedMods, into: install).first
+        ).destinationURL
+        try FileManager.default.moveItem(at: restoredURL, to: archivedURL)
+
+        XCTAssertEqual(try ModArchive.pruneExpiredArchives(in: install), 0)
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: archivedURL.path))
+    }
+
+    func testOnlyTheCopiesThatAreStillThereAreCleared() throws {
+        let install = try makeInstall()
+        let modURLs = try ["Apples", "Pears"].map { try makeInstalledMod(name: $0, in: install) }
+        let archivedURLs = try ModArchive.archive(
+            modURLs,
+            into: install,
+            reason: .deleted,
+            date: Date(timeIntervalSince1970: 0)
+        )
+        try FileManager.default.removeItem(at: archivedURLs[0])
+        try FileManager.default.createDirectory(at: archivedURLs[0], withIntermediateDirectories: false)
+
+        XCTAssertEqual(try ModArchive.pruneExpiredArchives(in: install), 1)
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: archivedURLs[0].path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: archivedURLs[1].path))
+    }
+
+    /// A move to another disk copies the folder and deletes the first one, so the copy
+    /// is another folder.
+    func testACopyMovedToAnotherDiskIsClearedOnceItIsRecorded() throws {
+        let install = try makeInstall()
+        let modURL = try makeInstalledMod(name: "Apples", in: install)
+        let plan = try ModArchive.prepareArchiveMoves(
+            for: [modURL],
+            in: install.archivedModsDirectoryURL,
+            reason: .deleted,
+            date: Date(timeIntervalSince1970: 0)
+        )
+        let archivedURL = try XCTUnwrap(plan.destinationURLs.first)
+        try FileManager.default.copyItem(at: modURL, to: archivedURL)
+        try FileManager.default.removeItem(at: modURL)
+
+        // Seed Box was stopped right after the move.
+        XCTAssertEqual(try ModArchive.pruneExpiredArchives(in: install), 0)
+        XCTAssertTrue(FileManager.default.fileExists(atPath: archivedURL.path))
+        XCTAssertNil(try ModArchive.summary(in: install.archivedModsDirectoryURL).oldestArchiveDate)
+
+        ModArchive.recordCopies(of: plan)
+        XCTAssertEqual(try ModArchive.pruneExpiredArchives(in: install), 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: plan.containerURL.path))
+    }
+
+    /// Neither is what Seed Box or Finder keeps under that name.
+    func testTakingTheLastCopyKeepsOtherItemsWithTheNamesOfItsOwnFiles() throws {
+        for (index, restores) in [true, false].enumerated() {
+            let install = makeInstall(
+                modsDirectory: temporaryDirectory.appendingPathComponent("Game \(index)/Mods", isDirectory: true)
+            )
+            let archiveURL = install.archivedModsDirectoryURL
+            var keptURLs: [URL] = []
+            // A container of Seed Box, and two folders that someone made.
+            let containerURL = try archiveLongAgo("Apples \(index)", in: install).deletingLastPathComponent()
+            keptURLs.append(containerURL.appendingPathComponent(".DS_Store/Mine.txt"))
+            let ownFolderURL = archiveURL.appendingPathComponent("Own Folder \(index)")
+            try makeModPackage(name: "Pears \(index)", in: ownFolderURL)
+            keptURLs.append(ownFolderURL.appendingPathComponent("\(ModArchive.containerInfoFileName)/Mine.txt"))
+            let otherFolderURL = archiveURL.appendingPathComponent("Other Folder \(index)")
+            try makeModPackage(name: "Plums \(index)", in: otherFolderURL)
+            keptURLs.append(otherFolderURL.appendingPathComponent(ModArchive.containerInfoFileName))
+            for url in keptURLs {
+                try FileManager.default.createDirectory(
+                    at: url.deletingLastPathComponent(),
+                    withIntermediateDirectories: true
+                )
+                try Data("mine".utf8).write(to: url)
+            }
+            let archivedMods = try ModArchive.archivedMods(in: archiveURL)
+                .filter { $0.displayName.hasSuffix(" \(index)") }
+            XCTAssertEqual(archivedMods.count, 3)
+
+            if restores {
+                XCTAssertEqual(try ModLibrary.restoreArchivedMods(archivedMods, into: install).count, 3)
+            } else {
+                XCTAssertEqual(try ModLibrary.deleteArchivedMods(archivedMods, in: install), 3)
+            }
+
+            for url in keptURLs {
+                XCTAssertEqual(try? Data(contentsOf: url), Data("mine".utf8), url.path)
+            }
+        }
+    }
+
+    func testAFileThatComesWhileAnEmptyContainerIsDeletedStays() throws {
+        let install = try makeInstall()
+        let archivedURL = try archiveLongAgo("Apples", in: install)
+        let archivedMods = try ModArchive.archivedMods(in: install.archivedModsDirectoryURL)
+        let fileManager = LateFileManager(
+            lateFileURL: archivedURL.deletingLastPathComponent().appendingPathComponent("My Notes.txt")
+        )
+
+        XCTAssertEqual(
+            try ModLibrary.deleteArchivedMods(archivedMods, in: install, fileManager: fileManager),
+            1
+        )
+
+        XCTAssertFalse(FileManager.default.fileExists(atPath: archivedURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: fileManager.lateFileURL.path))
+    }
+
+    private func archiveLongAgo(_ name: String, in install: StardewInstall) throws -> URL {
+        try ModArchive.archive(
+            makeInstalledMod(name: name, in: install),
+            into: install,
+            reason: .deleted,
+            date: Date(timeIntervalSince1970: 0)
+        )
+    }
+}
+
+/// Puts a file in its folder right after listing what is there.
+private final class LateFileManager: FileManager, @unchecked Sendable {
+    let lateFileURL: URL
+
+    init(lateFileURL: URL) {
+        self.lateFileURL = lateFileURL
+        super.init()
+    }
+
+    override func contentsOfDirectory(
+        at url: URL,
+        includingPropertiesForKeys keys: [URLResourceKey]?,
+        options mask: FileManager.DirectoryEnumerationOptions = []
+    ) throws -> [URL] {
+        let contents = try super.contentsOfDirectory(at: url, includingPropertiesForKeys: keys, options: mask)
+        if url.lastPathComponent == lateFileURL.deletingLastPathComponent().lastPathComponent {
+            try Data().write(to: lateFileURL)
+        }
+        return contents
+    }
 }

@@ -232,22 +232,13 @@ enum ModInstallWorkflow {
                 destinationURL: $0.destinationURL
             )
         }
-        do {
-            try FileMoveTransaction.perform(
-                (archivePlan?.operations ?? []) + installMoves,
-                context: transactionContext,
-                fileManager: fileManager,
-                moveItem: moveItem
-            )
-        } catch {
-            if let archivePlan {
-                ModArchive.removeContainerIfEmpty(
-                    archivePlan.containerURL,
-                    fileManager: fileManager
-                )
-            }
-            throw error
-        }
+        try ModArchive.perform(
+            archivePlan,
+            then: installMoves,
+            context: transactionContext,
+            fileManager: fileManager,
+            moveItem: moveItem
+        )
 
         for operation in stagedOperations {
             if let existingMod = operation.existingMod,
