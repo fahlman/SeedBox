@@ -643,6 +643,27 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         )
     }
 
+    /// Until the new folder can be used, the mods are still where the search has them.
+    func testASearchGoesOnWhenTheNewFolderCannotBeUsed() async throws {
+        let install = try makeInstall()
+        for modName in ["Alpha", "Bravo"] {
+            try makeInstalledMod(name: modName, in: install)
+        }
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        await viewModel.startBisection()
+        let session = try XCTUnwrap(viewModel.state.bisectionSession)
+        let enabledStates = modEnabledStates(in: viewModel.state.mods)
+
+        await viewModel.chooseModsFolder(
+            temporaryDirectory.appendingPathComponent("Deleted Game/Mods", isDirectory: true)
+        )
+
+        XCTAssertEqual(viewModel.state.bisectionSession, session)
+        XCTAssertEqual(viewModel.state.modsDirectoryPath, install.modDirectoryURL.path)
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), enabledStates)
+        XCTAssertEqual(viewModel.state.activityStatus?.severity, .error)
+    }
+
     /// The search is the only record of which mods were on, so quitting while
     /// Seed Box reads the folder again must not lose it.
     func testTheSearchIsSavedAsSoonAsModsAreTurnedOff() async throws {

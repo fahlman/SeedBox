@@ -13,8 +13,12 @@ final class ModManagerFolderAccessCoordinator: @unchecked Sendable {
         folderAccess.hasBookmark
     }
 
-    func saveBookmark(for url: URL) throws {
-        try folderAccess.saveBookmark(for: url)
+    func bookmark(for url: URL) throws -> Data {
+        try folderAccess.bookmark(for: url)
+    }
+
+    func saveBookmark(_ bookmark: Data) {
+        folderAccess.saveBookmark(bookmark)
         failureReporter.noteSuccess()
     }
 
