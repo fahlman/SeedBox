@@ -334,8 +334,8 @@ final class ModSetInheritanceTests: SeedBoxTestCase {
     /// nothing until it is the only one left.
     func testRecordingChangesFollowsTheCopyThatIsOn() {
         let set = makeSet(id: "favorites", disabled: ["Bravo"])
-        let copyOn = makeMod(name: "Alpha", enabled: true)
-        let copyOff = makeMod(name: "Alpha", enabled: false)
+        let copyOn = makeMod("Alpha", enabled: true)
+        let copyOff = makeMod("Alpha", enabled: false)
 
         let added = ModSetResolver.recordingChanges(
             from: [copyOn],
