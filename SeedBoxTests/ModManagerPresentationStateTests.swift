@@ -353,7 +353,7 @@ final class ModManagerPresentationStateTests: SeedBoxTestCase {
     }
 
     func testWindowShowsTheSelectedSetBeforeTheSetsAreRead() throws {
-        var state = makeState(install: try makeInstall(), modSets: [])
+        var state = makeState(install: try makeInstall(), mods: [], modSets: [])
         state.selectedModSetID = "favorites"
 
         XCTAssertEqual(ModLibrarySelection(filter: nil, in: state), .modSet("favorites"))
