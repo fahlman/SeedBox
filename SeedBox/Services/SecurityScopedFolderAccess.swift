@@ -28,12 +28,19 @@ final class SecurityScopedFolderAccess: @unchecked Sendable {
     }
 
     func saveBookmark(for url: URL) throws {
-        let data = try url.bookmarkData(
+        saveBookmark(try bookmark(for: url))
+    }
+
+    func bookmark(for url: URL) throws -> Data {
+        try url.bookmarkData(
             options: [.withSecurityScope],
             includingResourceValuesForKeys: nil,
             relativeTo: nil
         )
-        defaults.set(data, forKey: bookmarkKey)
+    }
+
+    func saveBookmark(_ bookmark: Data) {
+        defaults.set(bookmark, forKey: bookmarkKey)
     }
 
     func withAccess<T>(_ operation: () throws -> T) throws -> T {
