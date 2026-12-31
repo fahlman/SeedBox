@@ -228,13 +228,11 @@ extension ModManagerService {
         }
 
         let sessionTokens = Set(session.originalEnabledTokens + session.originalDisabledTokens)
-        let sessionMods = mods.filter { sessionTokens.contains($0.enabledFolderName.normalizedFolderToken) }
         var testedSession = session
         let enabledTokens = prepareTest(in: &testedSession, mods: mods)
-        return Set(sessionMods.map(\.enabledFolderName.normalizedFolderToken)) == sessionTokens
-            && sessionMods.allSatisfy {
-                $0.isEnabled == enabledTokens.contains($0.enabledFolderName.normalizedFolderToken)
-            }
+        let shouldBeOn = enabledStates(testing: enabledTokens, of: session, mods: mods)
+        return sessionTokens.isSubset(of: mods.map(\.enabledFolderName.normalizedFolderToken))
+            && mods.allSatisfy { $0.isEnabled == shouldBeOn($0) }
     }
 
     /// Restores the original enabled states (minus any tokens that should stay
@@ -332,6 +330,29 @@ extension ModManagerService {
         return enabledTokens
     }
 
+    /// Tells whether a mod is on in a test where, of the mods the session started
+    /// with, exactly the given tokens are on. Every other mod stays as it is.
+    private func enabledStates(
+        testing enabledTokens: Set<String>,
+        of session: ModBisectionSession,
+        mods: [ModInfo]
+    ) -> (ModInfo) -> Bool {
+        let sessionTokens = Set(session.originalEnabledTokens + session.originalDisabledTokens)
+        // The search never tests a mod that was off when it started. If someone
+        // added a newer copy of it since, that one stays on: the older copy has the
+        // name it would need, and then nothing could end the search.
+        let tokensOff = Set(mods.filter { !$0.isEnabled }.map(\.enabledFolderName.normalizedFolderToken))
+        let tokensLeftAlone = tokensOff.intersection(session.originalDisabledTokens)
+        return { mod in
+            let token = mod.enabledFolderName.normalizedFolderToken
+            guard sessionTokens.contains(token) else {
+                return mod.isEnabled
+            }
+            return enabledTokens.contains(token)
+                || (mod.isEnabled && tokensLeftAlone.contains(token))
+        }
+    }
+
     /// Renames mod folders so that, of the mods the session started with,
     /// exactly the given tokens are enabled. Then moves the search on to
     /// `nextSession`, or ends it if that is nil.
@@ -348,24 +369,11 @@ extension ModManagerService {
     ) throws {
         let mods = state.mods
         let currentInstall = install(for: state)
-        let sessionTokens = Set(session.originalEnabledTokens + session.originalDisabledTokens)
-        // The search never tests a mod that was off when it started. If someone
-        // added a newer copy of it since, that one stays on: the older copy has the
-        // name it would need, and then nothing could end the search.
-        let tokensOff = Set(mods.filter { !$0.isEnabled }.map(\.enabledFolderName.normalizedFolderToken))
-        let tokensLeftAlone = tokensOff.intersection(session.originalDisabledTokens)
         let folderIdentity = try performWithFolderAccess(state: &state) {
             _ = try ModLibrary.applyEnabledStates(
                 to: mods,
                 install: currentInstall,
-                shouldEnable: { mod in
-                    let token = mod.enabledFolderName.normalizedFolderToken
-                    guard sessionTokens.contains(token) else {
-                        return mod.isEnabled
-                    }
-                    return enabledTokens.contains(token)
-                        || (mod.isEnabled && tokensLeftAlone.contains(token))
-                }
+                shouldEnable: enabledStates(testing: enabledTokens, of: session, mods: mods)
             )
             return SourceFileIdentity(url: currentInstall.modDirectoryURL.resolvingSymlinksInPath())
         }

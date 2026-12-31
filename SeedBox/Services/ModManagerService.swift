@@ -132,6 +132,14 @@ actor ModManagerService {
             recordFailure(AppStrings.Status.chooseFolderNamed(StardewInstall.modFolderName), in: &nextState)
             return nextState
         }
+        // This can fail, so it comes before the search ends.
+        let bookmark: Data
+        do {
+            bookmark = try folderAccessCoordinator.bookmark(for: resolvedURL)
+        } catch {
+            recordFailure(AppStrings.Status.couldNotSaveFolderAccess(error.localizedDescription), in: &nextState)
+            return nextState
+        }
         let copySession = bisectionSession(continuingInCopyAt: resolvedURL, in: nextState)
         guard endBisection(
             beforeChoosing: resolvedURL,
@@ -141,25 +149,20 @@ actor ModManagerService {
             return nextState
         }
 
-        do {
-            try folderAccessCoordinator.saveBookmark(for: resolvedURL)
-            nextState.hasSavedFolderAccess = folderAccessCoordinator.hasBookmark
-            nextState.modsDirectoryPath = resolvedURL.path
-            nextState.bisectionSession = copySession ?? nextState.bisectionSession
+        folderAccessCoordinator.saveBookmark(bookmark)
+        nextState.hasSavedFolderAccess = folderAccessCoordinator.hasBookmark
+        nextState.modsDirectoryPath = resolvedURL.path
+        nextState.bisectionSession = copySession ?? nextState.bisectionSession
 
-            nextState = refreshedState(from: nextState)
-            record(AppStrings.Status.selectedFolder(resolvedURL.path), in: &nextState)
-            audit(
-                .modsFolderSelected,
-                summary: nextState.activityMessage,
-                subjects: [auditSubjectForFolder(resolvedURL)],
-                in: &nextState
-            )
-            return nextState
-        } catch {
-            recordFailure(AppStrings.Status.couldNotSaveFolderAccess(error.localizedDescription), in: &nextState)
-            return nextState
-        }
+        nextState = refreshedState(from: nextState)
+        record(AppStrings.Status.selectedFolder(resolvedURL.path), in: &nextState)
+        audit(
+            .modsFolderSelected,
+            summary: nextState.activityMessage,
+            subjects: [auditSubjectForFolder(resolvedURL)],
+            in: &nextState
+        )
+        return nextState
     }
 
     func createModFolder(from state: ModManagerState) -> ModManagerState {
