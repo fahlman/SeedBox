@@ -20,7 +20,16 @@ struct ModManagerState: Equatable, Sendable {
     /// Monotonically increases whenever the service actor commits. The UI uses
     /// it to reject snapshots that finish crossing actors out of order.
     var revision: UInt64
-    var modsDirectoryPath: String
+    var modsDirectoryPath: String {
+        didSet {
+            if modsDirectoryPath != oldValue {
+                modsFolderGeneration += 1
+            }
+        }
+    }
+    /// Changes with the Mods folder, and stays changed when the person goes back to
+    /// an earlier one. An undo only runs in the generation its action ran in.
+    private(set) var modsFolderGeneration = 0
     var status: InstallationStatus
     var hasSavedFolderAccess: Bool
     var mods: [ModInfo]

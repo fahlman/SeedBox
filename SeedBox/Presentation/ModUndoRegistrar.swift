@@ -9,6 +9,9 @@ import Foundation
 /// it lands on the redo stack — and only performs the inverse when the mod is
 /// still in the state the original action left it in. That guard keeps undo
 /// from silently clobbering a newer change the user made in between.
+///
+/// Each one also belongs to the Mods folder its action ran in. Another folder can
+/// hold the same mod in the same state, and an undo never changes that one.
 @MainActor
 enum ModUndoRegistrar {
     static func registerModToggle(
@@ -18,12 +21,15 @@ enum ModUndoRegistrar {
         restoringTo previousEnabled: Bool,
         appliedValue: Bool
     ) {
+        let generation = viewModel.state.modsFolderGeneration
         undoManager.registerUndo(withTarget: viewModel) { viewModel in
             MainActor.assumeIsolated {
                 let stillMatches = viewModel.state.mods.first(where: {
                     $0.id == modID
                 })?.isEnabled == appliedValue
-                guard viewModel.hasPendingUndoOperation || stillMatches else {
+                guard viewModel.state.modsFolderGeneration == generation,
+                      viewModel.hasPendingUndoOperation || stillMatches
+                else {
                     // The mod changed since the action; skip rather than
                     // overwrite the newer state. No redo is registered.
                     return
@@ -39,11 +45,11 @@ enum ModUndoRegistrar {
                     appliedValue: previousEnabled
                 )
 
-                viewModel.enqueueUndoOperation {
-                    await viewModel.setMod(
+                viewModel.enqueueUndoOperation(inFolderGeneration: generation) { service in
+                    service.setModResult(
                         id: modID,
                         enabled: previousEnabled,
-                        ifCurrently: appliedValue
+                        expectedEnabled: appliedValue
                     )
                 }
             }
@@ -68,13 +74,16 @@ enum ModUndoRegistrar {
             return
         }
 
+        let generation = viewModel.state.modsFolderGeneration
         undoManager.registerUndo(withTarget: viewModel) { viewModel in
             MainActor.assumeIsolated {
                 let stillMatches = changes.allSatisfy { change in
                     viewModel.state.mods.first(where: { $0.id == change.modID })?
                         .isEnabled == change.appliedEnabled
                 }
-                guard viewModel.hasPendingUndoOperation || stillMatches else {
+                guard viewModel.state.modsFolderGeneration == generation,
+                      viewModel.hasPendingUndoOperation || stillMatches
+                else {
                     return
                 }
 
@@ -95,13 +104,16 @@ enum ModUndoRegistrar {
                         ($0.modID, $0.appliedEnabled)
                     }
                 )
-                viewModel.enqueueUndoOperation {
-                    let appliedChanges = await viewModel.setMods(
+                viewModel.enqueueUndoOperation(inFolderGeneration: generation) { service in
+                    let result = service.setModsResult(
                         ids: changes.map(\.modID),
                         enabled: firstChange.previousEnabled,
-                        ifCurrently: expectedStates
+                        expectedStates: expectedStates
                     )
-                    return appliedChanges.count == changes.count
+                    return ModManagerServiceResult(
+                        state: result.state,
+                        value: result.value.count == changes.count
+                    )
                 }
             }
         }
@@ -128,10 +140,12 @@ enum ModUndoRegistrar {
         previousSetID: String,
         appliedSetID: String
     ) {
+        let generation = viewModel.state.modsFolderGeneration
         undoManager.registerUndo(withTarget: viewModel) { viewModel in
             MainActor.assumeIsolated {
-                guard viewModel.hasPendingUndoOperation
-                    || viewModel.state.selectedModSetID == appliedSetID
+                guard viewModel.state.modsFolderGeneration == generation,
+                      viewModel.hasPendingUndoOperation
+                          || viewModel.state.selectedModSetID == appliedSetID
                 else {
                     return
                 }
@@ -143,10 +157,10 @@ enum ModUndoRegistrar {
                     appliedSetID: previousSetID
                 )
 
-                viewModel.enqueueUndoOperation {
-                    await viewModel.selectModSet(
+                viewModel.enqueueUndoOperation(inFolderGeneration: generation) { service in
+                    service.selectModSetResult(
                         id: previousSetID,
-                        ifCurrentlySelected: appliedSetID
+                        expectedSelectedSetID: appliedSetID
                     )
                 }
             }
@@ -165,12 +179,15 @@ enum ModUndoRegistrar {
         previousDetails: ModSetDetails,
         newDetails: ModSetDetails
     ) {
+        let generation = viewModel.state.modsFolderGeneration
         undoManager.registerUndo(withTarget: viewModel) { viewModel in
             MainActor.assumeIsolated {
                 let stillMatches = viewModel.state.modSets.first(where: {
                     $0.id == setID
                 })?.details == newDetails
-                guard viewModel.hasPendingUndoOperation || stillMatches else {
+                guard viewModel.state.modsFolderGeneration == generation,
+                      viewModel.hasPendingUndoOperation || stillMatches
+                else {
                     return
                 }
 
@@ -182,11 +199,11 @@ enum ModUndoRegistrar {
                     newDetails: previousDetails
                 )
 
-                viewModel.enqueueUndoOperation {
-                    await viewModel.updateModSet(
+                viewModel.enqueueUndoOperation(inFolderGeneration: generation) { service in
+                    service.updateModSetResult(
                         id: setID,
                         to: previousDetails,
-                        ifCurrently: newDetails
+                        expectedDetails: newDetails
                     )
                 }
             }
@@ -210,10 +227,12 @@ enum ModUndoRegistrar {
         copy: ModUndoTarget,
         actionName: String = AppStrings.Undo.deleteMod
     ) {
+        let generation = viewModel.state.modsFolderGeneration
         undoManager.registerUndo(withTarget: viewModel) { viewModel in
             MainActor.assumeIsolated {
-                guard viewModel.hasPendingUndoOperation
-                    || viewModel.state.deletedMod(copy) != nil
+                guard viewModel.state.modsFolderGeneration == generation,
+                      viewModel.hasPendingUndoOperation
+                          || viewModel.state.deletedMod(copy) != nil
                 else {
                     return
                 }
@@ -223,8 +242,8 @@ enum ModUndoRegistrar {
                     copy: copy,
                     actionName: actionName
                 )
-                viewModel.enqueueUndoOperation {
-                    await viewModel.restoreDeletedMod(copy)
+                viewModel.enqueueUndoOperation(inFolderGeneration: generation) { service in
+                    service.restoreDeletedModResult(copy)
                 }
             }
         }
@@ -240,10 +259,12 @@ enum ModUndoRegistrar {
         copy: ModUndoTarget,
         actionName: String = AppStrings.Undo.restoreMod
     ) {
+        let generation = viewModel.state.modsFolderGeneration
         undoManager.registerUndo(withTarget: viewModel) { viewModel in
             MainActor.assumeIsolated {
-                guard viewModel.hasPendingUndoOperation
-                    || viewModel.state.installedMod(copy) != nil
+                guard viewModel.state.modsFolderGeneration == generation,
+                      viewModel.hasPendingUndoOperation
+                          || viewModel.state.installedMod(copy) != nil
                 else {
                     return
                 }
@@ -253,8 +274,8 @@ enum ModUndoRegistrar {
                     copy: copy,
                     actionName: actionName
                 )
-                viewModel.enqueueUndoOperation {
-                    await viewModel.deleteInstalledMod(copy)
+                viewModel.enqueueUndoOperation(inFolderGeneration: generation) { service in
+                    service.deleteInstalledModResult(copy)
                 }
             }
         }
@@ -274,10 +295,13 @@ enum ModUndoRegistrar {
         deleted: Bool,
         actionName: String
     ) {
+        let generation = viewModel.state.modsFolderGeneration
         undoManager.registerUndo(withTarget: viewModel) { viewModel in
             MainActor.assumeIsolated {
                 let exists = viewModel.state.modSets.contains { $0.id == set.id }
-                guard viewModel.hasPendingUndoOperation || exists == !deleted else {
+                guard viewModel.state.modsFolderGeneration == generation,
+                      viewModel.hasPendingUndoOperation || exists == !deleted
+                else {
                     return
                 }
 
@@ -290,12 +314,12 @@ enum ModUndoRegistrar {
                 )
 
                 if deleted {
-                    viewModel.enqueueUndoOperation {
-                        await viewModel.restoreModSet(set)
+                    viewModel.enqueueUndoOperation(inFolderGeneration: generation) { service in
+                        service.restoreModSetResult(set)
                     }
                 } else {
-                    viewModel.enqueueUndoOperation {
-                        await viewModel.deleteModSet(set)
+                    viewModel.enqueueUndoOperation(inFolderGeneration: generation) { service in
+                        service.deleteModSetResult(id: set.id)
                     }
                 }
             }

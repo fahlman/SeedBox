@@ -65,13 +65,13 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         let mod = try XCTUnwrap(viewModel.state.mods.first)
         await viewModel.setMod(mod, enabled: false)
 
-        let didChange = await viewModel.setMod(
-            id: mod.id,
-            enabled: true,
-            ifCurrently: true
-        )
+        viewModel.enqueueUndoOperation(
+            inFolderGeneration: viewModel.state.modsFolderGeneration
+        ) { service in
+            service.setModResult(id: mod.id, enabled: true, expectedEnabled: true)
+        }
+        await viewModel.waitUntilUndoOperationsComplete()
 
-        XCTAssertFalse(didChange)
         XCTAssertFalse(try XCTUnwrap(viewModel.state.mods.first).isEnabled)
     }
 
