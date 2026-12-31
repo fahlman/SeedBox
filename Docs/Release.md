@@ -289,7 +289,7 @@ The script writes release artifacts to `dist/`, which is ignored by Git:
 - `SeedBox-<version>.zip` and `SeedBox-<version>-manifest.json` (GitHub)
 - `SeedBox-Steam-<version>.zip` and `SeedBox-Steam-<version>-manifest.json`
 - `SeedBox-AppStoreCandidate-<version>.zip` and its manifest (check only)
-- a `-symbols.zip` next to each of these, with that build's
+- a `-<version>-<build>-symbols.zip` for each of these, with that build's
   [debug symbols](#debug-symbols)
 
 The manifest records the release channel, version, build number, bundle
@@ -308,7 +308,9 @@ ones. When you publish a version, copy its symbols to the release's evidence
 folder, and keep them as long as anyone may use that version. Don't publish them:
 they name folders on the Mac that built the app.
 
-- **From the release script:** copy the `-symbols.zip` next to the ZIP.
+- **From the release script:** copy the `-symbols.zip` whose name has the
+  version and build number that the manifest shows. The script never replaces
+  one. To make the same build again, move its symbols away first.
 - **From Product > Archive:** copy the `dSYMs` folder inside the archive. In
   Organizer, Control-click the archive and choose **Show in Finder**. In Finder,
   Control-click it and choose **Show Package Contents**.
@@ -393,8 +395,8 @@ pre-release or draft, so **every GitHub release must attach an up-to-date
 5. Create the GitHub release for tag `v<version>` and attach the ZIP and the
    generated `appcast.xml`. Leave `old_updates/` and any delta files unattached
    unless they are deliberately published. Keep
-   `dist/SeedBox-<version>-symbols.zip` as [Debug Symbols](#debug-symbols) says,
-   and don't attach it.
+   `dist/SeedBox-<version>-<build>-symbols.zip` as
+   [Debug Symbols](#debug-symbols) says, and don't attach it.
 6. Confirm that the latest-download address serves the new appcast and that it
    lists the new version with an `sparkle:edSignature`.
 
