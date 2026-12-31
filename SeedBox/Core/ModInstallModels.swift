@@ -63,7 +63,11 @@ struct ModInstallResult: Equatable, Sendable {
     var skipped: [SkippedModInstallResult] = []
     /// The chosen files and folders whose mods were all installed. Any other one
     /// still holds a mod that isn't in the Mods folder.
-    var completedSourceURLs: [URL] = []
+    var completedSources: [SourceCleanupCandidate] = []
+
+    var completedSourceURLs: [URL] {
+        completedSources.map(\.url)
+    }
 
     var installedURLs: [URL] {
         installed.map(\.destinationURL) + updated.map(\.destinationURL)
@@ -75,6 +79,8 @@ struct ModImportPreview: Identifiable, Equatable, Sendable {
     var sourceURLs: [URL]
     var items: [ModImportPreviewItem]
     var temporaryExtractionDirectories: [URL] = []
+    /// What each of `sourceURLs` held when `items` were read from it.
+    var sourceSnapshots: [URL: SourceSnapshot] = [:]
 
     var installableItems: [ModImportPreviewItem] {
         items.filter(\.action.isInstallable)

@@ -36,7 +36,7 @@ extension ModManagerService {
         in state: inout ModManagerState
     ) {
         let cleanableCandidates = cleanableSourceCandidates(
-            installResult.completedSourceURLs,
+            installResult.completedSources,
             excludingDescendantsOf: install(for: state).modDirectoryURL
         )
         guard !cleanableCandidates.isEmpty else {
@@ -77,15 +77,15 @@ extension ModManagerService {
     }
 
     private func cleanableSourceCandidates(
-        _ sourceURLs: [URL],
+        _ sources: [SourceCleanupCandidate],
         excludingDescendantsOf excludedDirectoryURL: URL
     ) -> [SourceCleanupCandidate] {
         let excludedPath = standardizedPath(for: excludedDirectoryURL)
         var seenPaths: Set<String> = []
         var candidates: [SourceCleanupCandidate] = []
 
-        for sourceURL in sourceURLs {
-            let sourcePath = standardizedPath(for: sourceURL)
+        for source in sources {
+            let sourcePath = standardizedPath(for: source.url)
             guard !sourcePath.isEmpty,
                   sourcePath != excludedPath,
                   !sourcePath.hasPrefix(excludedPath + "/"),
@@ -94,24 +94,21 @@ extension ModManagerService {
                 continue
             }
 
-            let token = SecurityScopedAccessToken(url: sourceURL)
+            let token = SecurityScopedAccessToken(url: source.url)
             defer {
                 token.stop()
             }
-            // A chosen folder can also hold things that Seed Box didn't add.
-            guard ModInstallSourceResolver.holdsOnlyMods(at: sourceURL),
-                  let identity = SourceFileIdentity(url: sourceURL)
+            // A chosen folder can also hold things that Seed Box didn't add. Some
+            // can have come since its mods were read, and so can another file with
+            // the same name.
+            guard ModInstallSourceResolver.holdsOnlyMods(at: source.url),
+                  source.snapshot.matchesItem(at: source.url)
             else {
                 continue
             }
 
             seenPaths.insert(sourcePath)
-            candidates.append(
-                SourceCleanupCandidate(
-                    url: sourceURL,
-                    identity: identity
-                )
-            )
+            candidates.append(source)
         }
 
         return candidates
@@ -138,7 +135,7 @@ extension ModManagerService {
                     continue
                 }
 
-                guard candidate.identity.matchesFile(at: sourceURL) else {
+                guard candidate.snapshot.matchesItem(at: sourceURL) else {
                     result.failures.append(
                         SourceTrashFailure(
                             url: sourceURL,

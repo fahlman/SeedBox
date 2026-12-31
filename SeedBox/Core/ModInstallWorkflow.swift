@@ -105,8 +105,10 @@ enum ModInstallWorkflow {
                     pendingOperations.append(.install(candidate: candidate, destinationURL: destinationURL))
                 }
             }
-            if result.skipped.count == skippedCount {
-                result.completedSourceURLs.append(sourceURL)
+            if result.skipped.count == skippedCount, let snapshot = installSource.snapshot {
+                result.completedSources.append(
+                    SourceCleanupCandidate(url: sourceURL, snapshot: snapshot)
+                )
             }
         }
 
@@ -299,6 +301,7 @@ enum ModInstallWorkflow {
             fileManager: fileManager
         )
         var items: [ModImportPreviewItem] = []
+        var sourceSnapshots: [URL: SourceSnapshot] = [:]
         let temporaryExtractionDirectories = installSources
             .compactMap(\.temporaryExtractionDirectory)
         // On success the extraction directories outlive this call: the preview
@@ -322,6 +325,7 @@ enum ModInstallWorkflow {
             guard !installSource.candidates.isEmpty else {
                 throw ModLibraryError.noInstallableMods(sourceURL)
             }
+            sourceSnapshots[sourceURL] = installSource.snapshot
 
             for candidate in installSource.candidates {
                 let classified = try classifier.classify(candidate)
@@ -363,7 +367,8 @@ enum ModInstallWorkflow {
         return ModImportPreview(
             sourceURLs: sourceURLs,
             items: items,
-            temporaryExtractionDirectories: temporaryExtractionDirectories
+            temporaryExtractionDirectories: temporaryExtractionDirectories,
+            sourceSnapshots: sourceSnapshots
         )
     }
 
@@ -382,12 +387,18 @@ enum ModInstallWorkflow {
             archiveDirectory: archiveDirectory,
             fileManager: fileManager
         )
-        // These are the mods' own folders. Report the files the person chose.
+        // These are the mods' own folders. Report the files the person chose, as they
+        // were for the preview: one can hold something else by now.
         let completedModURLs = Set(result.completedSourceURLs)
-        result.completedSourceURLs = preview.sourceURLs.filter { selectedURL in
-            preview.items.allSatisfy { item in
-                item.selectedURL != selectedURL || completedModURLs.contains(item.sourceURL)
+        result.completedSources = preview.sourceURLs.compactMap { selectedURL in
+            guard let snapshot = preview.sourceSnapshots[selectedURL],
+                  preview.items.allSatisfy({ item in
+                      item.selectedURL != selectedURL || completedModURLs.contains(item.sourceURL)
+                  })
+            else {
+                return nil
             }
+            return SourceCleanupCandidate(url: selectedURL, snapshot: snapshot)
         }
         return result
     }

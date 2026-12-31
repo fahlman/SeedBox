@@ -516,6 +516,63 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: photoURL.path))
     }
 
+    /// The preview has read the folder and unpacked the ZIP. What comes after that
+    /// isn't added, so neither may go to the Trash.
+    func testOriginalsThatChangedAfterThePreviewStayInPlace() async throws {
+        let install = try makeInstall()
+        let downloadsURL = try makeDownloadsDirectory()
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+
+        for (name, movesToTrash) in [("Offered", false), ("Automatic", true)] {
+            await viewModel.setMoveModFilesToTrashAfterAddingMods(movesToTrash)
+            let folderURL = downloadsURL.appendingPathComponent("\(name) Folder")
+            try makeModPackage(name: "\(name) First", in: folderURL)
+            let zipURL = downloadsURL.appendingPathComponent("\(name).zip")
+            let zippedURL = downloadsURL.appendingPathComponent("\(name) Zipped")
+            try makeModPackage(name: "\(name) Second", in: zippedURL)
+            try makeZip(from: zippedURL, to: zipURL)
+            let unchangedZipURL = downloadsURL.appendingPathComponent("\(name) Unchanged.zip")
+            let otherZippedURL = downloadsURL.appendingPathComponent("\(name) Other Zipped")
+            try makeModPackage(name: "\(name) Third", in: otherZippedURL)
+            try makeZip(from: otherZippedURL, to: unchangedZipURL)
+
+            guard case .success(let session) = await viewModel.prepareImportPreview(
+                from: [folderURL, zipURL, unchangedZipURL]
+            ) else {
+                return XCTFail("Expected an import preview.")
+            }
+            let lateModURL = try makeModPackage(name: "\(name) Late", in: folderURL)
+            let otherDownload = Data("another download".utf8)
+            try otherDownload.write(to: zipURL, options: .atomic)
+            await viewModel.addPreviewedMods(session)
+
+            let addedNames = viewModel.state.mods.map(\.displayName).filter { $0.hasPrefix(name) }
+            XCTAssertEqual(Set(addedNames), ["\(name) First", "\(name) Second", "\(name) Third"])
+            XCTAssertEqual(viewModel.state.pendingSourceCleanupOffer?.sourceURLs, [unchangedZipURL])
+            XCTAssertEqual(FileManager.default.fileExists(atPath: unchangedZipURL.path), !movesToTrash)
+            XCTAssertTrue(FileManager.default.directoryExists(at: lateModURL))
+            XCTAssertEqual(try Data(contentsOf: zipURL), otherDownload)
+        }
+    }
+
+    func testAFolderThatChangedAfterTheOfferStaysInPlace() async throws {
+        let install = try makeInstall()
+        let folderURL = try makeDownloadsDirectory().appendingPathComponent("Collection")
+        try makeModPackage(name: "First", in: folderURL)
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        await viewModel.addMods(from: [folderURL])
+        let offer = try XCTUnwrap(viewModel.state.pendingSourceCleanupOffer)
+        let lateModURL = try makeModPackage(name: "Late", in: folderURL)
+
+        await viewModel.moveSourceFilesToTrash(for: offer)
+
+        XCTAssertTrue(FileManager.default.directoryExists(at: lateModURL))
+        XCTAssertEqual(
+            viewModel.state.auditTrail.recentEntries.last?.details["failure_messages"],
+            AppStrings.SourceCleanup.fileChangedSinceImport
+        )
+    }
+
     func testAddingModToAppliedNoneSetInstallsDisabledAndKeepsNoneApplied() async throws {
         let install = try makeInstall()
         let downloadsURL = try makeDownloadsDirectory()
