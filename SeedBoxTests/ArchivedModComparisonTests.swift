@@ -54,6 +54,49 @@ final class ArchivedModComparisonTests: SeedBoxTestCase {
         XCTAssertTrue(comparison.differences.isEmpty)
     }
 
+    func testComparesWithTheCopyInUse() throws {
+        func fruit(_ version: String) -> ModManifest {
+            manifest(name: "Fruit", version: version, uniqueID: "Test.Fruit")
+        }
+        let archived = makeArchived(folderName: "Fruit", manifest: fruit("1.0.0"))
+        let mods = [
+            makeInstalled(folderName: ".Old Fruit", manifest: fruit("1.0.0"), isEnabled: false),
+            makeInstalled(folderName: "Fruit", manifest: fruit("2.0.0")),
+            makeInstalled(folderName: ".New Fruit", manifest: fruit("3.0.0"), isEnabled: false)
+        ]
+
+        for installedMods in [mods, mods.reversed()] {
+            let comparison = ArchivedModComparison.compare(archived, against: installedMods)
+            XCTAssertEqual(comparison.installedFolderName, "Fruit")
+        }
+
+        // With every copy off, the newest one counts.
+        let copiesOff = mods.filter { !$0.isEnabled }
+        XCTAssertEqual(copiesOff.copyInUse()?.folderName, ".New Fruit")
+    }
+
+    func testComparesWithTheSameIDBeforeTheSameFolderName() {
+        let archived = makeArchived(
+            folderName: "Fruit",
+            manifest: manifest(name: "Fruit", version: "1.0.0", uniqueID: "Test.Fruit")
+        )
+        let mods = [
+            makeInstalled(
+                folderName: "Fruit",
+                manifest: manifest(name: "Fruit", version: "3.0.0", uniqueID: nil)
+            ),
+            makeInstalled(
+                folderName: ".Old Fruit",
+                manifest: manifest(name: "Fruit", version: "2.0.0", uniqueID: "Test.Fruit"),
+                isEnabled: false
+            )
+        ]
+
+        let comparison = ArchivedModComparison.compare(archived, against: mods)
+
+        XCTAssertEqual(comparison.installedFolderName, "Old Fruit")
+    }
+
     func testNotInstalledArchiveReportsNoComparison() throws {
         let archived = makeArchived(
             folderName: "Removed",
@@ -143,11 +186,15 @@ final class ArchivedModComparisonTests: SeedBoxTestCase {
         )
     }
 
-    private func makeInstalled(folderName: String, manifest: ModManifest) -> ModInfo {
+    private func makeInstalled(
+        folderName: String,
+        manifest: ModManifest,
+        isEnabled: Bool = true
+    ) -> ModInfo {
         ModInfo(
             folderName: folderName,
             url: URL(fileURLWithPath: "/tmp/mods/\(folderName)"),
-            isEnabled: true,
+            isEnabled: isEnabled,
             manifest: manifest
         )
     }

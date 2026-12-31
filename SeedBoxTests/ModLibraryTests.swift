@@ -938,6 +938,48 @@ final class ModLibraryTests: SeedBoxTestCase {
         XCTAssertEqual(updatedMod.versionText, "1.10.0")
     }
 
+    func testUpdateReplacesTheCopyInUse() throws {
+        let modsDirectory = try makeModsDirectory()
+        let install = makeInstall(modsDirectory: modsDirectory)
+        // The order that macOS lists folders in isn't fixed, so the copy that is
+        // on has an older one on either side of it.
+        for (folderName, version) in [
+            (".A Fruit", "1.0.0"), ("Fruit", "1.5.0"), (".Z Fruit", "1.0.0"), (".Fruit", "3.0.0")
+        ] {
+            let modURL = modsDirectory.appendingPathComponent(folderName)
+            try FileManager.default.createDirectory(at: modURL, withIntermediateDirectories: true)
+            try writeManifest(name: "Fruit", to: modURL, version: version, uniqueID: "Test.Fruit")
+        }
+        let locations = ModInstalledCatalog.locations(in: modsDirectory, fileManager: .default)
+        XCTAssertEqual(locations.count, 4)
+
+        for installedMods in [locations, locations.reversed()] {
+            // By ID, and by folder name when the new copy has no ID.
+            for uniqueID in ["Test.Fruit".normalizedDependencyID, nil] {
+                let match = ModInstalledCatalog.matchingInstalledMod(
+                    normalizedUniqueID: uniqueID,
+                    destinationToken: "Fruit".normalizedFolderToken,
+                    installedMods: installedMods
+                )
+                XCTAssertEqual(match?.folderName, "Fruit")
+            }
+        }
+
+        let sourceURL = temporaryDirectory.appendingPathComponent("Downloads/Fruit")
+        try FileManager.default.createDirectory(at: sourceURL, withIntermediateDirectories: true)
+        try writeManifest(name: "Fruit", to: sourceURL, version: "2.0.0", uniqueID: "Test.Fruit")
+        let result = try ModLibrary.installMods(from: [sourceURL], into: install)
+
+        XCTAssertEqual(result.updated.map(\.previousVersion), ["1.5.0"])
+        let versions = Dictionary(
+            uniqueKeysWithValues: try ModLibrary.scan(install: install).map { ($0.folderName, $0.versionText) }
+        )
+        XCTAssertEqual(
+            versions,
+            [".A Fruit": "1.0.0", "Fruit": "2.0.0", ".Z Fruit": "1.0.0", ".Fruit": "3.0.0"]
+        )
+    }
+
     func testPreviewImportClassifiesInstallUpdateReinstallDowngradeAndDuplicate() throws {
         let modsDirectory = try makeModsDirectory()
         let install = makeInstall(modsDirectory: modsDirectory)
