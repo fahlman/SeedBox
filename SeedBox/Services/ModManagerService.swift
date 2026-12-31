@@ -542,6 +542,7 @@ actor ModManagerService {
                     setName: nextState.modSetSelection.selectedSetName
                 )
             )
+            let statusAfterSaving = savedState.activityStatus
             audit(
                 .duplicatesResolved,
                 summary: savedState.activityMessage.isEmpty ? changeMessage : savedState.activityMessage,
@@ -554,7 +555,7 @@ actor ModManagerService {
                 in: &savedState
             )
             if leftFilesBehind {
-                recordFailure(changeMessage, afterSavingModSetIn: &savedState)
+                recordFailure(changeMessage, statusAfterSaving: statusAfterSaving, in: &savedState)
             }
             return savedState
         } catch is SecurityScopedFolderAccessError {

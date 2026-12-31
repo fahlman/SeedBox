@@ -290,6 +290,43 @@ final class ModPlayerFilesTests: SeedBoxTestCase {
         }
     }
 
+    @MainActor
+    func testAddingModsReportsEverythingThatFailed() async throws {
+        let mod = try makeInstalledVersion("1.0.0")
+        try write("one", to: "data/one.json", in: mod.url)
+        let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads", isDirectory: true)
+        let updateURL = try makeModPackage(name: "Alpha", in: downloadsURL, version: "2.0.0")
+        // The new version has a file where the old one has a folder.
+        try write("shipped with 2.0.0", to: "data", in: updateURL)
+        let addedURL = try makeModPackage(name: "Bravo", in: downloadsURL, version: "3.0.0")
+        let defaults = try makeIsolatedUserDefaults()
+        // Without an offer about the downloads, the message is shown by itself.
+        ModManagerPreferences(defaults: defaults).suppressAddModsSuccessNotification = true
+        let viewModel = await makeReadyViewModel(for: mod.install, defaults: defaults)
+        await viewModel.createModSet(named: "Favorites")
+        func setPermissions(_ permissions: Int) throws {
+            try FileManager.default.setAttributes(
+                [.posixPermissions: permissions],
+                ofItemAtPath: mod.install.modSetDirectoryURL.path
+            )
+        }
+        try setPermissions(0o500)
+        defer {
+            try? setPermissions(0o755)
+        }
+
+        await viewModel.addMods(from: [updateURL, addedURL])
+
+        XCTAssertEqual(viewModel.state.mods.map(\.versionText).sorted(), ["2.0.0", "3.0.0"])
+        let shownMessage = try XCTUnwrap(viewModel.state.pendingActionNotice?.title)
+        for message in [
+            AppStrings.Status.playerFilesLeftBehind("Alpha"),
+            AppStrings.Status.couldNotSaveModSet("")
+        ] {
+            XCTAssertTrue(shownMessage.contains(message), shownMessage)
+        }
+    }
+
     // MARK: - Helpers
 
     private struct InstalledVersion {

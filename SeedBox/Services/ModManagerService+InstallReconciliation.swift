@@ -116,7 +116,11 @@ extension ModManagerService {
             )
             // An offer about the original files already shows this message.
             if !failedConfigNames.isEmpty, auditedState.pendingSourceCleanupOffer == nil {
-                recordFailure(changeMessage, afterSavingModSetIn: &auditedState)
+                recordFailure(
+                    changeMessage,
+                    statusAfterSaving: savedState.activityStatus,
+                    in: &auditedState
+                )
             }
             return auditedState
         } catch is SecurityScopedFolderAccessError {

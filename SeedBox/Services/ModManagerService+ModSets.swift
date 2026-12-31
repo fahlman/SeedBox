@@ -52,11 +52,16 @@ extension ModManagerService {
     }
 
     /// Shows that part of a change failed, once the selected set has been saved.
-    /// If saving it failed too, that is noted already, and the person sees both.
-    func recordFailure(_ message: String, afterSavingModSetIn state: inout ModManagerState) {
+    /// If saving it failed too, `statusAfterSaving` says so, and the person sees
+    /// both. It has to be read before the change is audited, which clears it.
+    func recordFailure(
+        _ message: String,
+        statusAfterSaving: StatusEvent?,
+        in state: inout ModManagerState
+    ) {
         var messages = [message]
-        if let status = state.activityStatus, status.severity == .error {
-            messages.append(status.message)
+        if let statusAfterSaving, statusAfterSaving.severity == .error {
+            messages.append(statusAfterSaving.message)
         }
         recordFailure(messages.joined(separator: " "), in: &state)
     }
