@@ -463,6 +463,29 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         )
     }
 
+    func testASearchGoesOnInACopyWithANewerCopyOfAModThatWasOff() async throws {
+        let install = try makeInstall()
+        for modName in ["Alpha", "Bravo"] {
+            try makeInstalledMod(name: modName, in: install)
+        }
+        try makeInstalledMod(name: "Charlie", in: install, enabled: false, version: "1.0.0")
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        await viewModel.startBisection()
+        try makeInstalledMod(name: "Charlie", in: install, version: "2.0.0")
+        await viewModel.refresh()
+        let copyURL = temporaryDirectory.appendingPathComponent("Copied Game/Mods", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: copyURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try FileManager.default.copyItem(at: install.modDirectoryURL, to: copyURL)
+        try FileManager.default.removeItem(at: install.modDirectoryURL)
+
+        await viewModel.chooseModsFolder(copyURL)
+
+        XCTAssertNotNil(viewModel.state.bisectionSession)
+    }
+
     func testASearchThatGoesOnInACopyPutsTheOriginalBack() async throws {
         let install = try makeInstall()
         for modName in ["Alpha", "Bravo"] {
