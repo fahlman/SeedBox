@@ -269,7 +269,10 @@ extension ModManagerService {
         )
     }
 
-    func restoreArchivedMods(ids: [ArchivedModInfo.ID]) -> ModManagerState {
+    func restoreArchivedMods(
+        ids: [ArchivedModInfo.ID],
+        replacesInstalledMods: Bool = true
+    ) -> ModManagerState {
         let requestedIDs = Set(ids)
         let archivedMods = state.archivedMods.filter { requestedIDs.contains($0.id) }
         guard archivedMods.count == requestedIDs.count else {
@@ -278,28 +281,37 @@ extension ModManagerService {
                 severity: .error
             )
         }
-        return commit(restoreArchivedMods(archivedMods, in: state))
+        return commit(
+            restoreArchivedMods(
+                archivedMods,
+                replacesInstalledMods: replacesInstalledMods,
+                in: state
+            )
+        )
     }
 
     func restoreArchivedModsResult(
-        ids: [ArchivedModInfo.ID]
+        ids: [ArchivedModInfo.ID],
+        replacesInstalledMods: Bool = true
     ) -> ModManagerServiceResult<[ModUndoTarget]> {
         let requestedIDs = Set(ids)
         let candidates = state.archivedMods.filter { requestedIDs.contains($0.id) }.map { ModUndoTarget($0) }
         let previousMods = state.mods.map { ModUndoTarget($0) }
-        let nextState = restoreArchivedMods(ids: ids)
+        let nextState = restoreArchivedMods(ids: ids, replacesInstalledMods: replacesInstalledMods)
         let restoredMods = candidates.filter { copy in
             !previousMods.contains { $0.isSameMod(as: copy) } && nextState.installedMod(copy) != nil
         }
         return ModManagerServiceResult(state: nextState, value: restoredMods)
     }
 
+    /// Undoes a deletion. A copy that was installed since can be inside a folder
+    /// of other mods, where the list doesn't show it, and it stays too.
     func restoreDeletedModResult(_ copy: ModUndoTarget) -> ModManagerServiceResult<Bool> {
         guard let archivedMod = state.deletedMod(copy) else {
             return ModManagerServiceResult(state: state, value: false)
         }
 
-        let result = restoreArchivedModsResult(ids: [archivedMod.id])
+        let result = restoreArchivedModsResult(ids: [archivedMod.id], replacesInstalledMods: false)
         return ModManagerServiceResult(state: result.state, value: result.value.contains(copy))
     }
 

@@ -337,6 +337,7 @@ enum ModLibrary {
     static func restoreArchivedMods(
         _ archivedMods: [ArchivedModInfo],
         into install: StardewInstall,
+        replacesInstalledMods: Bool = true,
         archiveDirectory: URL? = nil,
         fileManager: FileManager = .default,
         moveItem: ((URL, URL) throws -> Void)? = nil
@@ -417,9 +418,13 @@ enum ModLibrary {
                     throw ModLibraryError.destinationExists(destinationURL)
                 }
             }
-            if let currentURL,
-               !claimedCurrentPaths.insert(currentURL.standardizedFileURL.path).inserted {
-                throw ModLibraryError.destinationExists(currentURL)
+            if let currentURL {
+                // Nothing has moved yet, so an installed mod that must stay does.
+                guard replacesInstalledMods,
+                      claimedCurrentPaths.insert(currentURL.standardizedFileURL.path).inserted
+                else {
+                    throw ModLibraryError.destinationExists(currentURL)
+                }
             }
 
             restorePlans.append(

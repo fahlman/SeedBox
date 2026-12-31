@@ -485,6 +485,51 @@ final class ModUndoRegistrarTests: SeedBoxTestCase {
         XCTAssertFalse(undoManager.canRedo)
     }
 
+    /// A folder of several mods is listed as one of them. The list doesn't show that
+    /// the other one is installed too.
+    func testUndoLeavesCopiesInsideAFolderOfSeveralMods() async throws {
+        let install = try makeInstall()
+        let names = ["Alpha", "Bravo"]
+        let deletedURLs = try names.map { try makeInstalledMod(name: $0, in: install, version: "1.0.0") }
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+        for mod in viewModel.state.mods {
+            await viewModel.deleteMod(mod)
+            undoManager.beginUndoGrouping()
+            ModUndoRegistrar.registerModDeletion(in: undoManager, viewModel: viewModel, copy: ModUndoTarget(mod))
+            undoManager.endUndoGrouping()
+        }
+        let groupURL = install.modDirectoryURL.appendingPathComponent("Group", isDirectory: true)
+        for name in names {
+            try makeModPackage(name: name, in: groupURL, version: "2.0.0")
+        }
+        await viewModel.refresh()
+        XCTAssertEqual(viewModel.state.mods.count, 1)
+        // The refresh can have turned the new folder off, which changes its name.
+        let currentGroupURL = try XCTUnwrap(viewModel.state.mods.first).url
+        let archivedURLs = Set(viewModel.state.archivedMods.map(\.url))
+        XCTAssertEqual(archivedURLs.count, 2)
+
+        for _ in names {
+            undoManager.undo()
+            await viewModel.waitUntilUndoOperationsComplete()
+        }
+
+        XCTAssertEqual(viewModel.state.activityStatus?.severity, .error)
+        for name in names {
+            let manifest = ModManifestReader.loadManifest(
+                at: currentGroupURL.appendingPathComponent(name)
+                    .appendingPathComponent(ModManifestReader.fileName)
+            )
+            XCTAssertEqual(manifest?.version, "2.0.0")
+        }
+        for deletedURL in deletedURLs {
+            XCTAssertFalse(FileManager.default.fileExists(atPath: deletedURL.path))
+        }
+        XCTAssertEqual(Set(viewModel.state.archivedMods.map(\.url)), archivedURLs)
+    }
+
     func testUndoLeavesACopyUpdatedSinceTheRestore() async throws {
         let install = try makeInstall()
         try makeInstalledMod(name: "Alpha", in: install, version: "1.0.0")

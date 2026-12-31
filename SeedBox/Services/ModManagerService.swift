@@ -567,6 +567,7 @@ actor ModManagerService {
 
     func restoreArchivedMods(
         _ archivedMods: [ArchivedModInfo],
+        replacesInstalledMods: Bool = true,
         in state: ModManagerState
     ) -> ModManagerState {
         var nextState = state
@@ -585,6 +586,7 @@ actor ModManagerService {
                 try ModLibrary.restoreArchivedMods(
                     archivedMods,
                     into: currentInstall,
+                    replacesInstalledMods: replacesInstalledMods,
                     archiveDirectory: currentInstall.archivedModsDirectoryURL
                 )
             }
