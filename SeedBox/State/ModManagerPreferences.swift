@@ -37,9 +37,8 @@ struct ModManagerPreferences {
         defaults.string(forKey: Key.lastAppliedModSetID)
     }
 
-    /// Versions that didn't save this yet did save which set was applied.
     var selectedModSetID: String? {
-        defaults.string(forKey: Key.selectedModSetID) ?? lastAppliedModSetID
+        defaults.string(forKey: Key.selectedModSetID)
     }
 
     var sourceCleanupSettings: SourceCleanupSettings {

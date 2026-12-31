@@ -463,6 +463,29 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         )
     }
 
+    func testASearchGoesOnInACopyWithANewerCopyOfAModThatWasOff() async throws {
+        let install = try makeInstall()
+        for modName in ["Alpha", "Bravo"] {
+            try makeInstalledMod(name: modName, in: install)
+        }
+        try makeInstalledMod(name: "Charlie", in: install, enabled: false, version: "1.0.0")
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        await viewModel.startBisection()
+        try makeInstalledMod(name: "Charlie", in: install, version: "2.0.0")
+        await viewModel.refresh()
+        let copyURL = temporaryDirectory.appendingPathComponent("Copied Game/Mods", isDirectory: true)
+        try FileManager.default.createDirectory(
+            at: copyURL.deletingLastPathComponent(),
+            withIntermediateDirectories: true
+        )
+        try FileManager.default.copyItem(at: install.modDirectoryURL, to: copyURL)
+        try FileManager.default.removeItem(at: install.modDirectoryURL)
+
+        await viewModel.chooseModsFolder(copyURL)
+
+        XCTAssertNotNil(viewModel.state.bisectionSession)
+    }
+
     func testASearchThatGoesOnInACopyPutsTheOriginalBack() async throws {
         let install = try makeInstall()
         for modName in ["Alpha", "Bravo"] {
@@ -641,6 +664,27 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
             Set(viewModel.state.mods.map(\.folderName)),
             ["Alpha", "Bravo", "Charlie", ".Charlie"]
         )
+    }
+
+    /// Until the new folder can be used, the mods are still where the search has them.
+    func testASearchGoesOnWhenTheNewFolderCannotBeUsed() async throws {
+        let install = try makeInstall()
+        for modName in ["Alpha", "Bravo"] {
+            try makeInstalledMod(name: modName, in: install)
+        }
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        await viewModel.startBisection()
+        let session = try XCTUnwrap(viewModel.state.bisectionSession)
+        let enabledStates = modEnabledStates(in: viewModel.state.mods)
+
+        await viewModel.chooseModsFolder(
+            temporaryDirectory.appendingPathComponent("Deleted Game/Mods", isDirectory: true)
+        )
+
+        XCTAssertEqual(viewModel.state.bisectionSession, session)
+        XCTAssertEqual(viewModel.state.modsDirectoryPath, install.modDirectoryURL.path)
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), enabledStates)
+        XCTAssertEqual(viewModel.state.activityStatus?.severity, .error)
     }
 
     /// The search is the only record of which mods were on, so quitting while

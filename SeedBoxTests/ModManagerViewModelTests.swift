@@ -1094,15 +1094,6 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         XCTAssertEqual(restoredViewModel.state.selectedModSetID, selectedSetID)
     }
 
-    func testAppliedSetIsSelectedWhenNoSelectionWasSaved() throws {
-        let defaults = try makeIsolatedUserDefaults()
-        defaults.set("favorites", forKey: "lastAppliedModSetID")
-
-        let viewModel = makeViewModel(for: try makeInstall(), defaults: defaults)
-
-        XCTAssertEqual(viewModel.state.selectedModSetID, "favorites")
-    }
-
     func testSelectedModSetIsKeptWhileTheModsFolderIsMissing() async throws {
         let install = try makeInstall()
         try makeInstalledMod(name: "Console Commands", in: install)
