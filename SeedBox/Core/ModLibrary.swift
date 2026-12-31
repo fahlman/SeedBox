@@ -452,30 +452,19 @@ enum ModLibrary {
             )
         }
 
-        do {
-            try FileMoveTransaction.perform(
-                (currentArchivePlan?.operations ?? []) + restoreOperations,
-                context: transactionContext,
-                fileManager: fileManager,
-                moveItem: moveItem
-            )
-        } catch {
-            if let currentArchivePlan {
-                ModArchive.removeContainerIfEmpty(
-                    currentArchivePlan.containerURL,
-                    fileManager: fileManager
-                )
-            }
-            throw error
-        }
+        try ModArchive.perform(
+            currentArchivePlan,
+            then: restoreOperations,
+            context: transactionContext,
+            fileManager: fileManager,
+            moveItem: moveItem
+        )
 
-        for plan in restorePlans {
-            removeEmptyArchiveContainerIfNeeded(
-                plan.archivedMod.containerURL,
-                archiveDirectory: resolvedArchiveDirectory,
-                fileManager: fileManager
-            )
-        }
+        finishTaking(
+            restorePlans.map(\.archivedMod),
+            outOf: resolvedArchiveDirectory,
+            fileManager: fileManager
+        )
 
         let results = restorePlans.map { plan in
             RestoredModResult(
@@ -514,10 +503,13 @@ enum ModLibrary {
             throw InterruptedMoveError.otherFoldersUnknown
         }
 
-        var deletedCount = 0
         let resolvedArchiveDirectory = archiveDirectory
             .standardizedFileURL
             .resolvingSymlinksInPath()
+        var deletedMods: [ArchivedModInfo] = []
+        defer {
+            finishTaking(deletedMods, outOf: archiveDirectory, fileManager: fileManager)
+        }
 
         for archivedMod in archivedMods {
             try validateArchivedModIsInsideArchive(
@@ -530,15 +522,10 @@ enum ModLibrary {
             }
 
             try fileManager.removeItem(at: archivedMod.url)
-            deletedCount += 1
-            removeEmptyArchiveContainerIfNeeded(
-                archivedMod.containerURL,
-                archiveDirectory: archiveDirectory,
-                fileManager: fileManager
-            )
+            deletedMods.append(archivedMod)
         }
 
-        return deletedCount
+        return deletedMods.count
     }
 
     private static func validateArchivedModIsInsideArchive(
@@ -579,24 +566,20 @@ enum ModLibrary {
         }
     }
 
-    private static func removeEmptyArchiveContainerIfNeeded(
-        _ containerURL: URL,
-        archiveDirectory: URL,
+    /// Call this after these mods were restored or deleted.
+    private static func finishTaking(
+        _ archivedMods: [ArchivedModInfo],
+        outOf archiveDirectory: URL,
         fileManager: FileManager
     ) {
-        guard containerURL.deletingLastPathComponent().standardizedFileURL == archiveDirectory.standardizedFileURL,
-              let children = try? fileManager.contentsOfDirectory(
-                at: containerURL,
-                includingPropertiesForKeys: nil
-              ),
-              // The metadata sidecar doesn't keep a container alive once its
-              // last archived mod is restored.
-              !children.contains(where: { fileManager.directoryExists(at: $0) })
-        else {
-            return
+        for (containerURL, mods) in Dictionary(grouping: archivedMods, by: \.containerURL)
+        where containerURL.deletingLastPathComponent().standardizedFileURL == archiveDirectory.standardizedFileURL {
+            ModArchive.finishTakingCopies(
+                Set(mods.map(\.folderName)),
+                from: containerURL,
+                fileManager: fileManager
+            )
         }
-
-        try? fileManager.removeItem(at: containerURL)
     }
 
 }

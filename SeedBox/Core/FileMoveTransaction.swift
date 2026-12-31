@@ -126,14 +126,18 @@ enum FileMoveTransaction {
         var preservesFileIdentity: Bool
     }
 
+    /// Returns which folder each operation moved to its destination, in the same
+    /// order. That was read right after the move. While a later one ran, someone may
+    /// have put another folder there.
+    @discardableResult
     static func perform(
         _ requestedOperations: [FileMoveOperation],
         context: FileMoveTransactionContext,
         fileManager: FileManager = .default,
         moveItem: ((URL, URL) throws -> Void)? = nil
-    ) throws {
+    ) throws -> [SourceFileIdentity] {
         guard !requestedOperations.isEmpty else {
-            return
+            return []
         }
 
         try prepareJournalDirectory(context.journalDirectoryURL, fileManager: fileManager)
@@ -184,6 +188,7 @@ enum FileMoveTransaction {
             try fileManager.moveItem(at: sourceURL, to: destinationURL)
         }
         var completedOperations: [JournalOperation] = []
+        var movedIdentities: [SourceFileIdentity] = []
 
         do {
             for journalOperation in journalOperations {
@@ -195,7 +200,7 @@ enum FileMoveTransaction {
                 }
                 try mover(operation.sourceURL, operation.destinationURL)
                 completedOperations.append(journalOperation)
-                try verifyCompletedMove(journalOperation)
+                movedIdentities.append(try verifyCompletedMove(journalOperation))
             }
         } catch {
             let rollbackErrors = rollback(
@@ -230,6 +235,7 @@ enum FileMoveTransaction {
                 rollbackErrorDescriptions: rollbackErrors + cleanupErrors
             )
         }
+        return movedIdentities
     }
 
     /// Whether an interrupted move still has to be undone.
@@ -759,27 +765,33 @@ enum FileMoveTransaction {
         }
     }
 
+    /// Returns the identity that it checked at the destination.
     private static func verifyCompletedMove(
         _ journalOperation: JournalOperation
-    ) throws {
+    ) throws -> SourceFileIdentity {
         guard !fileSystemEntryExists(at: journalOperation.operation.sourceURL),
-              matchesMovedEndpoint(
-                  journalOperation,
-                  at: journalOperation.operation.destinationURL
-              )
+              let identity = SourceFileIdentity(url: journalOperation.operation.destinationURL),
+              matchesMovedEndpoint(journalOperation, identity)
         else {
             throw FileMoveTransactionSecurityError.fileIdentityChanged
         }
+        return identity
     }
 
     private static func matchesMovedEndpoint(
         _ journalOperation: JournalOperation,
         at url: URL
     ) -> Bool {
-        if journalOperation.preservesFileIdentity {
-            return journalOperation.sourceIdentity.matchesFile(at: url)
-        }
-        return journalOperation.sourceIdentity.matchesFileType(at: url)
+        SourceFileIdentity(url: url).map { matchesMovedEndpoint(journalOperation, $0) } ?? false
+    }
+
+    private static func matchesMovedEndpoint(
+        _ journalOperation: JournalOperation,
+        _ identity: SourceFileIdentity
+    ) -> Bool {
+        journalOperation.preservesFileIdentity
+            ? journalOperation.sourceIdentity == identity
+            : journalOperation.sourceIdentity.hasSameFileType(as: identity)
     }
 
     private static func movePreservesFileIdentity(
