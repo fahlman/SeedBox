@@ -63,7 +63,8 @@ final class ModArchiveCleanupTests: SeedBoxTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: expiredURL.deletingLastPathComponent().path))
     }
 
-    func testAnExpiredCopyWithoutARecordLosesOnlyItsMods() throws {
+    /// Without the record, nothing tells a copy from a mod that someone put there.
+    func testAnExpiredCopyWithoutARecordStays() throws {
         let install = try makeInstall()
         let expiredURL = try ModArchive.archive(
             makeInstalledMod(name: "Apples", in: install),
@@ -75,13 +76,11 @@ final class ModArchiveCleanupTests: SeedBoxTestCase {
         try FileManager.default.removeItem(
             at: containerURL.appendingPathComponent(ModArchive.containerInfoFileName)
         )
-        let ownFolderURL = containerURL.appendingPathComponent("My Pictures")
-        try FileManager.default.createDirectory(at: ownFolderURL, withIntermediateDirectories: false)
 
-        XCTAssertEqual(try ModArchive.pruneExpiredArchives(in: install), 1)
+        XCTAssertEqual(try ModArchive.pruneExpiredArchives(in: install), 0)
 
-        XCTAssertFalse(FileManager.default.fileExists(atPath: expiredURL.path))
-        XCTAssertTrue(FileManager.default.fileExists(atPath: ownFolderURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: expiredURL.path))
+        XCTAssertNil(try ModArchive.summary(in: install.archivedModsDirectoryURL).oldestArchiveDate)
     }
 
     func testRestoringAnArchivedModKeepsOtherFilesBesideIt() throws {
