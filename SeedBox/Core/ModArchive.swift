@@ -176,6 +176,9 @@ enum ModArchive {
         )
     }
 
+    /// Deletes the archived copies from before `cutoffDate`, except one that an
+    /// interrupted move in another Mods folder needs. While that can't be told,
+    /// it deletes none.
     static func pruneExpiredArchives(
         in install: StardewInstall,
         archiveDirectory: URL? = nil,
@@ -188,9 +191,15 @@ enum ModArchive {
         }
         // Undoing the move needs access to the Mods folder, which this doesn't
         // have, and may need an archived mod that looks expired.
-        try FileMoveTransaction.requireNoPendingUndo(
-            context: install.fileMoveTransactionContext(archiveDirectory: archiveDirectory)
+        let moveContext = install.fileMoveTransactionContext(archiveDirectory: archiveDirectory)
+        try FileMoveTransaction.requireNoPendingUndo(context: moveContext)
+        let (neededPaths, isComplete) = FileMoveTransaction.pathsNeededByOtherFolders(
+            than: moveContext,
+            fileManager: fileManager
         )
+        guard isComplete else {
+            return 0
+        }
 
         let archivedContainers = try fileManager.contentsOfDirectory(
             at: archiveDirectory,
@@ -207,6 +216,10 @@ enum ModArchive {
         for containerURL in archivedContainers
         where isNonSymbolicDirectory(containerURL) {
             guard let startDate = retentionStartDate(for: containerURL), startDate < cutoffDate else {
+                continue
+            }
+
+            guard !FileMoveTransaction.isNeeded(containerURL, by: neededPaths) else {
                 continue
             }
 
