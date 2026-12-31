@@ -146,8 +146,9 @@ enum ModArchive {
         fileManager: FileManager = .default,
         moveItem: ((URL, URL) throws -> Void)? = nil
     ) throws {
+        let movedFolders: [SourceFileIdentity]
         do {
-            try FileMoveTransaction.perform(
+            movedFolders = try FileMoveTransaction.perform(
                 (plan?.operations ?? []) + otherMoves,
                 context: context,
                 fileManager: fileManager,
@@ -160,22 +161,22 @@ enum ModArchive {
             throw error
         }
         if let plan {
-            recordCopies(of: plan)
+            recordCopies(movedFolders, of: plan)
         }
     }
 
-    /// Notes which folders are the copies. This comes after the move, because one to
-    /// another disk makes new folders. A copy that isn't noted is never cleared, so a
-    /// failure here loses nothing.
-    static func recordCopies(of plan: ModArchiveMovePlan) {
+    /// Notes which folders are the copies, given in the plan's order. This comes after
+    /// all moves worked. One to another disk makes a new folder, so the move has to
+    /// tell which. A copy that isn't noted is never cleared, so a failure here loses
+    /// nothing.
+    static func recordCopies(_ folders: [SourceFileIdentity], of plan: ModArchiveMovePlan) {
         guard var info = containerInfo(for: plan.containerURL) else {
             return
         }
-        var folders: [String: SourceFileIdentity] = [:]
-        for url in plan.destinationURLs {
-            folders[url.lastPathComponent] = SourceFileIdentity(url: url)
-        }
-        info.folders = folders
+        info.folders = Dictionary(
+            zip(plan.destinationURLs.map(\.lastPathComponent), folders),
+            uniquingKeysWith: { first, _ in first }
+        )
         replaceContainerInfo(with: info, in: plan.containerURL)
     }
 
@@ -271,15 +272,15 @@ enum ModArchive {
                 continue
             }
 
-            var didClearCopy = false
+            var clearedNames: Set<String> = []
             // This checks each folder right before it deletes it.
             for folderURL in folderURLs(in: containerURL, fileManager: fileManager)
             where info.isCopy(folderURL) {
                 try fileManager.removeItem(at: folderURL)
-                didClearCopy = true
+                clearedNames.insert(folderURL.lastPathComponent)
             }
-            finishTakingCopies(from: containerURL, fileManager: fileManager)
-            prunedCount += didClearCopy ? 1 : 0
+            finishTakingCopies(clearedNames, from: containerURL, fileManager: fileManager)
+            prunedCount += clearedNames.isEmpty ? 0 : 1
         }
 
         return prunedCount
@@ -626,24 +627,24 @@ enum ModArchive {
         return fallbackURL
     }
 
-    /// Call this after copies were taken out of an archive container. Deletes the
-    /// container if it is empty now. If not, its record forgets those copies, so that
-    /// nothing put in their place later counts as one. Callers check first that the
-    /// container is inside the archive.
-    static func finishTakingCopies(from containerURL: URL, fileManager: FileManager) {
+    /// Call this after the copies with these names were taken out of an archive
+    /// container. Deletes the container if it is empty now. If not, its record forgets
+    /// those copies, so that nothing put in their place counts as one, not even the
+    /// same folder. Callers check first that the container is inside the archive.
+    static func finishTakingCopies(
+        _ names: Set<String>,
+        from containerURL: URL,
+        fileManager: FileManager
+    ) {
         guard !removeContainerIfEmpty(containerURL, fileManager: fileManager),
+              !names.isEmpty,
               var info = containerInfo(for: containerURL),
               let folders = info.folders
         else {
             return
         }
-        let remainingFolders = folders.filter { name, identity in
-            identity.matchesFile(at: containerURL.appendingPathComponent(name))
-        }
-        if remainingFolders.count != folders.count {
-            info.folders = remainingFolders
-            replaceContainerInfo(with: info, in: containerURL)
-        }
+        info.folders = folders.filter { !names.contains($0.key) }
+        replaceContainerInfo(with: info, in: containerURL)
     }
 
     /// Deletes an archive container that holds nothing more than Seed Box's record and

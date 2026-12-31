@@ -236,6 +236,68 @@ final class ModArchiveCleanupTests: SeedBoxTestCase {
         XCTAssertFalse(FileManager.default.fileExists(atPath: archivedURLs[1].path))
     }
 
+    /// The person moves the first copy aside and puts their own folder there while the
+    /// second mod still moves.
+    func testAFolderThatReplacesACopyDuringTheMoveStays() throws {
+        let install = try makeInstall()
+        let plan = try ModArchive.prepareArchiveMoves(
+            for: try ["Apples", "Pears"].map { try makeInstalledMod(name: $0, in: install) },
+            in: install.archivedModsDirectoryURL,
+            reason: .deleted,
+            date: Date(timeIntervalSince1970: 0)
+        )
+        let replacedURL = plan.destinationURLs[0]
+        let otherCopyURL = plan.destinationURLs[1]
+        let asideURL = temporaryDirectory.appendingPathComponent("Moved Aside")
+        let ownFileURL = replacedURL.appendingPathComponent("Mine.txt")
+
+        try ModArchive.perform(plan, context: install.fileMoveTransactionContext()) { sourceURL, destinationURL in
+            if destinationURL.lastPathComponent == otherCopyURL.lastPathComponent {
+                try FileManager.default.moveItem(at: replacedURL, to: asideURL)
+                try FileManager.default.createDirectory(at: replacedURL, withIntermediateDirectories: false)
+                try Data().write(to: ownFileURL)
+            }
+            try FileManager.default.moveItem(at: sourceURL, to: destinationURL)
+        }
+
+        XCTAssertEqual(try ModArchive.pruneExpiredArchives(in: install), 1)
+        XCTAssertEqual(try ModArchive.pruneExpiredArchives(in: install), 0)
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: ownFileURL.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath: asideURL.path))
+        XCTAssertFalse(FileManager.default.fileExists(atPath: otherCopyURL.path))
+    }
+
+    /// The person puts the first mod back into the archive while the second one is
+    /// still being restored.
+    func testAModPutBackDuringARestoreStays() throws {
+        let install = try makeInstall()
+        let archivedURLs = try ModArchive.archive(
+            ["Apples", "Pears"].map { try makeInstalledMod(name: $0, in: install) },
+            into: install,
+            reason: .deleted,
+            date: Date(timeIntervalSince1970: 0)
+        )
+        let archivedMods = try ModArchive.archivedMods(in: install.archivedModsDirectoryURL)
+        XCTAssertEqual(archivedMods.map(\.folderName), ["Apples", "Pears"])
+
+        _ = try ModLibrary.restoreArchivedMods(archivedMods, into: install) { sourceURL, destinationURL in
+            try FileManager.default.moveItem(at: sourceURL, to: destinationURL)
+            if sourceURL.lastPathComponent == "Pears" {
+                try FileManager.default.moveItem(
+                    at: install.modDirectoryURL.appendingPathComponent("Apples"),
+                    to: archivedURLs[0]
+                )
+            }
+        }
+
+        for _ in 1...2 {
+            XCTAssertEqual(try ModArchive.pruneExpiredArchives(in: install), 0)
+        }
+
+        XCTAssertTrue(FileManager.default.fileExists(atPath: archivedURLs[0].path))
+    }
+
     /// A move to another disk copies the folder and deletes the first one, so the copy
     /// is another folder.
     func testACopyMovedToAnotherDiskIsClearedOnceItIsRecorded() throws {
@@ -256,7 +318,7 @@ final class ModArchiveCleanupTests: SeedBoxTestCase {
         XCTAssertTrue(FileManager.default.fileExists(atPath: archivedURL.path))
         XCTAssertNil(try ModArchive.summary(in: install.archivedModsDirectoryURL).oldestArchiveDate)
 
-        ModArchive.recordCopies(of: plan)
+        ModArchive.recordCopies([try XCTUnwrap(SourceFileIdentity(url: archivedURL))], of: plan)
         XCTAssertEqual(try ModArchive.pruneExpiredArchives(in: install), 1)
         XCTAssertFalse(FileManager.default.fileExists(atPath: plan.containerURL.path))
     }

@@ -460,13 +460,11 @@ enum ModLibrary {
             moveItem: moveItem
         )
 
-        for containerURL in Set(restorePlans.map(\.archivedMod.containerURL)) {
-            finishTakingCopies(
-                from: containerURL,
-                archiveDirectory: resolvedArchiveDirectory,
-                fileManager: fileManager
-            )
-        }
+        finishTaking(
+            restorePlans.map(\.archivedMod),
+            outOf: resolvedArchiveDirectory,
+            fileManager: fileManager
+        )
 
         let results = restorePlans.map { plan in
             RestoredModResult(
@@ -505,19 +503,12 @@ enum ModLibrary {
             throw InterruptedMoveError.otherFoldersUnknown
         }
 
-        var deletedCount = 0
         let resolvedArchiveDirectory = archiveDirectory
             .standardizedFileURL
             .resolvingSymlinksInPath()
-        var changedContainerURLs: Set<URL> = []
+        var deletedMods: [ArchivedModInfo] = []
         defer {
-            for containerURL in changedContainerURLs {
-                finishTakingCopies(
-                    from: containerURL,
-                    archiveDirectory: archiveDirectory,
-                    fileManager: fileManager
-                )
-            }
+            finishTaking(deletedMods, outOf: archiveDirectory, fileManager: fileManager)
         }
 
         for archivedMod in archivedMods {
@@ -531,11 +522,10 @@ enum ModLibrary {
             }
 
             try fileManager.removeItem(at: archivedMod.url)
-            deletedCount += 1
-            changedContainerURLs.insert(archivedMod.containerURL)
+            deletedMods.append(archivedMod)
         }
 
-        return deletedCount
+        return deletedMods.count
     }
 
     private static func validateArchivedModIsInsideArchive(
@@ -576,16 +566,20 @@ enum ModLibrary {
         }
     }
 
-    private static func finishTakingCopies(
-        from containerURL: URL,
-        archiveDirectory: URL,
+    /// Call this after these mods were restored or deleted.
+    private static func finishTaking(
+        _ archivedMods: [ArchivedModInfo],
+        outOf archiveDirectory: URL,
         fileManager: FileManager
     ) {
-        guard containerURL.deletingLastPathComponent().standardizedFileURL == archiveDirectory.standardizedFileURL else {
-            return
+        for (containerURL, mods) in Dictionary(grouping: archivedMods, by: \.containerURL)
+        where containerURL.deletingLastPathComponent().standardizedFileURL == archiveDirectory.standardizedFileURL {
+            ModArchive.finishTakingCopies(
+                Set(mods.map(\.folderName)),
+                from: containerURL,
+                fileManager: fileManager
+            )
         }
-
-        ModArchive.finishTakingCopies(from: containerURL, fileManager: fileManager)
     }
 
 }

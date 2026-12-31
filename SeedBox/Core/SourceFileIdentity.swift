@@ -33,8 +33,8 @@ struct SourceFileIdentity: Codable, Equatable, Sendable {
         SourceFileIdentity(url: url) == self
     }
 
-    func matchesFileType(at url: URL) -> Bool {
-        SourceFileIdentity(url: url)?.fileType == fileType
+    func hasSameFileType(as other: SourceFileIdentity) -> Bool {
+        fileType == other.fileType
     }
 }
 
