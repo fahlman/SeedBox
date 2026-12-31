@@ -536,40 +536,65 @@ verify_app_architecture() {
     done
 }
 
+# Prints the architecture and build ID of every program in the given files.
+print_build_ids() {
+    /usr/bin/xcrun dwarfdump --uuid "$@" |
+        /usr/bin/awk '$1 == "UUID:" { gsub(/[()]/, "", $3); print $3, $2 }'
+}
+
 # A crash report from a released app can be read only with the debug symbols of
 # that exact build. They can't be made again, and the archive goes away with the
 # workspace when this script ends.
-save_debug_symbols() {
+stage_debug_symbols() {
     local app_path="$1"
-    local symbols_zip_path="$2"
-    local staged_zip_path="$WORK_DIR/debug-symbols.zip"
+    local staged_zip_path="$2"
     local -a symbol_bundles=("$ARCHIVE_PATH"/dSYMs/*.dSYM(N))
     local app_ids
     local symbol_ids
+    local architecture
     local app_id
 
     echo ""
-    echo "Saving debug symbols..."
+    echo "Checking debug symbols..."
     if (( ${#symbol_bundles} == 0 )); then
         echo "ERROR: The archive has no debug symbols."
         exit 1
     fi
 
     # Each architecture has its own ID, which its symbols share.
-    app_ids="$(/usr/bin/xcrun dwarfdump --uuid "$app_path/Contents/MacOS/SeedBox" | /usr/bin/awk '$1 == "UUID:" { print $2 }')"
-    symbol_ids="$(/usr/bin/xcrun dwarfdump --uuid "${symbol_bundles[@]}" | /usr/bin/awk '$1 == "UUID:" { print $2 }')"
-    if [[ -z "$app_ids" ]]; then
-        echo "ERROR: Could not read the app's build IDs."
-        exit 1
-    fi
-    for app_id in "${(f)app_ids}"; do
-        if [[ $'\n'"$symbol_ids"$'\n' != *$'\n'"$app_id"$'\n'* ]]; then
-            echo "ERROR: The archive's debug symbols don't match the app: $app_id"
+    app_ids="$(print_build_ids "$app_path/Contents/MacOS/SeedBox")"
+    symbol_ids="$(print_build_ids "${symbol_bundles[@]}")"
+    for architecture in "${RELEASE_ARCHITECTURES[@]}"; do
+        app_id="$(print -r -- "$app_ids" | /usr/bin/awk -v name="$architecture" '$1 == name { print $2 }')"
+        if [[ ! "$app_id" =~ "^[0-9A-Fa-f-]{36}$" ]]; then
+            echo "ERROR: Could not read one build ID for the app's $architecture code."
+            exit 1
+        fi
+        if [[ $'\n'"$symbol_ids"$'\n' != *$'\n'"$architecture $app_id"$'\n'* ]]; then
+            echo "ERROR: The archive's debug symbols don't match the app's $architecture code: $app_id"
             exit 1
         fi
     done
 
     /usr/bin/ditto -c -k --keepParent "$ARCHIVE_PATH/dSYMs" "$staged_zip_path"
+}
+
+# The symbols of an earlier build may be the only ones there are.
+require_unused_symbols_path() {
+    local symbols_zip_path="$1"
+
+    if [[ -e "$symbols_zip_path" ]]; then
+        echo "ERROR: The debug symbols of this build are already there: $symbols_zip_path"
+        echo "Move them where you keep debug symbols, or raise the build number."
+        exit 1
+    fi
+}
+
+save_debug_symbols() {
+    local staged_zip_path="$1"
+    local symbols_zip_path="$2"
+
+    require_unused_symbols_path "$symbols_zip_path"
     /bin/cp "$staged_zip_path" "$symbols_zip_path"
 }
 
@@ -723,17 +748,20 @@ VERSION="$(/usr/bin/plutil -extract CFBundleShortVersionString raw -o - "$APP_PA
 BUILD="$(/usr/bin/plutil -extract CFBundleVersion raw -o - "$APP_PATH/Contents/Info.plist")"
 BUNDLE_IDENTIFIER="$(/usr/bin/plutil -extract CFBundleIdentifier raw -o - "$APP_PATH/Contents/Info.plist")"
 require_safe_file_component "App version" "$VERSION"
+require_safe_file_component "App build" "$BUILD"
 ZIP_PATH="$OUTPUT_DIR/$RELEASE_NAME-$VERSION.zip"
 MANIFEST_PATH="$OUTPUT_DIR/$RELEASE_NAME-$VERSION-manifest.json"
-SYMBOLS_ZIP_PATH="$OUTPUT_DIR/$RELEASE_NAME-$VERSION-symbols.zip"
+STAGED_SYMBOLS_ZIP_PATH="$WORK_DIR/debug-symbols.zip"
+SYMBOLS_ZIP_PATH="$OUTPUT_DIR/$RELEASE_NAME-$VERSION-$BUILD-symbols.zip"
+require_unused_symbols_path "$SYMBOLS_ZIP_PATH"
 
 # Architecture first, so a missing one is named before its signature is read.
 verify_app_architecture "$APP_PATH"
 verify_signed_app "$APP_PATH" "$BUNDLE_IDENTIFIER" "$APP_ENTITLEMENTS_PATH" "$SIGNATURE_PATH"
 verify_update_mechanism "$APP_PATH"
-save_debug_symbols "$APP_PATH" "$SYMBOLS_ZIP_PATH"
+stage_debug_symbols "$APP_PATH" "$STAGED_SYMBOLS_ZIP_PATH"
 
-/bin/rm -f "$ZIP_PATH" "$NOTARY_ZIP_PATH"
+/bin/rm -f "$ZIP_PATH" "$MANIFEST_PATH" "$NOTARY_ZIP_PATH"
 
 echo ""
 echo "Creating notarization ZIP..."
@@ -741,6 +769,7 @@ echo "Creating notarization ZIP..."
 
 if [[ "$SKIP_NOTARIZATION" == true ]]; then
     /bin/cp "$NOTARY_ZIP_PATH" "$ZIP_PATH"
+    save_debug_symbols "$STAGED_SYMBOLS_ZIP_PATH" "$SYMBOLS_ZIP_PATH"
     write_release_manifest "$MANIFEST_PATH" "$VERSION" "$BUILD" "$BUNDLE_IDENTIFIER" "$ZIP_PATH" false
     echo ""
     echo "Skipped notarization."
@@ -770,6 +799,7 @@ echo "Creating final ZIP..."
 /usr/bin/ditto -c -k --keepParent "$APP_PATH" "$ZIP_PATH"
 
 run_gatekeeper_zip_check "$ZIP_PATH" "$GATEKEEPER_CHECK_PATH"
+save_debug_symbols "$STAGED_SYMBOLS_ZIP_PATH" "$SYMBOLS_ZIP_PATH"
 write_release_manifest "$MANIFEST_PATH" "$VERSION" "$BUILD" "$BUNDLE_IDENTIFIER" "$ZIP_PATH" true
 
 echo ""
