@@ -582,6 +582,108 @@ final class FileMoveTransactionTests: SeedBoxTestCase {
         XCTAssertEqual(try ModLibrary.scan(install: install).map(\.displayName), ["Alpha"])
     }
 
+    /// The check can fail as a whole or for one record. Either way it can't say that
+    /// a copy isn't needed, so a selection that also has other copies stays whole.
+    func testNothingIsDeletedWhileOtherFoldersCannotBeChecked() throws {
+        let otherInstall = try makeInstall()
+        let install = makeInstall(
+            modsDirectory: temporaryDirectory.appendingPathComponent("Other Game/Mods", isDirectory: true)
+        )
+        let modURL = try makeInstalledMod(name: "Alpha", in: otherInstall)
+        let neededURL = try ModArchive.archive(modURL, into: otherInstall, reason: .updated)
+        for name in ["Bravo", "Charlie", "Delta"] {
+            _ = try ModArchive.archive(makeInstalledMod(name: name, in: install), into: install, reason: .deleted)
+        }
+        let otherContext = otherInstall.fileMoveTransactionContext()
+        try writeJournal(
+            operations: [FileMoveOperation(sourceURL: modURL, destinationURL: neededURL)],
+            context: otherContext
+        )
+        func archivedMods(named names: [String]) throws -> [ArchivedModInfo] {
+            try ModArchive.archivedMods(in: install.archivedModsDirectoryURL)
+                .filter { names.contains($0.displayName) }
+        }
+
+        for (blockedURL, restoredName) in [
+            (otherContext.journalDirectoryURL, "Charlie"),
+            (otherContext.journalURL, "Delta")
+        ] {
+            let selection = try archivedMods(named: ["Alpha", "Bravo"])
+            XCTAssertEqual(selection.count, 2)
+            try setPermissions(0o000, of: blockedURL)
+            defer {
+                try? setPermissions(0o700, of: blockedURL)
+            }
+
+            XCTAssertThrowsError(try ModLibrary.deleteArchivedMods(selection, in: install)) { error in
+                XCTAssertEqual(error as? InterruptedMoveError, .otherFoldersUnknown)
+            }
+            XCTAssertEqual(try archivedMods(named: ["Alpha", "Bravo"]), selection)
+            XCTAssertEqual(
+                try ModLibrary.restoreArchivedMods(archivedMods(named: [restoredName]), into: install).count,
+                1
+            )
+        }
+
+        XCTAssertThrowsError(
+            try ModLibrary.deleteArchivedMods(archivedMods(named: ["Alpha", "Bravo"]), in: install)
+        ) { error in
+            XCTAssertEqual(error as? InterruptedMoveError, .neededByOtherFolder(modName: "Alpha"))
+        }
+        try FileMoveTransaction.recoverIfNeeded(context: otherContext)
+        XCTAssertTrue(FileManager.default.directoryExists(at: modURL))
+        XCTAssertEqual(try ModLibrary.deleteArchivedMods(archivedMods(named: ["Bravo"]), in: install), 1)
+        XCTAssertEqual(try ModArchive.archivedMods(in: install.archivedModsDirectoryURL), [])
+    }
+
+    /// Seed Box never writes a record without a move, so such a record is damaged.
+    func testARecordFromAnotherFolderWithoutAMoveKeepsEveryCopy() throws {
+        let otherInstall = try makeInstall()
+        let install = makeInstall(
+            modsDirectory: temporaryDirectory.appendingPathComponent("Other Game/Mods", isDirectory: true)
+        )
+        let archivedURL = try ModArchive.archive(
+            makeInstalledMod(name: "Alpha", in: install),
+            into: install,
+            reason: .deleted,
+            date: Date(timeIntervalSince1970: 0)
+        )
+        let otherContext = otherInstall.fileMoveTransactionContext()
+        try writeJournal(operations: [], context: otherContext)
+        let archivedMods = try ModArchive.archivedMods(in: install.archivedModsDirectoryURL)
+        XCTAssertEqual(archivedMods.count, 1)
+
+        XCTAssertEqual(try ModArchive.pruneExpiredArchives(in: install), 0)
+        XCTAssertThrowsError(try ModLibrary.deleteArchivedMods(archivedMods, in: install)) { error in
+            XCTAssertEqual(error as? InterruptedMoveError, .otherFoldersUnknown)
+        }
+        XCTAssertTrue(FileManager.default.directoryExists(at: archivedURL))
+
+        try FileManager.default.removeItem(at: otherContext.journalURL)
+        XCTAssertEqual(try ModArchive.pruneExpiredArchives(in: install), 1)
+        XCTAssertFalse(FileManager.default.fileExists(atPath: archivedURL.path))
+    }
+
+    /// The message says that this is the way out.
+    func testChoosingTheOtherFolderAgainAllowsDeletingAfterItsRecordWasDamaged() throws {
+        let otherInstall = try makeInstall()
+        let install = makeInstall(
+            modsDirectory: temporaryDirectory.appendingPathComponent("Other Game/Mods", isDirectory: true)
+        )
+        _ = try ModArchive.archive(makeInstalledMod(name: "Alpha", in: install), into: install, reason: .deleted)
+        let otherContext = otherInstall.fileMoveTransactionContext()
+        try Data("damaged".utf8).write(to: otherContext.journalURL)
+        let archivedMods = try ModArchive.archivedMods(in: install.archivedModsDirectoryURL)
+        XCTAssertThrowsError(try ModLibrary.deleteArchivedMods(archivedMods, in: install)) { error in
+            XCTAssertEqual(error as? InterruptedMoveError, .otherFoldersUnknown)
+        }
+
+        XCTAssertNotNil(try ModLibrary.scanWithDiagnostics(install: otherInstall).interruptedMove)
+
+        try assertJournalWasSetAside(for: otherContext)
+        XCTAssertEqual(try ModLibrary.deleteArchivedMods(archivedMods, in: install), 1)
+    }
+
     func testPruningWaitsUntilAnInterruptedMoveIsUndone() throws {
         let install = try makeInstall()
         let modURL = try makeInstalledMod(name: "Alpha", in: install)

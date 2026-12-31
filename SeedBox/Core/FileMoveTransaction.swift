@@ -90,6 +90,8 @@ enum InterruptedMoveError: Error, Equatable, LocalizedError, Sendable {
     case undoPending
     /// Undoing a move in another Mods folder may need this archived mod.
     case neededByOtherFolder(modName: String)
+    /// Whether undoing a move in another Mods folder needs archived mods can't be told.
+    case otherFoldersUnknown
 
     var errorDescription: String? {
         switch self {
@@ -101,6 +103,8 @@ enum InterruptedMoveError: Error, Equatable, LocalizedError, Sendable {
             AppStrings.Errors.interruptedMoveMustBeUndoneFirst
         case .neededByOtherFolder(let modName):
             AppStrings.Errors.interruptedMoveInAnotherFolderNeeds(modName)
+        case .otherFoldersUnknown:
+            AppStrings.Errors.interruptedMovesInOtherFoldersUnknown
         }
     }
 }
@@ -245,8 +249,8 @@ enum FileMoveTransaction {
     /// That can only be done once the folder is chosen again, and until then the
     /// archive can hold the only copy of its mods.
     ///
-    /// `isComplete` is false if the record of such a move couldn't be read, which
-    /// may then need any archived mod.
+    /// `isComplete` is false if the records of such moves couldn't be listed, or one
+    /// couldn't be read or used. It may then need any archived mod.
     static func pathsNeededByOtherFolders(
         than context: FileMoveTransactionContext,
         fileManager: FileManager = .default
@@ -458,8 +462,8 @@ enum FileMoveTransaction {
         return fileManager.directoryExists(at: parentURL)
     }
 
-    /// Reads a journal of a size and format that Seed Box writes. Throws
-    /// `FileMoveTransactionSecurityError` for any other.
+    /// Reads a journal that Seed Box can have written, going by its size, format,
+    /// and number of moves. Throws `FileMoveTransactionSecurityError` for any other.
     private static func loadJournal(at journalURL: URL) throws -> Journal {
         let values = try journalURL.resourceValues(
             forKeys: [.fileSizeKey, .isRegularFileKey, .isSymbolicLinkKey]
@@ -491,8 +495,11 @@ enum FileMoveTransaction {
         } catch {
             throw FileMoveTransactionSecurityError.invalidJournal
         }
-        guard journal.schemaVersion == schemaVersion else {
+        guard journal.schemaVersion == schemaVersion, !journal.operations.isEmpty else {
             throw FileMoveTransactionSecurityError.invalidJournal
+        }
+        guard journal.operations.count <= maximumOperationCount else {
+            throw FileMoveTransactionSecurityError.tooManyOperations
         }
         return journal
     }
@@ -507,9 +514,6 @@ enum FileMoveTransaction {
         let journal = try loadJournal(at: context.journalURL)
         guard journal.allowedRootPaths == context.allowedRootPaths else {
             throw FileMoveTransactionSecurityError.rootsDoNotMatch
-        }
-        guard !journal.operations.isEmpty else {
-            throw FileMoveTransactionSecurityError.invalidJournal
         }
 
         let journalOperations = journal.operations.map {
