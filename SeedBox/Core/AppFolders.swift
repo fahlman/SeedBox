@@ -15,10 +15,20 @@ struct AppFolders: Sendable {
     /// The user's own home folder. In the sandbox, `FileManager` answers with
     /// the app's container instead.
     static var userHomeDirectory: URL {
-        URL(
-            fileURLWithPath: String(cString: getpwuid(getuid()).pointee.pw_dir),
-            isDirectory: true
-        )
+        homeDirectory(of: getpwuid(getuid()))
+    }
+
+    /// The home folder in an account record, or the folder that holds everyone's
+    /// if macOS has no record or the record names none. It only says where to look
+    /// for the game and where a folder picker opens.
+    static func homeDirectory(of account: UnsafePointer<passwd>?) -> URL {
+        if let directory = account?.pointee.pw_dir {
+            let path = String(cString: directory)
+            if path.hasPrefix("/") {
+                return URL(fileURLWithPath: path, isDirectory: true)
+            }
+        }
+        return URL(fileURLWithPath: "/Users", isDirectory: true)
     }
 
     /// The user's own folders.

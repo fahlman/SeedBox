@@ -25,6 +25,29 @@ final class StardewInstallTests: SeedBoxTestCase {
         XCTAssertEqual(AppFolders.live.homeDirectory, AppFolders.userHomeDirectory)
     }
 
+    func testHomeDirectoryComesFromTheAccountRecord() {
+        var account = passwd()
+
+        "/Volumes/Homes/example".withCString { path in
+            account.pw_dir = UnsafeMutablePointer(mutating: path)
+            XCTAssertEqual(AppFolders.homeDirectory(of: &account).path, "/Volumes/Homes/example")
+        }
+    }
+
+    func testHomeDirectoryWithoutAUsableAccountRecordIsTheUsersFolder() {
+        XCTAssertEqual(AppFolders.homeDirectory(of: nil).path, "/Users")
+
+        var account = passwd()
+        XCTAssertEqual(AppFolders.homeDirectory(of: &account).path, "/Users")
+
+        for path in ["", "relative/path"] {
+            path.withCString { path in
+                account.pw_dir = UnsafeMutablePointer(mutating: path)
+                XCTAssertEqual(AppFolders.homeDirectory(of: &account).path, "/Users")
+            }
+        }
+    }
+
     func testDefaultModSetDirectoryUsesApplicationSupport() {
         let applicationSupportDirectory = URL(
             fileURLWithPath: "/Users/example/Library/Application Support",
