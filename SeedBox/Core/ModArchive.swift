@@ -39,9 +39,8 @@ struct ArchivedModInfo: Identifiable, Equatable, Sendable {
 private struct ArchiveContainerInfo: Codable {
     var date: Date
     var reason: String
-    /// The folders that Seed Box moved here. Records from before Seed Box kept
-    /// their names don't have it.
-    var folderNames: [String]?
+    /// The folders that Seed Box moved here.
+    var folderNames: [String]
     /// When the time until the cleanup deletes this container starts, if that
     /// isn't `date`.
     var retentionStartDate: Date?
@@ -189,11 +188,9 @@ enum ModArchive {
 
     /// Deletes the archived copies from before `cutoffDate`, and returns how many
     /// containers they were in. Someone can add their own files in Finder, and they
-    /// would be gone for good. So a folder without an archive date stays, and so does
-    /// whatever is beside a copy. The exception is a mod beside a copy whose record
-    /// doesn't name its folders, because nothing tells the two apart. A copy that an
-    /// interrupted move in another Mods folder needs stays too. While that can't be
-    /// told, all of them stay.
+    /// would be gone for good. So it deletes only the folders that a container's own
+    /// record names. A copy that an interrupted move in another Mods folder needs
+    /// stays too. While that can't be told, all of them stay.
     static func pruneExpiredArchives(
         in install: StardewInstall,
         archiveDirectory: URL? = nil,
@@ -245,23 +242,20 @@ enum ModArchive {
     }
 
     /// The date from which an archive container's time to stay is counted. A folder
-    /// that Seed Box didn't make has none.
+    /// without Seed Box's record has none.
     private static func retentionStartDate(for containerURL: URL) -> Date? {
-        containerInfo(for: containerURL)?.retentionStartDate ?? archiveDate(for: containerURL)
+        containerInfo(for: containerURL).map { $0.retentionStartDate ?? $0.date }
     }
 
     /// Keeps an archive container for another full period from now. Its archive
-    /// date stays. Does nothing for a folder that isn't a container.
+    /// date stays. Does nothing for a folder without a record, which is never
+    /// cleared.
     static func restartRetention(ofContainerAt containerURL: URL) throws {
         guard isNonSymbolicDirectory(containerURL),
-              let date = archiveDate(for: containerURL),
-              let reason = archiveReason(from: containerURL)
+              var info = containerInfo(for: containerURL)
         else {
             return
         }
-        // A record that is there also names the folders that Seed Box moved here.
-        var info = containerInfo(for: containerURL)
-            ?? ArchiveContainerInfo(date: date, reason: reason.rawValue)
         info.retentionStartDate = Date()
         try writeContainerInfo(info, in: containerURL)
     }
@@ -300,11 +294,18 @@ enum ModArchive {
         .filter(isNonSymbolicDirectory)
 
         let archivedMods = containers.flatMap { containerURL in
-            modFolders(in: containerURL, fileManager: fileManager).map { modURL, manifestURL in
-                ArchivedModInfo(
-                    url: modURL,
+            folderURLs(in: containerURL, fileManager: fileManager).compactMap { folderURL -> ArchivedModInfo? in
+                guard let manifestURL = ModManifestReader.findManifest(
+                    in: folderURL,
+                    fileManager: fileManager
+                ) else {
+                    return nil
+                }
+
+                return ArchivedModInfo(
+                    url: folderURL,
                     containerURL: containerURL,
-                    folderName: modURL.lastPathComponent,
+                    folderName: folderURL.lastPathComponent,
                     reason: archiveReason(from: containerURL),
                     archivedDate: archiveDate(for: containerURL),
                     manifest: ModManifestReader.loadManifest(at: manifestURL),
@@ -327,24 +328,10 @@ enum ModArchive {
         }
     }
 
-    /// The mods in an archive container, each with its first manifest.
-    private static func modFolders(
-        in containerURL: URL,
-        fileManager: FileManager
-    ) -> [(url: URL, manifestURL: URL)] {
-        folderURLs(in: containerURL, fileManager: fileManager).compactMap { folderURL in
-            ModManifestReader.findManifest(in: folderURL, fileManager: fileManager).map {
-                (url: folderURL, manifestURL: $0)
-            }
-        }
-    }
-
-    /// The folders in an archive container that Seed Box moved there. If its
-    /// record doesn't name them, they are the mods in it.
+    /// The folders in an archive container that Seed Box moved there, as its record
+    /// says.
     private static func archivedFolderURLs(in containerURL: URL, fileManager: FileManager) -> [URL] {
-        guard let folderNames = containerInfo(for: containerURL)?.folderNames else {
-            return modFolders(in: containerURL, fileManager: fileManager).map(\.url)
-        }
+        let folderNames = containerInfo(for: containerURL)?.folderNames ?? []
         // Only looks among the folders that are there, so a damaged record can't
         // name one somewhere else.
         return folderURLs(in: containerURL, fileManager: fileManager).filter {
