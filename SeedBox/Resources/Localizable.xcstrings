@@ -27243,6 +27243,71 @@
         }
       }
     },
+    "Seed Box couldn't check whether an interrupted change in another Mods folder still needs these mods, so nothing was deleted. Try again. If that doesn't help, choose that folder again first." : {
+      "comment" : "Shown when archived mods can't be deleted. \"That folder\" is the other Mods folder.",
+      "localizations" : {
+        "de" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seed Box konnte nicht prüfen, ob eine unterbrochene Änderung in einem anderen Mods-Ordner diese Mods noch braucht. Deshalb wurde nichts gelöscht. Versuche es noch einmal. Wenn das nicht hilft, wähle zuerst jenen Ordner wieder aus."
+          }
+        },
+        "en" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seed Box couldn't check whether an interrupted change in another Mods folder still needs these mods, so nothing was deleted. Try again. If that doesn't help, choose that folder again first."
+          }
+        },
+        "es" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seed Box no pudo comprobar si un cambio interrumpido en otra carpeta Mods todavía necesita estos mods, así que no se eliminó nada. Inténtalo de nuevo. Si no funciona, primero vuelve a elegir esa carpeta."
+          }
+        },
+        "fr" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seed Box n’a pas pu vérifier si une modification interrompue dans un autre dossier Mods a encore besoin de ces mods. Rien n’a donc été supprimé. Réessayez. Si cela ne suffit pas, choisissez d’abord à nouveau ce dossier."
+          }
+        },
+        "it" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seed Box non ha potuto verificare se una modifica interrotta in un’altra cartella Mods ha ancora bisogno di queste mod, quindi non è stato eliminato nulla. Riprova. Se non basta, scegli prima di nuovo quella cartella."
+          }
+        },
+        "ja" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "別のModsフォルダで中断された変更にこれらのMODがまだ必要かどうかを確認できなかったため、何も削除しませんでした。もう一度試してください。それでもうまくいかない場合は、先にそのフォルダをもう一度選択してください。"
+          }
+        },
+        "ko" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "다른 Mods 폴더에서 중단된 변경에 이 모드가 아직 필요한지 확인할 수 없어 아무것도 삭제하지 않았습니다. 다시 시도하세요. 그래도 안 되면 먼저 그 폴더를 다시 선택하세요."
+          }
+        },
+        "nl" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seed Box kon niet controleren of een onderbroken wijziging in een andere Mods-map deze mods nog nodig heeft, dus er is niets verwijderd. Probeer het opnieuw. Als dat niet helpt, kies dan eerst die map opnieuw."
+          }
+        },
+        "pt-BR" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "O Seed Box não conseguiu verificar se uma alteração interrompida em outra pasta Mods ainda precisa destes mods, por isso nada foi excluído. Tente novamente. Se não adiantar, primeiro escolha essa pasta novamente."
+          }
+        },
+        "zh-Hans" : {
+          "stringUnit" : {
+            "state" : "translated",
+            "value" : "Seed Box 无法确认另一个 Mods 文件夹中被中断的更改是否仍需要这些模组，因此未删除任何内容。请重试。如果仍不行，请先重新选择那个文件夹。"
+          }
+        }
+      }
+    },
     "Seed Box Help" : {
       "comment" : "Help menu item and help window title. Seed Box is the app name; keep it as is.",
       "localizations" : {
