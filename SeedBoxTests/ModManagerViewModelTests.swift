@@ -1521,7 +1521,8 @@ final class ModManagerViewModelTests: SeedBoxTestCase {
         let (state, _) = await service.reconcileObservedModsFolderChange()
 
         XCTAssertEqual(state.mods.map(\.displayName).sorted(), ["Alpha", "Bravo"])
-        XCTAssertTrue(state.activityMessage.hasPrefix(AppStrings.Status.couldNotSaveModSet("")), state.activityMessage)
+        let summary = try XCTUnwrap(state.auditTrail.recentEntries.last).summary
+        XCTAssertTrue(summary.hasPrefix(AppStrings.Status.couldNotSaveModSet("")), summary)
         XCTAssertNil(state.pendingActionNotice)
     }
 
