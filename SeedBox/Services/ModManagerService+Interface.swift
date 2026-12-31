@@ -166,6 +166,18 @@ extension ModManagerService {
         )
     }
 
+    /// Runs an undo or redo, unless the Mods folder has changed since the action it
+    /// belongs to. Checking here leaves no time for the folder to change after it.
+    func performUndo(
+        inFolderGeneration generation: Int,
+        _ operation: @Sendable (isolated ModManagerService) -> ModManagerServiceResult<Bool>
+    ) -> ModManagerServiceResult<Bool> {
+        guard state.modsFolderGeneration == generation else {
+            return ModManagerServiceResult(state: state, value: false)
+        }
+        return operation(self)
+    }
+
     func setMod(id: ModInfo.ID, enabled: Bool) -> ModManagerState {
         guard let mod = state.mods.first(where: { $0.id == id }) else {
             return recordActivity(

@@ -210,40 +210,14 @@ final class ModManagerViewModel {
 
     @discardableResult
     func setMod(_ mod: ModInfo, enabled: Bool) async -> Bool {
-        await setMod(id: mod.id, enabled: enabled)
-    }
-
-    @discardableResult
-    func setMod(
-        id: ModInfo.ID,
-        enabled: Bool,
-        ifCurrently expectedEnabled: Bool? = nil
-    ) async -> Bool {
-        let result = await service.setModResult(
-            id: id,
-            enabled: enabled,
-            expectedEnabled: expectedEnabled
-        )
+        let result = await service.setModResult(id: mod.id, enabled: enabled)
         commit(result.state)
         return result.value
     }
 
     @discardableResult
     func setMods(_ mods: [ModInfo], enabled: Bool) async -> [ModEnabledStateMutation] {
-        await setMods(ids: mods.map(\.id), enabled: enabled)
-    }
-
-    @discardableResult
-    func setMods(
-        ids: [ModInfo.ID],
-        enabled: Bool,
-        ifCurrently expectedStates: [ModInfo.ID: Bool]? = nil
-    ) async -> [ModEnabledStateMutation] {
-        let result = await service.setModsResult(
-            ids: ids,
-            enabled: enabled,
-            expectedStates: expectedStates
-        )
+        let result = await service.setModsResult(ids: mods.map(\.id), enabled: enabled)
         commit(result.state)
         return result.value
     }
@@ -258,20 +232,6 @@ final class ModManagerViewModel {
     @discardableResult
     func restoreArchivedMods(_ archivedMods: [ArchivedModInfo]) async -> [ModUndoTarget] {
         let result = await service.restoreArchivedModsResult(ids: archivedMods.map(\.id))
-        commit(result.state)
-        return result.value
-    }
-
-    @discardableResult
-    func restoreDeletedMod(_ copy: ModUndoTarget) async -> Bool {
-        let result = await service.restoreDeletedModResult(copy)
-        commit(result.state)
-        return result.value
-    }
-
-    @discardableResult
-    func deleteInstalledMod(_ copy: ModUndoTarget) async -> Bool {
-        let result = await service.deleteInstalledModResult(copy)
         commit(result.state)
         return result.value
     }
@@ -357,14 +317,8 @@ final class ModManagerViewModel {
     }
 
     @discardableResult
-    func selectModSet(
-        id: String,
-        ifCurrentlySelected expectedSetID: String? = nil
-    ) async -> Bool {
-        let result = await service.selectModSetResult(
-            id: id,
-            expectedSelectedSetID: expectedSetID
-        )
+    func selectModSet(id: String) async -> Bool {
+        let result = await service.selectModSetResult(id: id)
         commit(result.state)
         return result.value
     }
@@ -376,13 +330,6 @@ final class ModManagerViewModel {
     @discardableResult
     func deleteModSet(_ set: ModSet) async -> Bool {
         let result = await service.deleteModSetResult(id: set.id)
-        commit(result.state)
-        return result.value
-    }
-
-    @discardableResult
-    func restoreModSet(_ set: ModSet) async -> Bool {
-        let result = await service.restoreModSetResult(set)
         commit(result.state)
         return result.value
     }
@@ -423,10 +370,17 @@ final class ModManagerViewModel {
         !undoOperationQueue.isIdle
     }
 
+    /// Queues an undo or redo of something done in that generation of the Mods
+    /// folder. The folder can change while it waits, and then it does nothing.
     func enqueueUndoOperation(
-        _ operation: @escaping @MainActor () async -> Bool
+        inFolderGeneration generation: Int,
+        _ operation: @escaping @Sendable (isolated ModManagerService) -> ModManagerServiceResult<Bool>
     ) {
-        undoOperationQueue.enqueue(operation)
+        undoOperationQueue.enqueue { [self] in
+            let result = await service.performUndo(inFolderGeneration: generation, operation)
+            commit(result.state)
+            return result.value
+        }
     }
 
     func waitUntilUndoOperationsComplete() async {

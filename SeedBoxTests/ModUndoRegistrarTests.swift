@@ -385,7 +385,13 @@ final class ModUndoRegistrarTests: SeedBoxTestCase {
         await viewModel.deleteMod(mod)
         XCTAssertNotNil(viewModel.state.deletedMod(ModUndoTarget(mod)))
 
-        await viewModel.restoreDeletedMod(ModUndoTarget(mod))
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+        undoManager.beginUndoGrouping()
+        ModUndoRegistrar.registerModDeletion(in: undoManager, viewModel: viewModel, copy: ModUndoTarget(mod))
+        undoManager.endUndoGrouping()
+        undoManager.undo()
+        await viewModel.waitUntilUndoOperationsComplete()
         XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), ["Alpha": false])
     }
 
@@ -537,6 +543,81 @@ final class ModUndoRegistrarTests: SeedBoxTestCase {
         XCTAssertFalse(undoManager.canUndo)
         XCTAssertEqual(viewModel.state.mods.map(\.displayName), ["Bravo"])
         XCTAssertEqual(viewModel.state.archivedMods.map(\.displayName), ["Alpha"])
+    }
+
+    /// Both undos are waiting when another folder is chosen, and only the first has
+    /// run by then. The other folder looks as if either could go on there: Alpha is
+    /// missing, and it has the same Bravo.
+    func testUndoAndRedoNeverChangeAnotherModsFolder() async throws {
+        let install = try makeInstall()
+        for name in ["Alpha", "Bravo"] {
+            try makeInstalledMod(name: name, in: install)
+        }
+        let otherInstall = makeInstall(
+            modsDirectory: temporaryDirectory.appendingPathComponent("Other Game/Mods", isDirectory: true)
+        )
+        try makeInstalledMod(name: "Bravo", in: otherInstall)
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+        for name in ["Alpha", "Bravo"] {
+            let mod = try XCTUnwrap(viewModel.state.mods.first { $0.displayName == name })
+            await viewModel.deleteMod(mod)
+            undoManager.beginUndoGrouping()
+            ModUndoRegistrar.registerModDeletion(in: undoManager, viewModel: viewModel, copy: ModUndoTarget(mod))
+            undoManager.endUndoGrouping()
+        }
+        XCTAssertEqual(viewModel.state.mods, [])
+
+        undoManager.undo()
+        undoManager.undo()
+        let folderChange = Task {
+            await viewModel.chooseModsFolder(otherInstall.modDirectoryURL)
+        }
+        await folderChange.value
+        await viewModel.waitUntilUndoOperationsComplete()
+        for _ in 1...2 {
+            undoManager.redo()
+            await viewModel.waitUntilUndoOperationsComplete()
+        }
+
+        // Only the first undo ran, before the change.
+        XCTAssertEqual(try ModLibrary.scan(install: install).map(\.displayName), ["Bravo"])
+        XCTAssertEqual(try ModLibrary.scan(install: otherInstall).map(\.displayName), ["Bravo"])
+        XCTAssertEqual(viewModel.state.mods.map(\.displayName), ["Bravo"])
+        XCTAssertEqual(viewModel.state.archivedMods.map(\.displayName), ["Alpha"])
+    }
+
+    /// Going back to the first folder doesn't bring its undos back.
+    func testUndoStaysOffAfterAnotherModsFolderWasUsed() async throws {
+        let install = try makeInstall()
+        try makeInstalledMod(name: "Alpha", in: install)
+        let otherInstall = makeInstall(
+            modsDirectory: temporaryDirectory.appendingPathComponent("Other Game/Mods", isDirectory: true)
+        )
+        try makeInstalledMod(name: "Bravo", in: otherInstall)
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+        let undoManager = UndoManager()
+        undoManager.groupsByEvent = false
+        let mod = try XCTUnwrap(viewModel.state.mods.first)
+        await viewModel.setMod(mod, enabled: false)
+        undoManager.beginUndoGrouping()
+        ModUndoRegistrar.registerModToggle(
+            in: undoManager,
+            viewModel: viewModel,
+            modID: mod.id,
+            restoringTo: true,
+            appliedValue: false
+        )
+        undoManager.endUndoGrouping()
+
+        await viewModel.chooseModsFolder(otherInstall.modDirectoryURL)
+        await viewModel.chooseModsFolder(install.modDirectoryURL)
+        undoManager.undo()
+        await viewModel.waitUntilUndoOperationsComplete()
+
+        XCTAssertEqual(installedState(of: "Alpha", in: viewModel), false)
+        XCTAssertFalse(undoManager.canRedo)
     }
 
     private func installedState(of displayName: String, in viewModel: ModManagerViewModel) -> Bool? {
