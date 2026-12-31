@@ -130,7 +130,8 @@ enum ModManifestReader {
     }
 
     /// The manifest of every mod in a folder. A folder that holds a manifest is
-    /// one mod, so the search goes no deeper there.
+    /// one mod, so the search goes no deeper there. Sorted, because the order on
+    /// disk isn't guaranteed and the first one stands for the folder.
     static func findManifests(
         in directoryURL: URL,
         maximumDepth: Int = 3,
@@ -154,7 +155,10 @@ enum ModManifestReader {
             options: [.skipsHiddenFiles]
         )) ?? []
 
-        return children.flatMap { childURL -> [URL] in
+        let sortedChildren = children.sorted {
+            $0.lastPathComponent.localizedStandardCompare($1.lastPathComponent) == .orderedAscending
+        }
+        return sortedChildren.flatMap { childURL -> [URL] in
             let values = try? childURL.resourceValues(
                 forKeys: [.isDirectoryKey, .isSymbolicLinkKey]
             )
