@@ -37,8 +37,3 @@ struct SourceFileIdentity: Codable, Equatable, Sendable {
         SourceFileIdentity(url: url)?.fileType == fileType
     }
 }
-
-struct SourceCleanupCandidate: Equatable, Sendable {
-    var url: URL
-    var identity: SourceFileIdentity
-}

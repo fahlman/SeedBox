@@ -74,7 +74,7 @@ final class TestHostAppTests: SeedBoxTestCase {
         // The Trash needs no saved Mods folder, so check it before choosing one.
         let candidate = SourceCleanupCandidate(
             url: sourceURL,
-            identity: try XCTUnwrap(SourceFileIdentity(url: sourceURL))
+            snapshot: try XCTUnwrap(SourceSnapshot(url: sourceURL))
         )
         await viewModel.moveSourceFilesToTrash(
             for: SourceCleanupOffer(candidates: [candidate], importSummary: "")

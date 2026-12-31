@@ -3,6 +3,8 @@ import ZIPFoundation
 
 struct ModInstallSource {
     var candidates: [ModInstallCandidate]
+    /// What the chosen file or folder held right before `candidates` were read.
+    var snapshot: SourceSnapshot?
     var temporaryExtractionDirectory: URL?
     var resourceUsage: ModImportResourceUsage
 }
@@ -114,16 +116,19 @@ enum ModInstallSourceResolver {
                 limits: limits,
                 fileManager: fileManager
             )
+            let snapshot = SourceSnapshot(url: sourceURL, fileManager: fileManager)
             return ModInstallSource(
                 candidates: try installCandidates(
                     from: sourceURL,
                     fileManager: fileManager
                 ),
+                snapshot: snapshot,
                 temporaryExtractionDirectory: nil,
                 resourceUsage: usage
             )
         }
 
+        let snapshot = SourceSnapshot(url: sourceURL, fileManager: fileManager)
         let declaredUsage = try ModImportSecurity.validateArchive(
             at: sourceURL,
             limits: limits
@@ -166,6 +171,7 @@ enum ModInstallSourceResolver {
                     from: extractionDirectory,
                     fileManager: fileManager
                 ),
+                snapshot: snapshot,
                 temporaryExtractionDirectory: temporaryExtractionDirectory,
                 resourceUsage: ModImportResourceUsage(
                     entryCount: max(declaredUsage.entryCount, actualUsage.entryCount),

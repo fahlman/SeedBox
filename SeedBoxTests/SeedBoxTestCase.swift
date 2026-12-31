@@ -207,6 +207,30 @@ class SeedBoxTestCase: XCTestCase {
         return modURL
     }
 
+    func makeZip(from sourceURL: URL, to zipURL: URL) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: "/usr/bin/ditto")
+        process.arguments = [
+            "-c",
+            "-k",
+            "--sequesterRsrc",
+            sourceURL.path,
+            zipURL.path
+        ]
+        try process.run()
+        process.waitUntilExit()
+
+        guard process.terminationStatus == 0 else {
+            throw NSError(
+                domain: "SeedBoxTests",
+                code: Int(process.terminationStatus),
+                userInfo: [
+                    NSLocalizedDescriptionKey: "ditto failed to create \(zipURL.path)."
+                ]
+            )
+        }
+    }
+
     func makeDownloadsDirectory() throws -> URL {
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads", isDirectory: true)
         try FileManager.default.createDirectory(at: downloadsURL, withIntermediateDirectories: true)
