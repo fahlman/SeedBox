@@ -219,6 +219,45 @@ final class ModBisectionWorkflowTests: SeedBoxTestCase {
         XCTAssertEqual(enabledStates["CMod"], false)
     }
 
+    func testATestBringsInTheCopyOfARequiredModThatWasInUse() async throws {
+        let install = try makeInstall()
+        try makeInstalledMod(
+            name: "A Pack",
+            in: install,
+            dependencies: [("Test.Library", true)]
+        )
+        try makeInstalledMod(name: "B Mod", in: install)
+        try makeInstalledMod(name: "C Mod", in: install)
+        // The copy that is off comes first in the list.
+        try makeInstalledMod(
+            name: "Library 1",
+            in: install,
+            enabled: false,
+            version: "1.0.0",
+            uniqueID: "Test.Library"
+        )
+        try makeInstalledMod(
+            name: "Library 2",
+            in: install,
+            version: "2.0.0",
+            uniqueID: "Test.Library"
+        )
+        let viewModel = await makeReadyViewModel(for: install, defaults: try makeIsolatedUserDefaults())
+
+        await viewModel.startBisection()
+
+        XCTAssertNotNil(viewModel.state.bisectionSession)
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
+            "A Pack": true, "B Mod": true, "C Mod": false, "Library 1": false, "Library 2": true
+        ])
+
+        await viewModel.cancelBisection()
+
+        XCTAssertEqual(modEnabledStates(in: viewModel.state.mods), [
+            "A Pack": true, "B Mod": true, "C Mod": true, "Library 1": false, "Library 2": true
+        ])
+    }
+
     func testCancelRestoresOriginalStates() async throws {
         let install = try makeInstall()
         let defaults = try makeIsolatedUserDefaults()

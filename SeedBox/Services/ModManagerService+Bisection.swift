@@ -193,10 +193,18 @@ extension ModManagerService {
         for session: inout ModBisectionSession,
         in state: ModManagerState
     ) throws -> ModManagerState {
-        let enabledTokens = requiredDependencyClosure(
-            of: Set(session.testingTokens),
-            in: state.mods
+        func mods(for tokens: [String]) -> [ModInfo] {
+            let tokens = Set(tokens)
+            return state.mods.filter { tokens.contains($0.enabledFolderName.normalizedFolderToken) }
+        }
+        // Earlier tests have turned mods off, so what is on now doesn't show
+        // which copy of a mod was in use.
+        let requiredMods = ModDependencyGraph(mods: state.mods).withRequiredMods(
+            mods(for: session.testingTokens),
+            modIDsInUse: Set(mods(for: session.originalEnabledTokens).map(\.id))
         )
+        let enabledTokens = Set(session.testingTokens)
+            .union(requiredMods.map(\.enabledFolderName.normalizedFolderToken))
         let candidates = Set(session.candidateTokens)
         session.testingTokens = enabledTokens
             .filter { candidates.contains($0) }
@@ -228,44 +236,6 @@ extension ModManagerService {
             )
         }
         return refreshedState(from: nextState)
-    }
-
-    private func requiredDependencyClosure(
-        of tokens: Set<String>,
-        in mods: [ModInfo]
-    ) -> Set<String> {
-        var modsByUniqueID: [String: ModInfo] = [:]
-        for mod in mods {
-            guard let uniqueID = mod.manifest?.uniqueID?.trimmedNonEmpty?.normalizedDependencyID,
-                  modsByUniqueID[uniqueID] == nil
-            else {
-                continue
-            }
-
-            modsByUniqueID[uniqueID] = mod
-        }
-
-        var closure = tokens
-        var frontier = mods.filter { closure.contains($0.enabledFolderName.normalizedFolderToken) }
-        while !frontier.isEmpty {
-            var added: [ModInfo] = []
-            for mod in frontier {
-                for requirement in mod.requiredDependencyRequirements {
-                    guard let dependency = modsByUniqueID[requirement.normalizedUniqueID] else {
-                        continue
-                    }
-
-                    let token = dependency.enabledFolderName.normalizedFolderToken
-                    if !closure.contains(token) {
-                        closure.insert(token)
-                        added.append(dependency)
-                    }
-                }
-            }
-            frontier = added
-        }
-
-        return closure
     }
 
     private func modNames(for tokens: [String], in state: ModManagerState) -> String {

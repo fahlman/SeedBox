@@ -168,7 +168,7 @@ struct ModDependencyGraph: Sendable {
         enabledModIDs.insert(mod.id)
         var issues: [ModDependencyResolution] = []
 
-        let requiredMods = chain(from: mod) { mod in
+        let requiredMods = chain(from: [mod]) { mod in
             mod.requiredDependencyRequirements.compactMap {
                 installedMod(for: $0, enabledModIDs: enabledModIDs)
             }
@@ -200,16 +200,33 @@ struct ModDependencyGraph: Sendable {
     /// that need it only through another mod.
     func enabledDependentsIfDisabled(_ mod: ModInfo) -> [ModInfo] {
         Array(
-            chain(from: mod) { dependents(of: $0).filter(\.isEnabled) }
+            chain(from: [mod]) { dependents(of: $0).filter(\.isEnabled) }
                 .dropFirst()
         )
     }
 
-    /// `mod`, then every mod reached from it through `next`, nearest first and
-    /// each once, so mods that require each other don't loop.
-    private func chain(from mod: ModInfo, following next: (ModInfo) -> [ModInfo]) -> [ModInfo] {
-        var chain = [mod]
-        var seenModIDs: Set<ModInfo.ID> = [mod.id]
+    /// `testedMods` and the mods they need to load, directly or through another
+    /// mod. A tested copy of a needed mod comes first, then the copy that was in
+    /// use, so a test doesn't bring in a copy the game wasn't using.
+    func withRequiredMods(_ testedMods: [ModInfo], modIDsInUse: Set<ModInfo.ID>) -> [ModInfo] {
+        let testedModIDs = Set(testedMods.map(\.id))
+        return chain(from: testedMods) { mod in
+            mod.requiredDependencyRequirements.compactMap { requirement in
+                let copies = copiesByUniqueID[requirement.normalizedUniqueID] ?? []
+                let isTested = copies.contains { testedModIDs.contains($0.id) }
+                return installedMod(
+                    for: requirement,
+                    enabledModIDs: isTested ? testedModIDs : modIDsInUse
+                )
+            }
+        }
+    }
+
+    /// `mods`, then every mod reached from them through `next`, nearest first
+    /// and each once, so mods that require each other don't loop.
+    private func chain(from mods: [ModInfo], following next: (ModInfo) -> [ModInfo]) -> [ModInfo] {
+        var chain = mods
+        var seenModIDs = Set(mods.map(\.id))
         var index = 0
         while index < chain.count {
             chain += next(chain[index]).filter { seenModIDs.insert($0.id).inserted }
