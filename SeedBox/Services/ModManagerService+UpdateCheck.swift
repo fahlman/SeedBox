@@ -26,6 +26,9 @@ extension ModManagerService {
         guard guardCanManageMods(in: &nextState) else {
             return commit(nextState)
         }
+        // The guard may have read the mods again, and the results are compared
+        // with the current state.
+        nextState = commit(nextState)
 
         let queries = updateQueries(in: nextState)
         guard !queries.isEmpty else {

@@ -65,11 +65,17 @@ actor ModManagerService {
         // The scan comes first because it undoes an interrupted move, which can
         // involve archived mods.
         reloadMods(in: &nextState)
+        let isScanFailure = nextState.readiness.canManageMods && !nextState.hasLoadedMods
+        let scanFailure = isScanFailure ? nextState.activityStatus : nil
         automaticallyPruneExpiredArchivedMods(in: &nextState)
         reloadArchivedMods(in: &nextState)
         reloadModSets(in: &nextState)
         reloadAuditTrail(in: &nextState)
         reloadSMAPILogReport(in: &nextState)
+        // Without the mods nothing can be changed, so what else failed comes second.
+        if let scanFailure {
+            nextState.activityStatus = scanFailure
+        }
         return nextState
     }
 
@@ -281,6 +287,7 @@ actor ModManagerService {
         guard guardCanManageMods(in: &nextState) else {
             return nextState
         }
+        let previousState = nextState
         guard mod.isEnabled != enabled else {
             return nextState
         }
@@ -300,7 +307,7 @@ actor ModManagerService {
             record(changeMessage, in: &nextState)
             nextState = refreshedState(from: nextState)
             var savedState = saveModChangesToSelectedModSet(
-                since: state,
+                since: previousState,
                 in: nextState,
                 recordingSuccess: AppStrings.Status.updatedModSet(
                     after: changeMessage,
@@ -340,6 +347,7 @@ actor ModManagerService {
         guard guardCanManageMods(in: &nextState) else {
             return nextState
         }
+        let previousState = nextState
 
         var changedMods: [(mod: ModInfo, destinationURL: URL)] = []
         var failedMods: [(mod: ModInfo, error: any Error)] = []
@@ -401,7 +409,7 @@ actor ModManagerService {
         }
         record(changeMessage, in: &nextState)
         var savedState = saveModChangesToSelectedModSet(
-            since: state,
+            since: previousState,
             in: nextState,
             recordingSuccess: AppStrings.Status.updatedModSet(
                 after: changeMessage,
@@ -422,6 +430,7 @@ actor ModManagerService {
         guard guardCanManageMods(in: &nextState) else {
             return nextState
         }
+        let previousState = nextState
 
         do {
             let currentInstall = install(for: nextState)
@@ -435,7 +444,7 @@ actor ModManagerService {
             record(changeMessage, in: &nextState)
             nextState = refreshedState(from: nextState)
             var savedState = saveModChangesToSelectedModSet(
-                since: state,
+                since: previousState,
                 in: nextState,
                 recordingSuccess: AppStrings.Status.updatedModSet(
                     after: changeMessage,
@@ -467,6 +476,7 @@ actor ModManagerService {
         guard guardCanManageMods(in: &nextState) else {
             return nextState
         }
+        let previousState = nextState
 
         guard let group = nextState.duplicateGroups.first(where: { $0.id == id }),
               group.mods.count > 1,
@@ -501,7 +511,7 @@ actor ModManagerService {
             record(changeMessage, in: &nextState)
             nextState = refreshedState(from: nextState)
             var savedState = saveModChangesToSelectedModSet(
-                since: state,
+                since: previousState,
                 in: nextState,
                 recordingSuccess: AppStrings.Status.updatedModSet(
                     after: changeMessage,
@@ -573,6 +583,7 @@ actor ModManagerService {
         guard guardCanManageMods(in: &nextState) else {
             return nextState
         }
+        let previousState = nextState
 
         guard !archivedMods.isEmpty else {
             record(AppStrings.Status.chooseArchivedModsToRestore, in: &nextState)
@@ -592,7 +603,7 @@ actor ModManagerService {
             record(changeMessage, in: &nextState)
             nextState = refreshedState(from: nextState)
             var savedState = saveModChangesToSelectedModSet(
-                since: state,
+                since: previousState,
                 in: nextState,
                 recordingSuccess: AppStrings.Status.updatedModSet(
                     after: changeMessage,

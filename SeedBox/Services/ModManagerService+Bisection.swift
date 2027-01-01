@@ -159,6 +159,11 @@ extension ModManagerService {
         in state: ModManagerState
     ) -> ModManagerState {
         var nextState = state
+        // Without the mods, none would be turned back on, and the search would
+        // still end.
+        guard guardCanManageMods(in: &nextState) else {
+            return commit(nextState)
+        }
         let restoredTokens = Set(session.originalEnabledTokens).subtracting(disabledTokens)
 
         do {

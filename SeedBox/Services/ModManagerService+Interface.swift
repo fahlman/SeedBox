@@ -112,8 +112,11 @@ extension ModManagerService {
             return (reconciled, true)
         }
 
-        let didObserveExternalChange = refreshed.mods != previousState.mods
-            || refreshed.invalidModFolders != previousState.invalidModFolders
+        // Mods that couldn't be read haven't changed, and the message says why.
+        let couldNotReadMods = refreshed.readiness.canManageMods && !refreshed.hasLoadedMods
+        let didObserveExternalChange = !couldNotReadMods
+            && (refreshed.mods != previousState.mods
+                || refreshed.invalidModFolders != previousState.invalidModFolders)
         if didObserveExternalChange {
             record(AppStrings.Status.modsFolderChangedRefreshed, in: &refreshed)
         }
@@ -122,16 +125,23 @@ extension ModManagerService {
 
     /// Reconciles the folder with the mods it held when it was last read, which
     /// may have been before Seed Box quit.
-    private func reconcileWithLastReadMods(from state: ModManagerState) -> ModManagerState {
-        guard stateStore.hasLastKnownModFolderTokens else {
-            return refreshedState(from: state)
+    func reconcileWithLastReadMods(from state: ModManagerState) -> ModManagerState {
+        var reconciled = if stateStore.hasLastKnownModFolderTokens {
+            reconcileStartupModsFolderChange(
+                from: state,
+                previousModFolderTokens: stateStore.lastKnownModFolderTokens,
+                appliedModSetID: stateStore.lastAppliedModSetID
+            )
+        } else {
+            refreshedState(from: state)
         }
-
-        return reconcileStartupModsFolderChange(
-            from: state,
-            previousModFolderTokens: stateStore.lastKnownModFolderTokens,
-            appliedModSetID: stateStore.lastAppliedModSetID
-        )
+        if !state.hasLoadedMods, reconciled.hasLoadedMods,
+           state.activityStatus?.severity == .error,
+           reconciled.activityStatus == state.activityStatus {
+            // The message that the last read failed is out of date.
+            record(AppStrings.Status.modsFolderChangedRefreshed, in: &reconciled)
+        }
+        return reconciled
     }
 
     func chooseModsFolder(_ selectedURL: URL) -> ModManagerState {
@@ -284,6 +294,7 @@ extension ModManagerService {
     func restoreArchivedModsResult(
         ids: [ArchivedModInfo.ID]
     ) -> ModManagerServiceResult<[ModUndoTarget]> {
+        loadModsIfNeeded()
         let requestedIDs = Set(ids)
         let candidates = state.archivedMods.filter { requestedIDs.contains($0.id) }.map { ModUndoTarget($0) }
         let previousMods = state.mods.map { ModUndoTarget($0) }
@@ -344,37 +355,46 @@ extension ModManagerService {
         commit(pruneExpiredArchives(in: state))
     }
 
-    func createModSet(
-        named name: String,
-        from sourceSet: ModSet? = nil,
-        parentID: String? = nil
-    ) -> ModManagerState {
-        commit(createModSet(named: name, from: sourceSet, parentID: parentID, in: state))
-    }
-
     func createModSetResult(
         named name: String,
         from sourceSet: ModSet? = nil,
         parentID: String? = nil
     ) -> ModManagerServiceResult<ModSet?> {
-        let existingIDs = Set(state.modSets.map(\.id))
-        let nextState = createModSet(named: name, from: sourceSet, parentID: parentID)
-        let createdSet = nextState.modSets.first { !existingIDs.contains($0.id) }
-        return ModManagerServiceResult(state: nextState, value: createdSet)
-    }
-
-    func duplicateSelectedModSet(named name: String, parentID: String? = nil) -> ModManagerState {
-        commit(duplicateSelectedModSet(named: name, parentID: parentID, in: state))
+        addedModSetResult {
+            createModSet(named: name, from: sourceSet, parentID: parentID, in: $0)
+        }
     }
 
     func duplicateSelectedModSetResult(
         named name: String,
         parentID: String? = nil
     ) -> ModManagerServiceResult<ModSet?> {
+        addedModSetResult {
+            duplicateSelectedModSet(named: name, parentID: parentID, in: $0)
+        }
+    }
+
+    private func addedModSetResult(
+        _ addModSet: (ModManagerState) -> ModManagerState
+    ) -> ModManagerServiceResult<ModSet?> {
+        loadModsIfNeeded()
         let existingIDs = Set(state.modSets.map(\.id))
-        let nextState = duplicateSelectedModSet(named: name, parentID: parentID)
-        let createdSet = nextState.modSets.first { !existingIDs.contains($0.id) }
-        return ModManagerServiceResult(state: nextState, value: createdSet)
+        let nextState = commit(addModSet(state))
+        // Adding a set also selects it. Another one that is new to the list can
+        // be a file that someone just put in the folder.
+        let selectedSet = nextState.modSetSelection.selectedSet
+        return ModManagerServiceResult(
+            state: nextState,
+            value: selectedSet.flatMap { existingIDs.contains($0.id) ? nil : $0 }
+        )
+    }
+
+    /// Reads the mods if the state doesn't list them, so that what a change did
+    /// can be told by comparing the lists before and after it.
+    private func loadModsIfNeeded() {
+        if !state.hasLoadedMods {
+            _ = commit(reconcileWithLastReadMods(from: state))
+        }
     }
 
     func updateModSetResult(
@@ -448,6 +468,7 @@ extension ModManagerService {
     }
 
     func restoreModSetResult(_ set: ModSet) -> ModManagerServiceResult<Bool> {
+        loadModsIfNeeded()
         let existed = state.modSets.contains { $0.id == set.id }
         let nextState = restoreModSet(set)
         return ModManagerServiceResult(
@@ -457,10 +478,7 @@ extension ModManagerService {
     }
 
     func importModSet(fromFileAt url: URL) -> ModManagerState {
-        // Opening a file can launch Seed Box. The import then comes before the
-        // first refresh, when no mods or Mod Sets are loaded yet.
-        let currentState = state.hasLoadedMods ? state : reconcileWithLastReadMods(from: state)
-        return commit(importModSet(fromFileAt: url, in: currentState))
+        commit(importModSet(fromFileAt: url, in: state))
     }
 
     func moveSourceFilesToTrash(
