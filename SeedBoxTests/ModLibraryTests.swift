@@ -1829,6 +1829,35 @@ final class ModLibraryTests: SeedBoxTestCase {
         }
     }
 
+    func testAFolderWithMoreModsThanTheSelectionLimitCanBeAdded() throws {
+        let install = try makeInstall()
+        let collectionURL = temporaryDirectory.appendingPathComponent("Collection", isDirectory: true)
+        let modCount = ModImportSelectionLimits.standard.maximumSourceCount + 1
+        for number in 1...modCount {
+            try makeModPackage(name: "Mod \(number)", in: collectionURL)
+        }
+
+        let preview = try ModLibrary.previewImport(from: [collectionURL], into: install)
+        defer {
+            ModLibrary.discardImportPreview(preview)
+        }
+        let result = try ModLibrary.installPreview(preview, into: install)
+
+        XCTAssertEqual(result.installed.count, modCount)
+        XCTAssertEqual(result.completedSourceURLs, [collectionURL])
+        XCTAssertThrowsError(
+            try ModLibrary.previewImport(
+                from: result.installedURLs,
+                into: install
+            )
+        ) { error in
+            XCTAssertEqual(
+                error as? ModArchiveExtractionError,
+                .tooManySources(limit: modCount - 1)
+            )
+        }
+    }
+
     func testSelectionLimitCleansAlreadyExtractedArchives() throws {
         let downloadsURL = temporaryDirectory.appendingPathComponent("Downloads")
         let firstPackageURL = downloadsURL.appendingPathComponent("FirstMod")

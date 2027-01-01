@@ -10,6 +10,7 @@ enum ModInstallWorkflow {
         into install: StardewInstall,
         enabled: Bool = true,
         replacementPolicy: ModInstallReplacementPolicy = .newerOnly,
+        selectionLimits: ModImportSelectionLimits = .standard,
         archiveDirectory: URL? = nil,
         fileManager: FileManager = .default,
         moveItem: ((URL, URL) throws -> Void)? = nil
@@ -34,6 +35,7 @@ enum ModInstallWorkflow {
         let installSources = try ModInstallSourceResolver.resolveAll(
             from: sourceURLs,
             temporaryDirectory: install.temporaryDirectory,
+            selectionLimits: selectionLimits,
             fileManager: fileManager
         )
         let temporaryExtractionDirectories = installSources
@@ -379,6 +381,7 @@ enum ModInstallWorkflow {
             into: install,
             enabled: enabled,
             replacementPolicy: .replaceExisting,
+            selectionLimits: .previewedMods,
             archiveDirectory: archiveDirectory,
             fileManager: fileManager
         )
